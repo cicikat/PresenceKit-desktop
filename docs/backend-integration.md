@@ -1483,3 +1483,21 @@ Reality 聊天新增 Session-scoped `/conversation/state`、精确 turn delete �
 
 
 本批最终验证：全套 Vitest 121 files / 664 tests passed；production build passed（仅 chunk size 提醒）；Rust cargo check passed。单次停止只选择当前 running（其次 stop_requested/queued）一个 execution，不批量撤销之后排队的其他输入；另有无准入 request 的精确停止意图。前端组件最终停止交互已在隔离浏览器复验。
+
+## T4.1 后续验收记录（2026-11-30）
+
+语音作用域修补 #17 已合并；当前桌面 `0eb449f626ab5eb6a95ee907b819f2bf470d3e8e`
+[CI](https://github.com/cicikat/PresenceKit-desktop/actions/runs/46119474942) success。
+与 backend `50fba954c9cd3d3c0d9ae6a898b61b4451db592d`、mobile
+`0585b768fc1fa3d983f63e5e16856a72c804d4fd` 的
+[固定 SHA 合同](https://github.com/cicikat/PresenceKit/actions/runs/46281206869) success，机器 requested/actual 一致。
+
+completed receipt 的独立公共 fixture 样本已完成：真实 A 聊天完成落盘后，A 查询为
+200/completed/有 result；B 持同一请求号仅为 200/unknown，无 result、无 turn_id。
+fixture backend 为 `a4157b8269aea0b1413c1c64ff6e4ecd25a5600b`，模型为合成 HTTP 边界；不是原生 UI 攻击操作。
+
+另从上述当前桌面 SHA 编译独立 identifier/标题/开发端口的原生测试目标，只有公共 loopback
+凭据且 sensor/visual perception 关闭；未修改现用客户端设置。
+Windows 操作返回 `GetCursorPos failed: 拒绝访问 (0x80070005)`，刷新窗口列表无测试窗口。
+真实生成大图/较大附件完整原生 UI 和桌面语音生命周期仍 NOT RUN；构建与单元测试不能替代。
+整体仍 partial/not_verified，独立审查未代签；未生产部署或正式发布。详细逐项状态见后端现有 T4-02 报告。
