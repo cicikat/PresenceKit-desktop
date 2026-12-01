@@ -1123,3 +1123,8 @@ Reality 聊天新增 Session-scoped `/conversation/state`、精确 turn delete �
 移除 composer 上方独立的“停止生成”行。现有控制组件把停止按钮 portal 到发送键左侧：28×28px、低对比描边、10px 方块图形，保留 title/aria-label；仅有可停止执行或本机待接纳请求时显示，操作中 disabled。空挂载点使用 display:contents，不留空白行或额外间距。复用现有 scoped 单轮停止逻辑，不改变发送/停止 API、权限与归档入口。
 
 验证：production build passed（已有 chunk size 提醒）；全套 122 files / 665 tests passed。本轮隔离浏览器连接连续超时，可见交互实测未完成，构建和测试不替代安装版窗口验收。
+## 2026-12-01 Session 恢复
+
+authGate 复用 RealitySessions 续建过期绑定、释放临时失败并精确清除失效代际。
+ChatPanel 仍保留失败气泡/草稿供显式重试；未知发送结果沿原 receipt 对账。
+权限失败与暂时不可连接使用独立语义文案；不再要求重开窗口。完整实机验收 partial。

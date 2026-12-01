@@ -38,6 +38,8 @@ Room 的 GLB 透视相机预设由 ThreeCallStage 的场景加载过程提取，
 
 ## 状态所有权
 
+- RealitySessions 是桌面 grant 生命周期唯一所有者：新操作过期续建、临时失败释放、明确失效按代际清除；authGate 不重放操作，冻结媒体仍核验原代际。真实设备恢复验收 partial，见 session-ribbon 工单。
+
 - `src/shared/state/store.ts` 的 `STATE_FIELD_OWNERSHIP` 区分 backend-polled、backend-pushed、local-derived、sensor-derived；所有 engine 修改走其明确入口。
 - ChatWindow 持有 StateEngine；Pet 经 Tauri 事件接收快照。ToolStatusOverlay 是短命显示覆盖，不回写业务状态。
 - SidebarPresenters 共享轮询、订阅与 consumer 生命周期；官方 Sidebar 与 Design Mod 消费同一份只读投影。

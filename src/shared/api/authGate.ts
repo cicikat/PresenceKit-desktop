@@ -39,16 +39,28 @@ export async function captureRealitySession(): Promise<RealitySessionSnapshot> {
     if (authInvalid) throw new Error('auth_invalid');
     const charId = getActiveCharacterInfo().id;
     realitySessions.selectCharacter(charId);
-    const generation = realitySessions.generation;
+    const generation = realitySessions.identityGeneration;
     const connectionKey = await invoke<string>('reality_connection_key');
-    if (generation !== realitySessions.generation) throw new Error('session_scope_stale');
-    const grant = await realitySessions.acquire(charId, connectionKey,
-      () => invoke<RealityGrant>('open_reality_session', { charId }));
-    if (getActiveCharacterInfo().id !== charId) throw new Error('session_scope_stale');
+    if (generation !== realitySessions.identityGeneration) throw new Error('session_scope_stale');
+    const grant = await realitySessions.acquire(charId, connectionKey, async () => {
+      console.info('[reality-session]', { command: 'open_reality_session', time: Date.now(),
+        generation: realitySessions.generation, dispatched: false, recovery: 'binding' });
+      try {
+        const result = await invoke<RealityGrant>('open_reality_session', { charId });
+        console.info('[reality-session]', { command: 'open_reality_session', time: Date.now(),
+          generation: realitySessions.generation, ttl: Math.round(result.expires_at - Date.now() / 1000), recovery: 'bound' });
+        return result;
+      } catch (error) {
+        console.info('[reality-session]', { command: 'open_reality_session', time: Date.now(),
+          generation: realitySessions.generation, status: classifyHttpError(error).status, recovery: 'failed' });
+        throw error;
+      }
+    });
+    if (!realitySessions.owns(grant) || getActiveCharacterInfo().id !== charId) throw new Error('session_scope_stale');
     return Object.freeze({ grant, generation: realitySessions.generation });
   } catch (error) {
     if (classifyHttpError(error).kind === 'unauthorized') setAuthInvalid(true);
-    throw new SessionPreparationError(t('chat.send.sessionUnavailable'));
+    throw preparationError(error);
   }
 }
 
@@ -65,16 +77,23 @@ export async function isRealitySessionCurrent(scope: RealitySessionSnapshot): Pr
   }
 }
 
+function preparationError(error: unknown): SessionPreparationError {
+  if (error instanceof SessionPreparationError) return error;
+  const status = classifyHttpError(error).status;
+  return new SessionPreparationError(t(status === 401 || status === 403 ? 'chat.send.sessionDenied' : 'chat.send.sessionUnavailable'));
+}
+
 export async function invokeGated<T>(cmd: string, args?: Record<string, unknown>, frozen?: RealitySessionSnapshot): Promise<T> {
+  let scope: RealitySessionSnapshot | undefined;
   try {
     if (realityCommands.has(cmd)) {
       try {
-        const scope = frozen ?? await captureRealitySession();
+        scope = frozen ?? await captureRealitySession();
         if (!await isRealitySessionCurrent(scope)) throw new Error('session_scope_stale');
         args = { ...args, sessionId: scope.grant.session_id, connectionKey: scope.grant.connection_key };
       } catch (error) {
         if (classifyHttpError(error).kind === 'unauthorized') setAuthInvalid(true);
-        throw new SessionPreparationError(t('chat.send.sessionUnavailable'));
+        throw preparationError(error);
       }
     }
     const result = await runtimeDiagnostics.measureCommand(cmd, () => invoke<T>(cmd, args));
@@ -82,8 +101,17 @@ export async function invokeGated<T>(cmd: string, args?: Record<string, unknown>
   } catch (err) {
     const classified = classifyHttpError(err);
     if (classified.kind === 'unauthorized') setAuthInvalid(true);
-    if (realityCommands.has(cmd) && /\b(session_not_found|session_scope_required|character_not_authorized|character_revoked|character_unavailable)\b/.test(String(err))) {
-      throw new SessionPreparationError(t('chat.send.sessionUnavailable'));
+    const raw = err instanceof Error ? err.message : String(err);
+    // Only the exact admission code can invalidate; never replay the failed operation.
+    if (scope && raw === 'HTTP 404: session_not_found') {
+      const invalidated = realitySessions.invalidate(scope);
+      console.info('[reality-session]', { command: cmd, time: Date.now(), generation: scope.generation,
+        ttl: Math.max(0, Math.round(scope.grant.expires_at - Date.now() / 1000)),
+        code: 'session_not_found', dispatched: true, recovery: invalidated ? 'invalidated' : 'stale-ignored' });
+      throw preparationError(err);
+    }
+    if (scope && (classified.status === 401 || classified.status === 403 || raw === 'HTTP 404: character_unavailable')) {
+      throw preparationError(err);
     }
     throw err;
   }

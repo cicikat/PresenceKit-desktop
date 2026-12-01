@@ -54,3 +54,44 @@ it('reports a rejected grant without binding a replacement or replaying the send
   expect(state.invoke.mock.calls.filter(([cmd]) => cmd === 'send_chat')).toHaveLength(1);
   expect(state.invoke.mock.calls.filter(([cmd]) => cmd === 'open_reality_session')).toHaveLength(1);
 });
+
+it('recovers on the next new operation without replaying the rejected send', async () => {
+  const previous = state.invoke.getMockImplementation()!;
+  let rejected = false;
+  state.invoke.mockImplementation(async (cmd: string, ...args: unknown[]) => {
+    if (cmd === 'send_chat' && !rejected) { rejected = true; throw 'HTTP 404: session_not_found'; }
+    return previous(cmd, ...args);
+  });
+  const { invokeGated } = await import('./authGate');
+  await expect(invokeGated('send_chat', { message: 'old' })).rejects.toThrow();
+  await invokeGated('send_chat', { message: 'new' });
+  expect(state.invoke.mock.calls.filter(([cmd]) => cmd === 'send_chat')).toHaveLength(2);
+  expect(state.invoke.mock.calls.filter(([cmd]) => cmd === 'open_reality_session')).toHaveLength(2);
+});
+
+it.each(['HTTP 404', 'HTTP 404: artifact_not_found', 'network timeout'])('does not invalidate or replay uncertain/unrelated failures: %s', async error => {
+  const previous = state.invoke.getMockImplementation()!;
+  state.invoke.mockImplementation(async (cmd: string, ...args: unknown[]) => {
+    if (cmd === 'send_chat') throw error;
+    return previous(cmd, ...args);
+  });
+  const { invokeGated } = await import('./authGate');
+  await expect(invokeGated('send_chat')).rejects.toBe(error);
+  await invokeGated('load_chat_log_dates');
+  expect(state.invoke.mock.calls.filter(([cmd]) => cmd === 'open_reality_session')).toHaveLength(1);
+});
+
+it('coalesces simultaneous capture and refuses frozen media after invalidation', async () => {
+  const { captureRealitySession, invokeGated } = await import('./authGate');
+  const [first, second] = await Promise.all([captureRealitySession(), captureRealitySession()]);
+  expect(first).toEqual(second);
+  const previous = state.invoke.getMockImplementation()!;
+  state.invoke.mockImplementation(async (cmd: string, ...args: unknown[]) => {
+    if (cmd === 'send_chat') throw 'HTTP 404: session_not_found';
+    return previous(cmd, ...args);
+  });
+  await expect(invokeGated('send_chat')).rejects.toThrow();
+  await invokeGated('load_chat_log_dates');
+  await expect(invokeGated('transcribe_audio', {}, first)).rejects.toThrow();
+  expect(state.invoke.mock.calls.some(([cmd]) => cmd === 'transcribe_audio')).toBe(false);
+});

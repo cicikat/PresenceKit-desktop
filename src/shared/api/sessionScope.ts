@@ -1,6 +1,6 @@
-// One in-memory grant per selected role and connection. Reopening the UI or
-// explicitly changing role/connection starts a new binding; failed/expired
-// grants never trigger an automatic replay or a replacement session.
+import { classifyHttpError } from './httpError';
+
+// One owner for binding and renewal. Operations are never replayed.
 export interface RealityGrant {
   session_id: string;
   char_id: string;
@@ -28,15 +28,29 @@ export const realityCommands = new Set([
 ]);
 
 export class RealitySessions {
-  private current?: { key: string; grant: Promise<RealityGrant> };
+  private current?: { key: string; grant: Promise<RealityGrant>; value?: RealityGrant };
   private selectedCharacter?: string;
   private revision = 0;
+  private identityRevision = 0;
+  private owner?: string;
+  get identityGeneration(): number { return this.identityRevision; }
   get generation(): number { return this.revision; }
-  invalidateConnection(): void { this.current = undefined; this.revision++; }
+  invalidateConnection(): void { this.current = undefined; this.owner = undefined; this.revision++; this.identityRevision++; }
+
+  owns(grant: RealityGrant): boolean { return this.current?.value === grant; }
+
+  invalidate(scope: RealitySessionSnapshot): boolean {
+    if (scope.generation !== this.revision || this.current?.value !== scope.grant) return false;
+    this.current = undefined;
+    this.revision++;
+    return true;
+  }
 
   selectCharacter(charId: string): void {
     if (this.selectedCharacter === charId) return;
     this.selectedCharacter = charId;
+    this.owner = undefined;
+    this.identityRevision++;
     this.current = undefined;
     this.revision++;
   }
@@ -46,13 +60,36 @@ export class RealitySessions {
     if (!charId) throw new Error('session_scope_required');
     this.selectCharacter(charId);
     const key = JSON.stringify([connectionKey, charId]);
-    if (this.current?.key !== key) { this.current = { key, grant: bind() }; this.revision++; }
+    if (this.current?.value && this.current.value.expires_at <= now) {
+      this.current = undefined;
+      this.revision++;
+    }
+    if (this.current?.key !== key) {
+      if (this.current && this.current.key !== key) this.owner = undefined;
+      this.current = { key, grant: Promise.resolve().then(bind) };
+      this.revision++;
+    }
     const binding = this.current;
-    const grant = await binding.grant;
+    let grant: RealityGrant;
+    try { grant = await binding.grant; }
+    catch (error) {
+      const status = classifyHttpError(error).status;
+      if (this.current === binding && ((status === null && !String(error).includes('session_scope_')) || status === 408 || status === 429 || (status !== null && status >= 500))) {
+        this.current = undefined;
+        this.revision++;
+      }
+      throw error;
+    }
     if (this.current !== binding || grant.connection_key !== connectionKey ||
-      grant.char_id !== charId || grant.domain !== 'reality' || !grant.owner_id || !grant.session_id)
+      grant.char_id !== charId || grant.domain !== 'reality' || !grant.owner_id || !grant.session_id || (this.owner && grant.owner_id !== this.owner))
       throw new Error('session_scope_stale');
-    if (grant.expires_at <= now) throw new Error('session_not_found');
+    if (grant.expires_at <= now) {
+      this.current = undefined;
+      this.revision++;
+      throw new Error('session_not_found');
+    }
+    this.owner = grant.owner_id;
+    binding.value = grant;
     return grant;
   }
 }
