@@ -1,6 +1,9 @@
-Ribbon 粗线/错位 open：隔离 Edge 在 900→430→900 高度与键盘/玩耍按钮变化下未复现，
-宽裕时 scrollTop=0、footer 稳定；窄窗上部分隔线可压为 0px。保留原样式，
-待真实主题/布局与 Windows WebView 取证；脚本 `scripts/session-ribbon-browser.mjs` 可重复采样。
+Ribbon 梦境入口横杠（2026-12-01，current / 部分场景 observe）：已复现冷页面按钮 16×6px、
+图标 0×0px，悬停加载 DreamWindow 后恢复 38×38px / 14×14px。入口样式原先由懒加载页面持有，
+现移到 DreamEntryButton.css 随按钮加载，原样式和主题覆盖保持不变。Edge 冷启动/刷新/焦点/
+滚动恢复/两套主题验证通过，真实 Windows Tauri 开发窗口刷新及工具栏上滑后入口正常。
+长时运行、最小化恢复、多显示器 DPI 与正式安装包仍 observe；窄窗分隔线压缩是另一个 open 项。
+见 `scripts/dream-entry-browser.mjs` 及 session-ribbon 工单；无跨端影响。
 
 ## Session 自恢复（2026-12-01，代码 current / 实机 partial）
 

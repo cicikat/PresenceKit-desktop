@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import './DreamEntryButton.css';
 
 interface DreamEntryButtonProps {
   active: boolean;
