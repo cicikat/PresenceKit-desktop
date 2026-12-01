@@ -1,3 +1,7 @@
+Ribbon 粗线/错位 open：隔离 Edge 在 900→430→900 高度与键盘/玩耍按钮变化下未复现，
+宽裕时 scrollTop=0、footer 稳定；窄窗上部分隔线可压为 0px。保留原样式，
+待真实主题/布局与 Windows WebView 取证；脚本 `scripts/session-ribbon-browser.mjs` 可重复采样。
+
 ## Session 自恢复（2026-12-01，代码 current / 实机 partial）
 
 过期的新操作、首次临时绑定失败与明确 session_not_found 后的后续操作可经原 RealitySessions 恢复。
