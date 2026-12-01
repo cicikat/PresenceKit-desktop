@@ -66,3 +66,14 @@
 - 1000×430：滚动区 458/263，滚动后 scrollTop=195，footer y=275；键盘 Tab 可访问。两条上部分隔线被 flex 压为 0px，底部分隔线 1px，是相邻现象，不是所述粗线证据。
 - 恢复 1000×900、关闭玩耍按钮后：733/733、scrollTop=0、footer y=745、分隔线 1px；页面错误为空。原始 rect、activeElement、viewport、DPR 在 ignored `.tmp/ribbon-layout-evidence.json`，可运行脚本重新生成。
 - 未复现粗横线、宽裕高度下错位；没有猜测修改 Ribbon/CSS。真实主题/布局、内容侧栏、长时运行、最小化恢复、多显示器 DPI、Windows Tauri 均未覆盖，保持 open。
+
+## D2 后续定位与修复（2026-12-01，current / 其余场景 observe）
+
+- 用户补充：横杠是“进入梦境”按钮，移入鼠标或上滑迅速恢复。以下证据更新首轮未复现结论；上滑导致恢复的精确事件序列未单独定位，不推断为滚动缓存故障。
+- 根因：DreamEntryButton 常驻 Ribbon，但它的全部 CSS 在 DreamTokens.css，而该文件仅由懒加载的 DreamWindow 导入。ChatWindow 的 onDreamIntent 在 pointerenter/focus/pointerdown 时预加载该模块，所以移入鼠标后样式才补齐。
+- 红灯证据：`node scripts/dream-entry-browser.mjs` 在旧实现 EXIT 1；cold-before-intent 按钮 16×6px、内部图标 0×0px，after-hover-preload 变为 38×38px / 14×14px。截图中的横杠就是无样式原生 button 的边框；原始证据在 ignored `.tmp/dream-entry-before-{evidence.json,cold.png,warm.png}`。首轮只量滚动容器，漏掉了这个入口的冷加载尺寸。
+- 修复：原样移动入口 CSS 及 reduced-motion 规则到 DreamEntryButton.css，由按钮组件直接导入。不提前加载完整梦境页面，不改变 Ribbon 滚动/布局、按钮尺寸或主题覆盖，不隐藏异常或定时归零。历史混合换行的 DreamTokens.css 仅删改目标片段，未整文件归一化。
+- 绿灯：同一脚本中冷加载、悬停预加载、430px 窄窗滚动、恢复900px、键盘焦点、激活、玩耍按钮变化、celadon-tea/presence-glass 主题、减少动态效果、冷刷新均保持 38×38px / 14×14px；cold-before-intent 不请求 DreamWindow/DreamTokens。宽裕时 scrollTop=0、footer y=745 稳定。证据 `.tmp/dream-entry-evidence.json` 与截图可重复生成。
+- 相邻回归 `node scripts/session-ribbon-browser.mjs` PASS。`npm.cmd run build` PASS（既有 chunk size 警告）；产物中入口规则随 AppRoot CSS 加载，DreamWindow CSS 不再持有入口规则。
+- Windows 原生：用 computer-use 检查已运行的真实 Tauri 开发窗口（localhost:1420），初始可见正常圆形入口；Ctrl+R 后不触碰入口，页面恢复时入口仍正常；在入口区域上滑后保持正常。没有发送聊天、进入梦境或修改生产配置。仅证明本次开发窗口刷新/上滑，不能替代正式安装包、长时运行、最小化恢复、多显示器 DPI 或真实入梦业务验收。
+- 纯 CSS 归属修复，无新增设置/落盘/IPC/REST/WS、权限或跨端影响；并行 Rust/Session 测试改动未纳入此单。

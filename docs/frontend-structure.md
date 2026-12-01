@@ -1128,3 +1128,11 @@ Reality 聊天新增 Session-scoped `/conversation/state`、精确 turn delete �
 authGate 复用 RealitySessions 续建过期绑定、释放临时失败并精确清除失效代际。
 ChatPanel 仍保留失败气泡/草稿供显式重试；未知发送结果沿原 receipt 对账。
 权限失败与暂时不可连接使用独立语义文案；不再要求重开窗口。完整实机验收 partial。
+
+## 2026-12-01 梦境入口横杠修复
+
+DreamEntryButton.css 随 Ribbon 入口组件加载，持有入口、图标、悬停、激活、tooltip 和 reduced-motion 样式。
+DreamTokens.css 只保留梦境页面样式，仍由 DreamWindow 懒加载。原尺寸/颜色/交互/主题覆盖未改变。
+此前冷页面入口无样式，显示 16×6px 横杠，悬停预加载才恢复；新浏览器回归覆盖这一加载边界，
+并验证冷刷新、焦点、激活、窄窗滚动恢复、玩耍按钮与两套主题。真实 Windows Tauri 开发窗刷新/上滑正常，
+正式安装包、多显示器及长时运行 observe。无设置、状态、通信或跨端影响。

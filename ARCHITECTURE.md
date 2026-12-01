@@ -15,6 +15,9 @@ MotionPreview 提供播放/暂停/继续/恢复 idle，预览临时暂停自动�
 
 ## 入口与窗口
 
+Ribbon 的 DreamEntryButton 自行导入轻量入口样式，不能依赖懒加载 DreamWindow 的 DreamTokens.css；
+梦境页面及其余样式仍按需加载，避免冷页面入口变成原生按钮横杠。无跨端影响。
+
 `src/main.tsx` 按 window query 懒加载独立 WebView：chat（默认）、pet、presence-nag、
 diary-detail、design-satellite。主窗口中 Room/Toy 覆盖 Chat；Activity/群聊由 ChatWindow
 主区域承载，保持 ChatPanel 实例与草稿。Dream 是独立 pipeline 的 overlay，不复用现实聊天状态。
