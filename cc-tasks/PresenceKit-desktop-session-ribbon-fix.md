@@ -58,3 +58,11 @@
 - 真实后端重启、POST 成功响应丢失、断网、Windows/Tauri、手机桌面并用未运行，均 open；单测不代表这些场景通过。未操作生产服务、未部署或发布。
 
 最终本地验证：`npm.cmd test` 122 files / 679 tests PASS；`npm.cmd run build` PASS（既有 chunk size 警告）。未改 Rust，未重跑 cargo check。
+
+## D2 诊断记录（2026-12-01，open，无跨端影响）
+
+- `node scripts/session-ribbon-browser.mjs`：实际 Ribbon + globals.css，headless Windows Edge，DPR=1，隔离页面，无真实后端/用户数据。
+- 1000×900：scrollTop=0，scrollHeight/clientHeight=733/733，footer y=745，三条分隔线均 1px。
+- 1000×430：滚动区 458/263，滚动后 scrollTop=195，footer y=275；键盘 Tab 可访问。两条上部分隔线被 flex 压为 0px，底部分隔线 1px，是相邻现象，不是所述粗线证据。
+- 恢复 1000×900、关闭玩耍按钮后：733/733、scrollTop=0、footer y=745、分隔线 1px；页面错误为空。原始 rect、activeElement、viewport、DPR 在 ignored `.tmp/ribbon-layout-evidence.json`，可运行脚本重新生成。
+- 未复现粗横线、宽裕高度下错位；没有猜测修改 Ribbon/CSS。真实主题/布局、内容侧栏、长时运行、最小化恢复、多显示器 DPI、Windows Tauri 均未覆盖，保持 open。
