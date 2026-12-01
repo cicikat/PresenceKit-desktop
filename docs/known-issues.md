@@ -1,8 +1,15 @@
+## Session 自恢复（2026-12-01，代码 current / 实机 partial）
+
+过期的新操作、首次临时绑定失败与明确 session_not_found 后的后续操作可经原 RealitySessions 恢复。
+不重放当前失败操作，不转移冻结语音/媒体身份；保留权限拒绝及未知结果对账。
+21 项定向测试通过。真实后端重启、丢响应、双设备、Windows WebView 验收尚未运行；
+WS 状态关联诊断与恢复中/断网的独立展示仍 open。详见施工单。
+
 ## 分阶段启动与首次离线 Session（2026-11-27，current / observe / open）
 
 current：主窗口已移除绿栏空白底壳，HTML/React/本机配置检查使用同一加载页。生产隔离浏览器验证后端持续挂起或网络失败时窗口与设置仍可用，普通数据迟到不重建输入框、不丢草稿、不重复历史。
 
-open（既有相邻链路）：首次 open_reality_session 网络失败后失败绑定仍保留；后续 WS 重连不会静默创建替代 Session。需显式保存连接或重开窗口恢复；保存连接会按现有 scope 生命周期重建 ChatPanel，旧草稿不保留。本轮不放宽 T4 绑定规则。真实安装版冷启动和物理断网/恢复待验收，稳定 200ms 仍 partial。无跨端影响，详见 [工单](../cc-tasks/2026-11-27-staged-startup.md)。
+2026-12-01 已修复首次临时绑定失败永久缓存，下一次操作可重试，权限拒绝仍保留。真实安装版冷启动和物理断网/恢复待验收，稳定 200ms 仍 partial。详见 [工单](../cc-tasks/2026-11-27-staged-startup.md)。
 
 ## 启动白屏与 200ms 目标（2026-11-27，current / partial / open）
 

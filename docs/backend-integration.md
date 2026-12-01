@@ -10,7 +10,10 @@ T4.1（2026-11-27）：录音开始捕获现有 RealitySessions 的 grant/epoch�
 共享 `invokeGated` 为 Reality 相关聊天、上传、转写、wake、历史、思考、产物和摄像头命令
 发现能力并绑定 grant；Rust IPC 接收 `sessionId` 与不透明 `connectionKey`，实际 HTTP
 携带 `X-Presence-Session`，连接变化时拒绝旧 grant。凭据不进入 grant 或前端连接标识。
-缓存按角色及连接区分，窗口重开重新绑定；过期、拒绝或绑定失败不会自动换 scope 重发。
+缓存按角色及连接区分。2026-12-01：尚未派发的新操作在过期后单飞续建；临时绑定失败不永久缓存。
+Rust 明确返回 `HTTP 404: session_not_found` 时 compare-and-invalidate 对应旧代际，下一次新操作重新绑定；
+当前操作不重放。401/403、角色撤权与 scope 不匹配仍拒绝；新 grant 必须保持原 owner。
+冻结的媒体 scope 不迁移；未知 POST 结果继续原 request_id/receipt 对账，不因恢复换 ID 自动发送。
 明确未准入的发送标记未执行，并显示自然语言提示；原持久聊天回执继续使用。
 
 本地定向测试、前端构建和 Rust 构建通过，隔离真实模型对话可见。
