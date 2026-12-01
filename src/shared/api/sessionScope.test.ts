@@ -84,3 +84,14 @@ it('does not let a late failed binding clear a new role binding', async () => {
   await rejected;
   expect(await sessions.acquire('second', 'connection', async () => grant('second'))).toBe(current);
 });
+
+it('keeps Unicode and dotted identities distinct across A to B to A', async () => {
+  const sessions = new RealitySessions();
+  for (const id of ['fixture_ascii', '角色测试', 'Cafe\u0301', 'fixture.v1', 'fixture_ascii']) {
+    const value = await sessions.acquire(id, 'connection', async () => grant(id));
+    expect(value.char_id).toBe(id);
+    expect(JSON.parse(JSON.stringify(value)).char_id).toBe(id);
+  }
+  await expect(sessions.acquire('角色测试', 'connection', async () => grant('fixture_ascii')))
+    .rejects.toThrow('session_scope_stale');
+});

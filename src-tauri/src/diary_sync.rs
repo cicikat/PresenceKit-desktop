@@ -420,11 +420,22 @@ pub fn get_diary_sync_status(app: tauri::AppHandle) -> DiarySyncStatus {
     }
 }
 
-#[tauri::command]
-pub fn set_diary_directory(app: tauri::AppHandle, path: String, char_id: String) -> Result<DiarySyncStatus, String> {
-    if char_id.is_empty() || !char_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+// The backend owns character syntax and existence. Preserve registry-issued IDs
+// here; this bound only protects the local IPC payload and prevents trimming.
+fn bind_diary_character(cfg: &mut DiarySyncConfig, char_id: String) -> Result<(), String> {
+    if char_id.is_empty() || char_id.trim() != char_id || char_id.len() > 128 {
         return Err("invalid diary character".to_string());
     }
+    if cfg.char_id.as_deref() != Some(&char_id) {
+        cfg.manifest.clear();
+        cfg.last_sync_at = None;
+    }
+    cfg.char_id = Some(char_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_diary_directory(app: tauri::AppHandle, path: String, char_id: String) -> Result<DiarySyncStatus, String> {
     let candidate = PathBuf::from(path.trim());
     if !candidate.is_absolute() || !candidate.is_dir() {
         return Err("selected diary directory is unavailable".to_string());
@@ -433,11 +444,7 @@ pub fn set_diary_directory(app: tauri::AppHandle, path: String, char_id: String)
         .canonicalize()
         .map_err(|_| "selected diary directory is unavailable".to_string())?;
     let mut cfg = load_client_config(&app).diary_sync;
-    if cfg.char_id.as_deref() != Some(&char_id) {
-        cfg.manifest.clear();
-        cfg.last_sync_at = None;
-    }
-    cfg.char_id = Some(char_id);
+    bind_diary_character(&mut cfg, char_id)?;
     let next_path = canonical.to_string_lossy().to_string();
     if cfg.obsidian_path.as_deref() != Some(next_path.as_str()) {
         cfg.manifest.clear();
@@ -530,6 +537,24 @@ pub async fn sync_diary(app: tauri::AppHandle) -> Result<DiarySyncSummary, Strin
 mod tests {
     use super::*;
     use crate::client_config::ClientConfig;
+
+    #[test]
+    fn unicode_diary_binding_and_url_preserve_exact_identity() {
+        let mut cfg = DiarySyncConfig::default();
+        for id in ["fixture_ascii", "角色测试", "Cafe\u{301}", "fixture.v1"] {
+            bind_diary_character(&mut cfg, id.to_string()).unwrap();
+            let saved = serde_json::to_string(&cfg).unwrap();
+            let loaded: DiarySyncConfig = serde_json::from_str(&saved).unwrap();
+            assert_eq!(loaded.char_id.as_deref(), Some(id));
+            let request = reqwest::Client::builder().no_proxy().build().unwrap()
+                .get("http://127.0.0.1/diary/sync")
+                .query(&[("char_id", id)]).build().unwrap();
+            assert_eq!(request.url().query_pairs().find(|(key, _)| key == "char_id").unwrap().1, id);
+        }
+        let before = cfg.char_id.clone();
+        assert!(bind_diary_character(&mut cfg, " 角色测试".to_string()).is_err());
+        assert_eq!(cfg.char_id, before);
+    }
 
     #[test]
     fn accepts_only_real_dated_markdown_names() {

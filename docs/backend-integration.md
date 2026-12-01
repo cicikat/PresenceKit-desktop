@@ -1,3 +1,18 @@
+## T5-ID 角色身份（2026-12-01）
+
+后端是角色语法与存在性的权威，Session 的 char_id 保留 exact Unicode ID；owner、
+session/request opaque ID、grant 生命周期和重放/撤权规则保持。日记目录绑定移除
+ASCII-only 过滤，只保留 IPC 空值/长度/原字节边界；computer-use 长度上限对齐
+128 UTF-8 bytes。没有客户端别名、拼音化、归一化或新的身份缓存。
+
+Rust 日记配置序列化/URI query 往返与 TypeScript A→B→A 回归覆盖中文、组合字符和
+带点 ID，返回不匹配角色的 grant 仍拒绝。后端拒绝首尾空白、路径/设备/共享命名空间
+冲突及等价 ID，wire schema 不变。客户端未改绑定的本地日记目录，也未迁移/清空
+用户 manifest；单元测试只使用合成配置。未生产部署、发布或代替原生窗口/设备验收。
+
+本机全量前端 680 passed；Rust 117 passed、4 个既有 ignored；production build 通过。
+后端/桌面/手机当前精确 SHA 的协议组合验证另行记录，不沿用旧协议矩阵结论。
+
 ## T4 Reality Session 接入（2026-11-24，partial）
 
 T4.1（2026-11-27）：录音开始捕获现有 RealitySessions 的 grant/epoch；单次与连续录音

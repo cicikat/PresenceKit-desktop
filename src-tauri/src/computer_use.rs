@@ -943,7 +943,7 @@ pub fn computer_use_open(
     overlay_label: Option<String>,
 ) -> Result<Status, &'static str> {
     check_control_window(&window)?;
-    if char_id.is_empty() || char_id.len() > 80 {
+    if char_id.is_empty() || char_id.len() > 128 {
         return Err("invalid_character");
     }
     let scope = match scope {
