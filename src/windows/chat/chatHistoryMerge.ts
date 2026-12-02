@@ -1,0 +1,172 @@
+import { mergeToolActivity, type ToolActivity } from '../../shared/api/toolActivity';
+
+// Pure reconciliation between the authoritative chat-log history and the
+// locally rendered messages (Phase C of the conversation-ordering work order).
+//
+// Invariants enforced here:
+// - History messages keep deterministic, stable ids (see stableHistoryId), so
+//   a refresh never remounts the whole React tree.
+// - Local messages that history has not absorbed yet are re-inserted at their
+//   causal position (previous relative order), never blindly appended:
+//   a stale tool chain must not jump below the newest message, and two
+//   in-flight turns must not interleave as A_user -> B_user -> A_asst -> B_asst.
+// - A tool chain that belongs to a turn already covered by history, or that
+//   predates the newest committed history anchor and is no longer running,
+//   is dropped instead of being pushed to the tail.
+
+export interface MergeableMessage {
+  id: string;
+  role: string;
+  text?: string;
+  time?: number;
+  historyDate?: string;
+  turnId?: string;
+  requestId?: string;
+  delivery?: string;
+  replyIdentity?: { turn_id?: string };
+  toolActivities?: ToolActivity[];
+}
+
+// Deliveries whose user bubble must survive a background refresh even though
+// history has not persisted the turn yet (work order Phase C.2 lists
+// sending/processing/unknown/failed; interrupted_unknown is the same
+// "execution state unknown, retry still offered" situation, so it is kept
+// too rather than silently losing the bubble and its retry draft).
+const PENDING_DELIVERIES = new Set(['sending', 'processing', 'unknown', 'failed', 'interrupted_unknown']);
+
+export function stableHistoryId(parts: {
+  date: string;
+  entryIndex: number;
+  partIndex?: number;
+  role: 'user' | 'assistant' | 'narration' | 'raw_fallback';
+  turnId?: string;
+  requestId?: string;
+  chainId?: string;
+}): string {
+  const part = parts.partIndex ?? 0;
+  if (parts.chainId) return `tool:${parts.chainId}`;
+  if (parts.role === 'raw_fallback') return `hist:${parts.date}:raw`;
+  if (parts.turnId) return `hist:${parts.date}:turn:${parts.turnId}:${parts.role}:${part}`;
+  if (parts.role === 'user' && parts.requestId) return `hist:${parts.date}:req:${parts.requestId}:user`;
+  return `hist:${parts.date}:${parts.entryIndex}:${parts.role}:${part}`;
+}
+
+export interface HistoryMergeInput<T extends MergeableMessage> {
+  previous: readonly T[];
+  history: readonly T[];
+  // request_id -> canonical identity known from receipts/HTTP replies; lets a
+  // pending user bubble (whose local id is its request id) recognise that
+  // history already absorbed its turn under a turn_id.
+  knownRequestTurns?: ReadonlyMap<string, { turn_id?: string } | undefined>;
+}
+
+export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryMergeInput<T>): T[] {
+  const { previous, history } = input;
+  const knownRequestTurns = input.knownRequestTurns ?? new Map<string, { turn_id?: string } | undefined>();
+  const result: T[] = [...history];
+
+  const historyAssistantTurns = new Set<string>();
+  const historyUserTurns = new Set<string>();
+  const historyUserRequests = new Set<string>();
+  let latestHistoryTime = 0;
+  for (const item of history) {
+    if (item.turnId) {
+      if (item.role === 'assistant') historyAssistantTurns.add(item.turnId);
+      if (item.role === 'user') historyUserTurns.add(item.turnId);
+    }
+    if (item.role === 'user' && item.requestId) historyUserRequests.add(item.requestId);
+    if (typeof item.time === 'number' && item.time > latestHistoryTime) latestHistoryTime = item.time;
+  }
+
+  const historyIndexById = new Map<string, number>();
+  result.forEach((item, index) => { if (!historyIndexById.has(item.id)) historyIndexById.set(item.id, index); });
+
+  // Ids of local user bubbles that survive the merge; an in-flight tool chain
+  // anchored to one of these turns is kept with it.
+  const keptLocalUserKeys = new Set<string>();
+  for (const item of previous) {
+    if (item.role !== 'user' || !item.delivery || !PENDING_DELIVERIES.has(item.delivery)) continue;
+    const absorbed = historyUserRequests.has(item.id)
+      || (item.turnId !== undefined && historyUserTurns.has(item.turnId))
+      || historyUserTurns.has(knownRequestTurns.get(item.id)?.turn_id ?? item.replyIdentity?.turn_id ?? '');
+    if (!absorbed) {
+      keptLocalUserKeys.add(item.id);
+      if (item.turnId) keptLocalUserKeys.add(item.turnId);
+      if (item.requestId) keptLocalUserKeys.add(item.requestId);
+    }
+  }
+
+  // Insert `item` right after the last already-placed message that preceded
+  // it in `previous`; appends only when no predecessor is placed (i.e. it is
+  // genuinely the newest content).
+  const placed = new Set<string>(result.map(item => item.id));
+  const insertInCausalOrder = (item: T, previousIndex: number) => {
+    let insertAt = -1;
+    for (let i = previousIndex - 1; i >= 0; i--) {
+      const predecessorId = previous[i].id;
+      if (!placed.has(predecessorId)) continue;
+      const at = result.findIndex(entry => entry.id === predecessorId);
+      if (at >= 0) { insertAt = at + 1; break; }
+    }
+    if (insertAt < 0) result.push(item);
+    else result.splice(insertAt, 0, item);
+    placed.add(item.id);
+  };
+
+  previous.forEach((pending, previousIndex) => {
+    const existingIndex = historyIndexById.get(pending.id);
+    if (existingIndex !== undefined) {
+      // Same stable id already in history: fold any locally known tool
+      // activity into the authoritative copy instead of duplicating it.
+      const saved = result[existingIndex];
+      if (pending.toolActivities?.length && saved !== pending) {
+        const activities = pending.toolActivities.reduce(mergeToolActivity, saved.toolActivities ?? []);
+        result[existingIndex] = { ...saved, toolActivities: activities };
+      }
+      return;
+    }
+
+    if (pending.toolActivities?.length) {
+      // Live tool chains are standalone `tool:<chain_id>` messages; their turn
+      // linkage lives on the activities themselves (request_id, and turn_id
+      // once the backend display projection carries it).
+      const firstActivity = pending.toolActivities[0] as ToolActivity & { turn_id?: string };
+      const activityRequestId = pending.requestId ?? firstActivity.request_id;
+      const linkedTurn = pending.turnId ?? firstActivity.turn_id
+        ?? (activityRequestId ? knownRequestTurns.get(activityRequestId)?.turn_id : undefined);
+      const coveredByHistory = (linkedTurn !== undefined && (historyAssistantTurns.has(linkedTurn) || historyUserTurns.has(linkedTurn)))
+        || (pending.turnId !== undefined && historyAssistantTurns.has(pending.turnId))
+        || (activityRequestId !== undefined && historyUserRequests.has(activityRequestId));
+      if (coveredByHistory) return; // History owns this turn now; never re-push its tools to the tail.
+      const running = pending.toolActivities.some(activity => activity.status === 'running');
+      const anchoredToKeptUser = keptLocalUserKeys.has(pending.id)
+        || (pending.turnId !== undefined && keptLocalUserKeys.has(pending.turnId))
+        || (activityRequestId !== undefined && keptLocalUserKeys.has(activityRequestId));
+      const stale = !running && !anchoredToKeptUser
+        && typeof pending.time === 'number' && pending.time > 0
+        && latestHistoryTime > 0 && pending.time < latestHistoryTime;
+      if (stale) return; // Superseded chain from an earlier turn: dropping beats tail-jumping.
+      insertInCausalOrder(pending, previousIndex);
+      return;
+    }
+
+    if (pending.role === 'user' && pending.delivery && PENDING_DELIVERIES.has(pending.delivery)) {
+      const absorbed = historyUserRequests.has(pending.id)
+        || (pending.turnId !== undefined && historyUserTurns.has(pending.turnId))
+        || historyUserTurns.has(knownRequestTurns.get(pending.id)?.turn_id ?? pending.replyIdentity?.turn_id ?? '');
+      if (absorbed) return;
+      insertInCausalOrder(pending, previousIndex);
+      return;
+    }
+
+    if (pending.role === 'assistant' && !pending.historyDate) {
+      // Live reply not yet absorbed by history. Replies whose turn history
+      // already carries are dropped to avoid duplicates.
+      if (pending.turnId && historyAssistantTurns.has(pending.turnId)) return;
+      insertInCausalOrder(pending, previousIndex);
+    }
+    // Anything else (dividers, markers, settled bubbles) is history's job.
+  });
+
+  return result;
+}
