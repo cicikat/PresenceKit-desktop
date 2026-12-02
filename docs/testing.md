@@ -72,7 +72,7 @@ CI **没有自动证明**：
 - 桌宠窗口启动、气泡显示、输入发送、主窗口关闭边界；
 - Dream 入场、消息隐藏、退梦只 flush 一次、回放与分段选择；
 - Live2D / WebGL、透明置顶、多窗口和 TTS 播放；
-- macOS 首轮真人冒烟：启动、连接后端、聊天收发。macOS 目前仍是 experimental，见 [`release-v0.1.md`](release-v0.1.md)。
+- macOS 首轮真人冒烟：启动、连接后端、聊天收发。macOS 目前仍是 experimental，见 `release-v0.1.md`。
 
 每项应记录桌面 commit、后端 commit、操作系统、构建产物、后端地址类型、测试步骤和截图/日志位置。Windows 开发机无法替代 macOS 验收。
 

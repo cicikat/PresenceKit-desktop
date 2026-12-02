@@ -23,7 +23,7 @@ PresenceKit-desktop 是 `PresenceKit` AI 陪伴系统的新桌面客户端，技
   通过主窗口转发的 Tauri 事件接收状态/说话信号；鼠标躲避、靠近和拖拽由 `usePetMouse.ts` /
   `usePetRoam.ts` 驱动。它不自行连接 WebSocket。
 - sensor 感知功能已嵌入 Tauri Rust 侧（`src-tauri/src/sensor/`）。
-- v0.1 已冻结发布范围，详见 `docs/release-v0.1.md`。
+- v0.1 已冻结发布范围（原发布范围快照 `docs/release-v0.1.md` 已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 不在本项目范围内的事：
 
@@ -230,7 +230,7 @@ Tauri 开发启动通过 `scripts/tauri-dev-server.mjs` 守护 Vite：若 1420 �
 
 ## 设置控制面文档
 
-修改模型路由、TTS、scheduler、relay、thinking、tool loop 或高级功能开关时，必须同步 docs/settings-control-audit.md，不得把配置字段存在写成已有 UI。
+修改模型路由、TTS、scheduler、relay、thinking、tool loop 或高级功能开关时，设置归属与验收口径以现行代码及后端 feature-control 文档为准（原 `docs/settings-control-audit.md` 已随 2026-12-02 删除审计移出当前树，git 历史可查），不得把配置字段存在写成已有 UI。
 
 ## 当前阶段：每个小功能都要做三面闭环检查
 

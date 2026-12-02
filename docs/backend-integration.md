@@ -1,6 +1,6 @@
 # docs/backend-integration.md — 后端接口与接入现状
 
-> 【轻修记录 2026-12-02】本篇头部原叠加的施工/验收记录已整段移入 [docs/history/backend-integration-head-records.md](history/backend-integration-head-records.md)，本篇只保留现行正文；原文逐字保留在该文件。
+> 【轻修记录 2026-12-02】本篇头部原叠加的施工/验收记录已整段移出，本篇只保留现行正文；移出内容曾归档于 docs/history/backend-integration-head-records.md，该归档件已随同日删除审计移出当前树，原文可由 git 历史找回。
 
 
 ## 314 隔离浏览器预览（current / observe）
@@ -79,7 +79,7 @@ canonical message 继续使用原 scope 判断；HTTP fallback、ack 和历史�
 后端设置归属、effective state、管理面入口和跨仓边界统一维护在
 [`PresenceKit/docs/modules/autonomy/feature-control-settings-and-models.md`](https://github.com/cicikat/PresenceKit/blob/main/docs/modules/autonomy/feature-control-settings-and-models.md)。
 本文件只保留 Desktop 调用后端时实际需要的 endpoint、字段、错误和 fallback；Desktop 的
-本地设置归属与验收见 [`settings-control-audit.md`](settings-control-audit.md)。
+本地设置归属与验收见 `settings-control-audit.md`。
 
 Brief 242 的 Desktop 当前结论：模型方案、角色模型/资源绑定、对话风格、思考、工具循环、
 段落兜底和后端权限由管理面提供；本地外观、截图同意、语音播放和陪玩现场控制仍由 Desktop
@@ -1358,7 +1358,7 @@ main capability 仅新增标题栏需要的 start-dragging、minimize、toggle-m
 标题栏支持拖动与双击最大化，resize 同步还原图标；内容容器约束 fixed overlay，Room/Toy/Dream/引导和错误页面在标题栏下方。
 独立 Pet/日记/来电/satellite 保留原窗口装饰；无 REST/WS、后端或手机设置变更，无跨端影响。
 真实 Windows 置顶遮挡、拖动/双击、边缘缩放、Win+方向键贴靠与发行包验收仍 open；自绘最大化按钮未实现原生悬停 Snap Layout 菜单。
-工单见 [window-pin-2026-10-13.md](window-pin-2026-10-13.md)。
+工单见 window-pin-2026-10-13.md。
 
 ## Live2D 本地背景 IPC（2026-10-24）
 

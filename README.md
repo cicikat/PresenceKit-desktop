@@ -21,7 +21,7 @@ A few things to expect, since the installer isn't code-signed (we don't currentl
 - **Microsoft Edge may block the download outright**, and clicking "Keep" in the download bar doesn't always stick. If that happens, either download with Chrome instead, or follow Microsoft's official steps to keep a blocked download ([Manage warnings about unsafe sites](https://support.microsoft.com/en-us/topic/e0aae59d-a67c-2b90-8006-b3f2b8f232ed)).
 - Windows SmartScreen will show an "unrecognized app" warning on first run — click **More info → Run anyway**. This is expected for an unsigned installer, not a sign of anything wrong.
 - **Install or extract to a non-system drive** (e.g. `D:\`) if you have one. Running from `C:\` can hit extra permission prompts and Windows Defender scan overhead.
-- GitHub Releases also ship a **macOS Universal** `.dmg`. That build is experimental: it is unsigned/unnotarized, has no desktop sensor capture, and still needs a real Mac smoke check. See [docs/release-v0.1.md](docs/release-v0.1.md) for Gatekeeper notes.
+- GitHub Releases also ship a **macOS Universal** `.dmg`. That build is experimental: it is unsigned/unnotarized, has no desktop sensor capture, and still needs a real Mac smoke check. See docs/release-v0.1.md for Gatekeeper notes.
 
 ---
 

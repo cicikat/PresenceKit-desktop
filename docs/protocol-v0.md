@@ -1,6 +1,6 @@
 # PresenceKit-desktop 协议 v0.1
 
-> 【轻修记录 2026-12-02】本篇头部原叠加的施工/验收记录已整段移入 [docs/history/protocol-v0-head-records.md](history/protocol-v0-head-records.md)，本篇只保留现行正文；原文逐字保留在该文件。
+> 【轻修记录 2026-12-02】本篇头部原叠加的施工/验收记录已整段移出，本篇只保留现行正文；移出内容曾归档于 docs/history/protocol-v0-head-records.md，该归档件已随同日删除审计移出当前树，原文可由 git 历史找回。
 
 
 DIST-02：`GET /video-call/state` 的顶层 `effective` 保留配置就绪语义。新增可选 `runtime_effective`、`endpoint_type` 和 `retry_after_seconds`；旧客户端继续按 `observe` 的 `unavailable`/退避时间重试。摄像头帧继续只上传主后端。

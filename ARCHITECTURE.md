@@ -4,7 +4,7 @@
 
 第一轮 F2：主聊天与语音文字展开共用 `windows/chat/AssistantMarkdown.tsx`，
 以 AST 渲染安全 Markdown；`replyParagraphs.ts` 仅维护显示分段，保留结构化块。
-正文、消息身份与后端合同不变。验收边界见 `cc-tasks/round1-safe-markdown.md`。
+正文、消息身份与后端合同不变。验收边界见原工单（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 2026-10-11 增量：现有 MotionLibrary 接入本机 UAL 派生共享 Clip；Room EditorPanel 的
 MotionPreview 提供播放/暂停/继续/恢复 idle，预览临时暂停自动选择，关闭恢复。无新架构或 WS
@@ -30,7 +30,7 @@ diary-detail、design-satellite。主窗口中 Room/Toy 覆盖 Chat；Activity/�
 | Pet / Room | 粒子、3D、Live2D 与交互；Pet 消费主窗口转发，不自建 WS | [桌宠](docs/pet-window-reference.md) |
 | Diary | Sidebar 只读角色日记与独立详情窗；Obsidian 用户日记同步是另一条链路 | [后端接入](docs/backend-integration.md) |
 | Theme / Layout / Design Mod | 主题 token、布局槽位、可信 ESM 合成与 native satellite | [主题](docs/ui-mods.md)、[布局](docs/layout-mods.md)、[Mod 作者入口](docs/design-mod-authoring.md) |
-| Tauri / sensor | HTTP/WS token、窗口、文件、动作及键鼠/视觉采集；截图本地授权默认关闭 | [后端接入](docs/backend-integration.md)、[设置边界](docs/settings-control-audit.md) |
+| Tauri / sensor | HTTP/WS token、窗口、文件、动作及键鼠/视觉采集；截图本地授权默认关闭 | [后端接入](docs/backend-integration.md)、设置边界 |
 
 Room 的 GLB 透视相机预设由 ThreeCallStage 的场景加载过程提取，经 RoomWindow 右下角菜单选择；
 主动视频来电由主窗口 WS 邀请创建独立窗口；来电窗口按邀请角色 ID 读取头像，拒绝立即关闭并异步回执，超时关闭有本地销毁兜底。接通仍回到主窗口 Room。
@@ -97,12 +97,12 @@ Rust 根据 manifest 和主窗计算 native bounds；公开 updateBounds 兼容�
 ## 实现与验收入口
 
 运行验收唯一登记：[runtime-acceptance-matrix.json](docs/runtime-acceptance-matrix.json)，
-规则见 [验收说明](docs/runtime-acceptance-matrix.md)。自动化、夹具与真实设备证据分别记录。
+规则见 验收说明。自动化、夹具与真实设备证据分别记录。
 剩余问题见 [known-issues](docs/known-issues.md)；接口变更同步 [backend-integration](docs/backend-integration.md)。
 
 旧原型迁移：旧 UI 原型与 Python 桌宠仅为参考；当前各窗口实现以上述源码为准，不修改参考仓。
 花园仍为只读，后续协议设计与未落地能力不得描述为 current。
-历史施工叙述归档于 [整理前快照](docs/history/architecture-before-2026-09-17.md)，不作为当前契约。
+历史施工叙述归档于 整理前快照，不作为当前契约。
 
 ## Room screen expression driver (2026-10-10)
 
@@ -142,7 +142,7 @@ Room 通过临时 URL roomToon=1 和 TV v02/v03 白名单进入独立 RoomToonVa
 选择性 UnrealBloomPass、unlit 渐变背景及假接触阴影。默认仍用 GradeRenderer。
 无跨端影响，不新增落盘设置或通信合同。真实 v03 浏览器对比已保存；
 真实 Tauri、v02、动态动作、复杂地面和 GPU 性能验收 open。
-详见 docs/room-toon-validation.md（docs 内对应 room-toon-validation.md）。
+原验证记录 docs/room-toon-validation.md 已随 2026-12-02 删除审计移出当前树（git 历史可查）。
 ## Room TV 赛璐璐与预设（2026-10-12，partial）
 
 编辑模式 MaterialSection 提供原版/旧浅色/赛璐璐切换、五类材质配色和本机预设。celConfig 校验 room.settings；celShader 生成硬阴影与光照交界藏色；CelOutline 使用全角色 normal/depth mask 描边。真实 WebGL 与本机预设刷新已验证，Tauri、动态穿插和 GPU 性能仍 open。无跨端影响，详见 docs/room-cel-materials.md。
@@ -156,7 +156,7 @@ main capability 仅新增标题栏需要的 start-dragging、minimize、toggle-m
 标题栏支持拖动与双击最大化，resize 同步还原图标；内容容器约束 fixed overlay，Room/Toy/Dream/引导和错误页面在标题栏下方。
 独立 Pet/日记/来电/satellite 保留原窗口装饰；无 REST/WS、后端或手机设置变更，无跨端影响。
 真实 Windows 置顶遮挡、拖动/双击、边缘缩放、Win+方向键贴靠与发行包验收仍 open；自绘最大化按钮未实现原生悬停 Snap Layout 菜单。
-工单见 [window-pin-2026-10-13.md](docs/window-pin-2026-10-13.md)。
+工单见 window-pin-2026-10-13.md。
 
 ## Live2D 原生资源档案（2026-10-17）
 
@@ -192,11 +192,11 @@ CU-05 的云端截图授权由主窗口设置页在开会话时传入 Rust，随
 
 ## 启动与交互延迟（2026-11-15）
 
-主窗口先渲染标题栏；偏好读取、AppRoot/Onboarding 代码和本机 token 配置预查并行，偏好就绪且鉴权通过后才挂载业务。windows/chat/AppRoot.tsx 管理主聊天与 Room/Toy 覆盖页及来电事件。Dream、设置整体与偏好子页由 shared/ui/deferredComponent 按需载入；设置首次打开后保留实例。activeCharacter 仅在显式刷新时动态导入 backend，避免与 authGate 的启动导入环。辅助透明窗口不使用 HTML 主窗底壳。无跨端影响；最新计时与原生 open 见 [白屏修复工单](cc-tasks/2026-11-27-startup-white-screen.md)，此前数据见 [原工单](cc-tasks/2026-11-15-startup-performance.md)。
+主窗口先渲染标题栏；偏好读取、AppRoot/Onboarding 代码和本机 token 配置预查并行，偏好就绪且鉴权通过后才挂载业务。windows/chat/AppRoot.tsx 管理主聊天与 Room/Toy 覆盖页及来电事件。Dream、设置整体与偏好子页由 shared/ui/deferredComponent 按需载入；设置首次打开后保留实例。activeCharacter 仅在显式刷新时动态导入 backend，避免与 authGate 的启动导入环。辅助透明窗口不使用 HTML 主窗底壳。无跨端影响；最新计时与原生 open 见 白屏修复工单，此前数据见 原工单。
 
 ## 分阶段启动加载页（2026-11-27）
 
-主窗口 HTML 首次绘制显示完整加载页；Bootstrap 与本机鉴权检查复用 StartupSurface，不再出现绿栏空白底壳。语义文案来自 shared/i18n/startupMessages.ts，由 locale 与 Vite HTML 转换共享，中英文在 React 接管前后保持一致。前端就绪仅等待代码、权威偏好与本机配置，不等待后端 HTTP/WS；业务挂载后连接、历史与状态并行补入。辅助窗口 React 接管前不显示主窗加载页。无跨端影响；生产离线/挂起回归、首次 Session 失败的现有恢复限制和原生 open 见 [工单](cc-tasks/2026-11-27-staged-startup.md)。
+主窗口 HTML 首次绘制显示完整加载页；Bootstrap 与本机鉴权检查复用 StartupSurface，不再出现绿栏空白底壳。语义文案来自 shared/i18n/startupMessages.ts，由 locale 与 Vite HTML 转换共享，中英文在 React 接管前后保持一致。前端就绪仅等待代码、权威偏好与本机配置，不等待后端 HTTP/WS；业务挂载后连接、历史与状态并行补入。辅助窗口 React 接管前不显示主窗加载页。无跨端影响；生产离线/挂起回归、首次 Session 失败的现有恢复限制和原生 open 见 工单。
 
 
 ## 2026-11-27：单轮删除与服务端停止

@@ -16,11 +16,11 @@ WS 状态关联诊断与恢复中/断网的独立展示仍 open。详见施工�
 
 current：主窗口已移除绿栏空白底壳，HTML/React/本机配置检查使用同一加载页。生产隔离浏览器验证后端持续挂起或网络失败时窗口与设置仍可用，普通数据迟到不重建输入框、不丢草稿、不重复历史。
 
-2026-12-01 已修复首次临时绑定失败永久缓存，下一次操作可重试，权限拒绝仍保留。真实安装版冷启动和物理断网/恢复待验收，稳定 200ms 仍 partial。详见 [工单](../cc-tasks/2026-11-27-staged-startup.md)。
+2026-12-01 已修复首次临时绑定失败永久缓存，下一次操作可重试，权限拒绝仍保留。真实安装版冷启动和物理断网/恢复待验收，稳定 200ms 仍 partial。详见 工单。
 
 ## 启动白屏与 200ms 目标（2026-11-27，current / partial / open）
 
-current：生产页面在 React 挂载前因 activeCharacter/backend/authGate 循环导入而停在绿栏空底壳的问题已修复；偏好、代码和本机 token 预查并行，设置及裁剪链路移出首屏。生产隔离浏览器最终首次页面约 195ms，热重载约 60–69ms；多轮冷页面仍出现约 216ms，稳定 200ms 目标 partial。原生安装版进程/WebView2 冷启动、真实文件 IO、DPI/GPU 和杀毒环境计时 open。不能以最后一次浏览器达标代替安装版验收。无跨端影响；证据、回归与运行命令见 [工单](../cc-tasks/2026-11-27-startup-white-screen.md)。
+current：生产页面在 React 挂载前因 activeCharacter/backend/authGate 循环导入而停在绿栏空底壳的问题已修复；偏好、代码和本机 token 预查并行，设置及裁剪链路移出首屏。生产隔离浏览器最终首次页面约 195ms，热重载约 60–69ms；多轮冷页面仍出现约 216ms，稳定 200ms 目标 partial。原生安装版进程/WebView2 冷启动、真实文件 IO、DPI/GPU 和杀毒环境计时 open。不能以最后一次浏览器达标代替安装版验收。无跨端影响；证据、回归与运行命令见 工单。
 
 ## T4 Session Scope UI 联验（2026-11-24，open）
 
@@ -353,8 +353,8 @@ owner bridge 标为 OpenAPI-deprecated compatibility，直到发布客户端完�
 
 - **支出意向单确认 / 拒绝** — `open`（外部前置）。等后端 Brief 63 冻结鉴权、二次确认和审计契约后实现写入口。
 - **v1 WS 协议与用户输入 WS 化** — `post-v0.1`，见 [protocol-v0.md](protocol-v0.md)；v0.1 的 HTTP `/desktop/chat` 是正式契约。
-- **花园 harvest / vase 详情与操作** — `post-v0.1`，后端先冻结详情和写接口；见 [release-v0.1.md](release-v0.1.md)。
-- **日记 emotion 数据** — `post-v0.1`；客户端已安全判空，见 [release-v0.1.md](release-v0.1.md)。
+- **花园 harvest / vase 详情与操作** — `post-v0.1`，后端先冻结详情和写接口；见 release-v0.1.md。
+- **日记 emotion 数据** — `post-v0.1`；客户端已安全判空，见 release-v0.1.md。
 - **Garden daily lifecycle 端到端体感** — `observe`；需至少一周真实周期记录发言频率和多事件体感。
 - **旧客户端迁移状态地图** — `observe`；继续以 `ARCHITECTURE.md` 迁移关系和本文为准。
 - **ChatPanel 对账 timer 竞态测试** — `post-v0.1`；下一步把 timer orchestration 抽为纯控制器，用 vitest 假时钟覆盖 WS 先到、timer 先到和 fallback 命中。
@@ -841,7 +841,7 @@ main capability 仅新增标题栏需要的 start-dragging、minimize、toggle-m
 标题栏支持拖动与双击最大化，resize 同步还原图标；内容容器约束 fixed overlay，Room/Toy/Dream/引导和错误页面在标题栏下方。
 独立 Pet/日记/来电/satellite 保留原窗口装饰；无 REST/WS、后端或手机设置变更，无跨端影响。
 真实 Windows 置顶遮挡、拖动/双击、边缘缩放、Win+方向键贴靠与发行包验收仍 open；自绘最大化按钮未实现原生悬停 Snap Layout 菜单。
-工单见 [window-pin-2026-10-13.md](window-pin-2026-10-13.md)。
+工单见 window-pin-2026-10-13.md。
 
 ## Live2D 显示修复的验收边界（2026-10-24）
 
@@ -880,7 +880,7 @@ AGENT-05 已用真实文本模型和原生桌面完成一次隔离记事本操�
 
 ## 启动与交互延迟（2026-11-15，current / 原生 200ms 验收 open）
 
-已拆分首屏依赖、解除在线字体与本机偏好对窗口框架的阻塞，并去掉本轮延迟组件的 Suspense reveal 等待。生产网页模拟 IPC 中热输入框绘制机会约 145–155ms，偏好首次内容约 87ms、预载设置约 41ms、活动约 19ms；首次冷页面约 309ms，仍超过目标。真实安装版的进程冷启动、WebView2/磁盘/GPU、透明辅助窗口以及真实网络响应未计时验收，不承诺全部操作 200ms。无跨端影响。详见 [工单](../cc-tasks/2026-11-15-startup-performance.md)。
+已拆分首屏依赖、解除在线字体与本机偏好对窗口框架的阻塞，并去掉本轮延迟组件的 Suspense reveal 等待。生产网页模拟 IPC 中热输入框绘制机会约 145–155ms，偏好首次内容约 87ms、预载设置约 41ms、活动约 19ms；首次冷页面约 309ms，仍超过目标。真实安装版的进程冷启动、WebView2/磁盘/GPU、透明辅助窗口以及真实网络响应未计时验收，不承诺全部操作 200ms。无跨端影响。详见 工单。
 
 ## 工单331 附件格式扩展（observe）
 
