@@ -1,4 +1,4 @@
-# Emerald Theme Mods
+# PresenceKit Theme Mods
 
 主题 Mod 放在 `themes/<id>/theme.json`。开发期目录是 `public/themes/`；打包后对应应用资源目录中的 `themes/`。添加或修改 manifest 后重启应用，主题会出现在偏好面板的主题选择器中。
 

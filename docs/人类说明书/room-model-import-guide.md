@@ -335,7 +335,7 @@ foot      DEF-foot.L / .R              toes       DEF-toe.L / .R
 - **做全 §3 形态键 + §4 boneMap 四类骨，表演层就是满配**；已按本指南导出的模型直接受益，不用重导。
 - 表演与 §4.6 idle clip 的分层规则不变：头骨归程序化独占，posture 在胸/肩上以叠加方式写入，
   与 clip、呼吸互不打架。
-- 表演指令来自后端映射（`Emerald-presence` 的 `performance_mapping` 配置，可整体关闭）；
+- 表演指令来自后端映射（`PresenceKit` 的 `performance_mapping` 配置，可整体关闭）；
   关闭后角色回到"只有 mood 基调表情"的现状。
 
 ### 4.8 Toon 材质侧车 `<模型名>.materials.json`（可用）

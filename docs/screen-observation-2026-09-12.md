@@ -1,7 +1,7 @@
 # 角色按需截图：Desktop 差异入口
 
 跨仓协议、后端请求链、隐私边界和共同测试结论统一维护在后端报告：
-[`Emerald-presence/docs/screen-observation-2026-09-12.md`](../../Emerald-presence/docs/screen-observation-2026-09-12.md)。
+[`PresenceKit/docs/modules/companion/screen-observation-2026-09-12.md`](https://github.com/cicikat/PresenceKit/blob/main/docs/modules/companion/screen-observation-2026-09-12.md)。
 
 本仓只记录 Desktop 专属内容：
 

@@ -82,7 +82,7 @@
 - **推荐方式**：打开应用 → 偏好设置 → 连接设置，在界面里直接填写后端地址和 token，无需手动改文件。
 - **进阶 / 无界面场景**：把 `config/client.example.json` 复制为 `config/client.local.json`，直接编辑 `backendBase`、`websocketBase`、`adminToken`。
 
-完整的 HTTP/WS/Tauri-IPC 协议见 [docs/backend-integration.md](docs/backend-integration.md)；如何签发桌面端专属 token 见后端仓库的 [docs/token-rotation.md](https://github.com/cicikat/PresenceKit/blob/main/docs/token-rotation.md)。
+完整的 HTTP/WS/Tauri-IPC 协议见 [docs/backend-integration.md](docs/backend-integration.md)；如何签发桌面端专属 token 见后端仓库的 [docs/token-rotation.md](https://github.com/cicikat/PresenceKit/blob/main/docs/modules/config/token-rotation.md)。
 
 ---
 

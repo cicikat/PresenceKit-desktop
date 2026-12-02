@@ -82,7 +82,7 @@ By default the client expects a backend at `http://127.0.0.1:8080` on the same m
 - **Recommended**: open the app → Preferences → Connection Settings, and fill in the backend URL and token from inside the UI. No file editing required.
 - **Advanced / headless**: copy `config/client.example.json` to `config/client.local.json` and edit `backendBase`, `websocketBase`, and `adminToken` directly.
 
-See [docs/backend-integration.md](docs/backend-integration.md) for the full HTTP/WS/Tauri-IPC contract, and the backend's [docs/token-rotation.md](https://github.com/cicikat/PresenceKit/blob/main/docs/token-rotation.md) for how to issue a desktop-scoped token.
+See [docs/backend-integration.md](docs/backend-integration.md) for the full HTTP/WS/Tauri-IPC contract, and the backend's [docs/token-rotation.md](https://github.com/cicikat/PresenceKit/blob/main/docs/modules/config/token-rotation.md) for how to issue a desktop-scoped token.
 
 ---
 

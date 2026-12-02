@@ -274,7 +274,7 @@ open：真实 Tauri WebView + 真实后端 desktop token/模型归档联调、re
 浏览器 IPC 夹具不代表实机通过。手机已有 reasoning_widgets、showReasoning 设置和 loadTurnReasoning API（2026-09-17 只读核对），设备验收未执行。
 仅收到 WS 的另一端没有 canonical turn_id（当前 WS 只有 transport msg_id），不提供
 猜测入口；后端若补明确关联契约再接入。无关联旧归档、QQ/主动/Dream/Stage 仍 roadmap。
-本单限定本仓，未修改 ../Emerald-presence/docs/three-repo-interface-catalog.md；
+本单限定本仓，未修改后端 PresenceKit/docs/contracts/three-repo/（原 three-repo-interface-catalog）；
 后端总账仍写客户端 roadmap，待后端仓按本仓验收文档同步 current/partial。
 窄至 480px 且保留默认宽侧栏时，原布局会挤压整个聊天区；本单窄屏面板验收先收起侧栏，
 全局小窗口布局适配保留 open，不以面板换行修复冒充整窗适配。
@@ -447,7 +447,7 @@ Header 右侧渲染：
 
 ## P2：日记 emotion 字段后端未产出，客户端已预留 UI，等后端扩展
 
-**位置**：`Emerald-presence/admin/routers/diary.py`、`src/windows/chat/components/SubDiary.tsx`
+**位置**：`PresenceKit/admin/routers/diary.py`、`src/windows/chat/components/SubDiary.tsx`
 
 后端 `/diary/list` 和 `/diary/{date}` 的 `emotion` 字段当前统一返回 `null`。客户端的 filter tabs 和 entry 标签已按 `emotion !== null` 判空处理，不渲染空标签。
 
@@ -459,7 +459,7 @@ Header 右侧渲染：
 
 ## P2：Garden daily lifecycle 仅数据层手测，scheduler 端到端未实测
 
-**位置**：`Emerald-presence/core/garden/manager.py daily_check()`、`Emerald-presence/core/scheduler/triggers/garden_daily.py`、`Emerald-presence/core/scheduler/loop.py` `garden_daily` cooldown
+**位置**：`PresenceKit/core/garden/manager.py daily_check()`、`PresenceKit/core/scheduler/triggers/garden_daily.py`、`PresenceKit/core/scheduler/loop.py` `garden_daily` cooldown
 
 Phase 2d.5e 完成时数据层在 REPL 单测全通过：
 
