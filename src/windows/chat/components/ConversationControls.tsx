@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { conversationRequest, getConversationState, operationId, selectExecutionToStop, type ConversationState, type DeletedTurn, type DeletedDetail } from '../../../shared/api/conversation';
+import { conversationRequest, getConversationMutations, getConversationState, operationId, selectExecutionToStop, type ConversationState, type DeletedTurn, type DeletedDetail } from '../../../shared/api/conversation';
+import { decideConversationRefresh } from '../conversationRefresh';
 import { wsClient } from '../../../shared/api/ws';
 import { getActiveCharacterInfo } from '../../../shared/activeCharacter';
 import { useI18n } from '../../../shared/i18n';
@@ -42,6 +43,8 @@ export function ConversationControls({pendingRequests, stopButtonMount, archiveR
   },[modalOpen,deleteTurn]);
   const callbacks = useRef({onSnapshot,onRefresh,onStopped}); callbacks.current={onSnapshot,onRefresh,onStopped};
   const revision = useRef<number | undefined>(undefined);
+  const historyRevision = useRef<number | undefined>(undefined);
+  const pendingRef = useRef(pendingRequests); pendingRef.current=pendingRequests;
   const mounted = useRef(true);
   const operations = useRef(new Map<string,string>());
   const syncBusy = useRef(false);
@@ -53,8 +56,33 @@ export function ConversationControls({pendingRequests, stopButtonMount, archiveR
       const next=await getConversationState();
       if (!mounted.current) return;
       setState(next); callbacks.current.onSnapshot(next);
-      if (revision.current !== undefined && next.revision !== revision.current) callbacks.current.onRefresh();
-      revision.current=next.revision;
+      // Refresh gating (Phase C.1): only real history changes reload history.
+      // Prefer the backend's history_revision; on legacy backends classify the
+      // mutations since the last seen revision instead. While this client is
+      // sending/processing, defer: baselines stay put so the next sync
+      // re-detects the change once the send cycle settles.
+      const ownPending=new Set(pendingRef.current);
+      let mutations;
+      let mutationsFetchFailed=false;
+      if (next.history_revision === undefined && revision.current !== undefined && next.revision !== revision.current) {
+        try { mutations=(await getConversationMutations(revision.current)).mutations; }
+        catch { mutationsFetchFailed=true; }
+        if (!mounted.current) return;
+      }
+      // If the fallback classification could not run, keep the baselines so
+      // the next poll retries instead of silently swallowing a history change.
+      if (mutationsFetchFailed) return;
+      const decision=decideConversationRefresh({
+        previousRevision: revision.current, nextRevision: next.revision,
+        previousHistoryRevision: historyRevision.current, nextHistoryRevision: next.history_revision,
+        mutations, ownPendingRequestIds: ownPending, busy: ownPending.size>0,
+      });
+      if (decision==='refresh') {
+        revision.current=next.revision; historyRevision.current=next.history_revision;
+        callbacks.current.onRefresh();
+      } else if (decision==='none') {
+        revision.current=next.revision; historyRevision.current=next.history_revision;
+      }
     } catch { /* No automatic mutations on disconnect. */ }
     finally { syncBusy.current=false; } })();
     syncWait.current=work;return work;

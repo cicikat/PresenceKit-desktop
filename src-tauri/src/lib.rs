@@ -1502,6 +1502,7 @@ async fn conversation_request(session_id: String, connection_key: String, app: t
     }
     let (path, post) = match action.as_str() {
         "state" => ("/conversation/state".to_string(), false),
+        "mutations" => (body.get("after").and_then(|value| value.as_u64()).map(|after| format!("/conversation/mutations?after={after}&limit=200")).unwrap_or_else(|| "/conversation/mutations?limit=200".to_string()), false),
         "list" => (body.get("before").and_then(|value| value.as_f64()).filter(|value| value.is_finite()).map(|before| format!("/conversation/deletions?before={before}")).unwrap_or_else(|| "/conversation/deletions".to_string()), false),
         "detail" if !identifier.is_empty() => (format!("/conversation/deletions/{identifier}"), false),
         "delete" if !identifier.is_empty() => (format!("/conversation/turns/{identifier}/delete"), true),

@@ -1,6 +1,8 @@
 import { captureRealitySession, invokeGated, isRealitySessionCurrent } from './authGate';
 export interface Execution { execution_id: string; request_id: string; state: string; turn_id: string }
-export interface ConversationState { revision: number; executions: Execution[]; recent_terminal: Execution[]; withdrawn_requests: string[]; visibility: {turn_id: string; hidden: number; revision: number}[] }
+export interface ConversationState { revision: number; history_revision?: number; executions: Execution[]; recent_terminal: Execution[]; withdrawn_requests: string[]; visibility: {turn_id: string; hidden: number; revision: number}[] }
+export interface ConversationMutation { revision: number; mutation_id: string; kind: string; state?: string; request_id?: string; turn_id?: string }
+export interface ConversationMutations { mutations: ConversationMutation[]; cursor: number; has_more: boolean }
 export interface DeletedTurn { deletion_id: string; turn_id: string; state: string; created_at: number; revision: number }
 export interface DeletedDetail extends DeletedTurn {
   history: {entry: {role: string; content: unknown}}[];
@@ -15,6 +17,7 @@ export async function conversationRequest<T>(action: string, identifier = '', bo
 }
 export const operationId = () => crypto.randomUUID();
 export const getConversationState = () => conversationRequest<ConversationState>('state');
+export const getConversationMutations = (after: number) => conversationRequest<ConversationMutations>('mutations', '', { after });
 export function visibleConversationMessages<T extends {turnId?: string; id: string; wsMsgId?: string}>(messages: T[], hidden: Set<string>, retired: Set<string>): T[] {
   return messages.filter(item => !(item.turnId && hidden.has(item.turnId)) && !retired.has(item.id) && !(item.wsMsgId && retired.has(item.wsMsgId)));
 }
