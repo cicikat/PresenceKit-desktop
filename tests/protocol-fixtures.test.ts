@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+
+vi.mock('../src/shared/api/authGate', () => ({captureRealitySession: vi.fn(), invokeGated: vi.fn(), isRealitySessionCurrent: vi.fn()}));
+import {visibleConversationMessages, selectExecutionToStop, type ConversationState} from '../src/shared/api/conversation';
 
 type JsonObject = Record<string, any>;
 
@@ -62,4 +65,13 @@ test('desktop valid request bodies contain no caller-controlled security fields'
   const desktop = load('desktop_http.json');
   const keys = Object.keys(desktop.request.body);
   expect(keys.some(key => forbidden.has(key))).toBe(false);
+});
+
+test('canonical control state fences late messages and chooses the running execution', () => {
+  const state = load('conversation_control.json').state as ConversationState;
+  const hidden = new Set(state.visibility.filter(row => row.hidden === 1).map(row => row.turn_id));
+  const rows = [{id:'hidden', turnId:'turn_fixture'}, {id:'kept', turnId:'other_fixture'}, {id:'withdrawn_request'}];
+  expect(visibleConversationMessages(rows, hidden, new Set(state.withdrawn_requests))).toEqual([rows[1]]);
+  expect(selectExecutionToStop(state.executions)?.execution_id).toBe('running_fixture');
+  expect(state.recent_terminal[0].state).toBe('stopped');
 });
