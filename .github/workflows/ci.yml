@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: cicikat/PresenceKit
-          ref: d12f3ff438c7aacc01d3b0b1f66dbba9677267b5
+          ref: 781f9b63f6c852a259a10903291965e696af54fc
           path: Emerald-presence
 
       - uses: actions/setup-node@v5
