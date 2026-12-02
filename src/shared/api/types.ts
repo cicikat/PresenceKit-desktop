@@ -217,6 +217,10 @@ export interface ChatLogEntry {
   assistant_display_text?: string;
   ts?: number;
   turn_id?: string;
+  // User footer's id, extracted separately by the backend. Read-only
+  // grouping key for unanswered turns (GPT review option 1); it must never
+  // be treated as the canonical turn_id.
+  user_turn_id?: string;
 }
 
 export interface ChatLogDay {

@@ -1445,6 +1445,8 @@ Reality 聊天新增 Session-scoped `/conversation/state`、精确 turn delete �
 
 `/conversation/state` 新增可选 `history_revision`（仅 turn 提交/删除/恢复/停止落盘等真实历史变更时递增，后端 Phase A）；桌面 `ConversationControls` 优先比对该计数决定是否重拉历史，`revision` 的 queued/running/committing 抖动不再触发整页刷新。旧后端未下发 `history_revision` 时回退经 Tauri allowlist 新增的 `mutations` action 拉 `GET /conversation/mutations?after=<revision>`，按 kind/state 分类（`turn_deleted`/`turn_restored`/`turn_committed`/`turn_stopped`、legacy `execution_state` 的 stopped 与他人 completed 算历史变更，本端在飞请求的 churn 不算）。本端处于 sending/processing 时真实变更延后到发送周期结束（不推进基线，后续轮询自动重检）。WS `channel_message` 新增可选 `turn_id`，桌面收到即绑定 canonical turn 并注册历史去重。历史消息 id 改为确定性稳定 id（turnId/requestId/chain_id/(日期,条目,分段)），刷新对账走纯函数 `src/windows/chat/chatHistoryMerge.ts`：未落盘气泡与实时回复按因果序原位插回，已被历史覆盖或早于最新历史锚点的旧工具链不再尾部重推。字段均为可选新增，旧后端/旧客户端互通不变。
 
+补记（GPT 评审对接）：后端 `/chat-log` 的 `order()` 把工具条目排在整轮合并条目前（[tool, turn] 紧邻），桌面历史渲染不得照接口顺序直出。`entriesToMsgs` 拆分 user/assistant 后走同模块纯函数 `groupToolsIntoTurns`，按 `turn_id`（工具条目取 `tool_activity.turn_id`）把工具链插回同轮 user 之后、assistant 之前；未答轮次以条目级 `user_turn_id` 作只读分组键（保持独立字段、永不升为规范 `turn_id`，评审方案 1）；无归组的 autonomy 工具保持独立位置不动。
+
 观测：后端 executions/state/mutations 与 desktop archive。自动化覆盖 scoped 请求、真实取消、迟到/重连过滤、长按菜单；desktop 隔离组件浏览器验收不等于 native/双设备/真实模型验收。未安装新包、未生产部署。旧无可靠来源的 facts/identity 不做猜测批量删除，恢复向量待既有 missing-projection 修复，Dossier 源恢复后需重算。
 
 

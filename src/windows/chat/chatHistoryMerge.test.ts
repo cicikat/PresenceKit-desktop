@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeHistoryMessages, stableHistoryId, type MergeableMessage } from './chatHistoryMerge';
+import { groupToolsIntoTurns, mergeHistoryMessages, stableHistoryId, type MergeableMessage } from './chatHistoryMerge';
 import type { ToolActivity } from '../../shared/api/toolActivity';
 
 type Msg = MergeableMessage;
@@ -95,7 +95,80 @@ describe('mergeHistoryMessages', () => {
     const merged = mergeHistoryMessages({ previous: [...history, pendingUser, liveTool, liveAsst], history });
     expect(ids(merged)).toEqual([...ids(history), 'dc-a', 'tool:chain-live', 'live-a']);
   });
+});
 
+describe('groupToolsIntoTurns', () => {
+  const toolMsg = (id: string, chainId: string, extra: Partial<Msg> & { activityTurnId?: string } = {}): Msg => {
+    const { activityTurnId, ...rest } = extra;
+    return {
+      id, role: 'system', text: '', time: 1500,
+      toolActivities: [tool(chainId, 'success', activityTurnId ? { turn_id: activityTurnId } : {})],
+      ...rest,
+    };
+  };
+
+  it('re-inserts a tool emitted before its turn entry as user -> tool -> assistant', () => {
+    // Backend /chat-log order: [tool entry, merged turn entry]; entriesToMsgs
+    // splits the turn entry into user + assistant messages.
+    const grouped = groupToolsIntoTurns([
+      toolMsg('tool:chain-1', 'chain-1', { turnId: 't-1' }),
+      user('hist:2026-12-03:turn:t-1:user:0', { turnId: 't-1' }),
+      asst('hist:2026-12-03:turn:t-1:assistant:0', { turnId: 't-1' }),
+    ]);
+    expect(ids(grouped)).toEqual([
+      'hist:2026-12-03:turn:t-1:user:0',
+      'tool:chain-1',
+      'hist:2026-12-03:turn:t-1:assistant:0',
+    ]);
+  });
+
+  it('groups via the activity turn_id when the tool message itself has none', () => {
+    const grouped = groupToolsIntoTurns([
+      toolMsg('tool:chain-2', 'chain-2', { activityTurnId: 't-2' }),
+      user('u2', { turnId: 't-2' }),
+      asst('a2', { turnId: 't-2' }),
+    ]);
+    expect(ids(grouped)).toEqual(['u2', 'tool:chain-2', 'a2']);
+  });
+
+  it('keeps an unanswered turn\'s tool right after its user bubble via userTurnId', () => {
+    const grouped = groupToolsIntoTurns([
+      toolMsg('tool:chain-3', 'chain-3', { activityTurnId: 'user-side-1' }),
+      user('u3', { userTurnId: 'user-side-1' }),
+    ]);
+    expect(ids(grouped)).toEqual(['u3', 'tool:chain-3']);
+    // userTurnId is a grouping key only; it is never promoted to turnId.
+    expect(grouped[0].turnId).toBeUndefined();
+    expect(grouped[0].userTurnId).toBe('user-side-1');
+  });
+
+  it('leaves autonomy tools without a turn link in their standalone position', () => {
+    const autonomy = toolMsg('tool:chain-auto', 'chain-auto');
+    autonomy.toolActivities = [tool('chain-auto', 'success', { origin: 'autonomy' })];
+    const grouped = groupToolsIntoTurns([
+      user('u1', { turnId: 't-1' }),
+      asst('a1', { turnId: 't-1' }),
+      autonomy,
+      user('u2', { turnId: 't-2' }),
+    ]);
+    expect(ids(grouped)).toEqual(['u1', 'a1', 'tool:chain-auto', 'u2']);
+  });
+
+  it('keeps multiple chains of one turn in order and does not cross turns', () => {
+    const grouped = groupToolsIntoTurns([
+      toolMsg('tool:chain-a1', 'chain-a1', { turnId: 't-a' }),
+      toolMsg('tool:chain-b1', 'chain-b1', { turnId: 't-b' }),
+      user('ua', { turnId: 't-a' }),
+      asst('aa', { turnId: 't-a' }),
+      toolMsg('tool:chain-a2', 'chain-a2', { turnId: 't-a' }),
+      user('ub', { turnId: 't-b' }),
+      asst('ab', { turnId: 't-b' }),
+    ]);
+    expect(ids(grouped)).toEqual(['ua', 'tool:chain-a1', 'tool:chain-a2', 'aa', 'ub', 'tool:chain-b1', 'ab']);
+  });
+});
+
+describe('mergeHistoryMessages (absorption)', () => {
   it('drops a live reply whose turn history already carries, keeping the history copy', () => {
     const history = [asst('hist:2026-12-03:turn:t-1:assistant:0', { turnId: 't-1', historyDate: '2026-12-03' })];
     const merged = mergeHistoryMessages({ previous: [asst('live-dup', { turnId: 't-1' })], history });

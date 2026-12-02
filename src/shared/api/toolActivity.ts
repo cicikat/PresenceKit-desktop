@@ -2,6 +2,10 @@ export interface ToolActivity {
   type: 'tool_activity';
   event_id: string;
   chain_id: string;
+  // Carried by the backend display projection (tool_display / display_activity)
+  // so history rendering can group the chain into its turn; not every source
+  // sets it (live WS chains may only know request_id).
+  turn_id?: string;
   request_id?: string;
   char_id: string;
   source: 'reality';

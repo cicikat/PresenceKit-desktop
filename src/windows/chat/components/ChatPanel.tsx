@@ -47,7 +47,7 @@ import { publishPetSnapshot } from '../../../shared/pet/bridge';
 import { TypingDots } from '../../../shared/ui/TypingDots';
 import type { ChatArtifactPayload, ChatLogEntry, NarrativeSegment, StickerPayload } from '../../../shared/api/types';
 import { normalizeChatDisplayText } from '../chatDisplay';
-import { mergeHistoryMessages, stableHistoryId } from '../chatHistoryMerge';
+import { groupToolsIntoTurns, mergeHistoryMessages, stableHistoryId } from '../chatHistoryMerge';
 import { renderInlineStyled } from '../inlineStyle';
 import { AssistantMarkdown } from '../AssistantMarkdown';
 import { splitReplyParagraphs } from '../replyParagraphs';
@@ -160,6 +160,7 @@ interface ChatMsg {
   // message_segments correlation
   wsMsgId?: string;
   turnId?: string;
+  userTurnId?: string;
   reasoningPending?: boolean;
   segments?: NarrativeSegment[];
   segmentedContent?: string;
@@ -287,10 +288,10 @@ function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallback: bo
       const activity = entry.tool_activity;
       const chain = msgs.find(message => message.toolActivities?.[0]?.chain_id === activity.chain_id);
       if (chain) chain.toolActivities = mergeToolActivity(chain.toolActivities!, activity);
-      else msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'assistant', chainId: activity.chain_id }), role: 'system', text: '', time: ts, turnId: entry.turn_id, historyDate: dateStr, toolActivities: [activity] });
+      else msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'assistant', chainId: activity.chain_id }), role: 'system', text: '', time: ts, turnId: entry.turn_id ?? activity.turn_id, historyDate: dateStr, toolActivities: [activity] });
     }
     if (entry.user) {
-      msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'user', turnId: entry.turn_id, requestId: entry.request_id }), role: 'user', text: historyVisibleText(entry.user), time: ts, turnId: entry.turn_id, requestId: entry.request_id, historyDate: dateStr });
+      msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'user', turnId: entry.turn_id, requestId: entry.request_id }), role: 'user', text: historyVisibleText(entry.user), time: ts, turnId: entry.turn_id, userTurnId: entry.user_turn_id, requestId: entry.request_id, historyDate: dateStr });
     }
     historyAssistantParts(entry).forEach(({ text, artifacts }, partIndex) => {
       if (safeChatPrefix(text) !== text) return;
@@ -298,7 +299,10 @@ function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallback: bo
       msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, partIndex, role: narration ? 'narration' : 'assistant', turnId: entry.turn_id }), role: narration ? 'system' : 'assistant', narration, text, artifacts, time: ts, turnId: entry.turn_id, historyDate: dateStr });
     });
   });
-  return msgs;
+  // Backend emits tool entries before their turn entry ([tool, turn]); the
+  // render order must be user -> tool -> assistant, so re-group by turn_id
+  // (user_turn_id as the read-only fallback key for unanswered turns).
+  return groupToolsIntoTurns(msgs);
 }
 
 function dividerMsg(dateStr: string): ChatMsg {

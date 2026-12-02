@@ -21,6 +21,11 @@ export interface MergeableMessage {
   time?: number;
   historyDate?: string;
   turnId?: string;
+  // Backend `user_turn_id` (GPT review, option 1): the user footer's id,
+  // kept as a separate read-only grouping key. It is never promoted to the
+  // canonical turnId; the display layer may only use it to group an
+  // unanswered turn's user bubble with its tool chains.
+  userTurnId?: string;
   requestId?: string;
   delivery?: string;
   replyIdentity?: { turn_id?: string };
@@ -49,6 +54,56 @@ export function stableHistoryId(parts: {
   if (parts.turnId) return `hist:${parts.date}:turn:${parts.turnId}:${parts.role}:${part}`;
   if (parts.role === 'user' && parts.requestId) return `hist:${parts.date}:req:${parts.requestId}:user`;
   return `hist:${parts.date}:${parts.entryIndex}:${parts.role}:${part}`;
+}
+
+// The backend /chat-log ordering contract emits a turn's tool activities as
+// standalone entries sorted *before* the merged {user, assistant} entry
+// (order() gives tools (anchor, 1, ...) and the turn (anchor, 2, ...)), so
+// the raw entry order renders tool -> user -> assistant while the live
+// stream shows user -> tool -> assistant. History rendering must therefore
+// re-insert each tool chain into its turn: after the turn's user bubble and
+// before its assistant reply, keyed by turn_id. For unanswered turns (no
+// canonical turn_id anywhere) the user bubble's userTurnId is the read-only
+// grouping key (option 1 above). Tools with no matching user bubble in the
+// list (autonomy chains, orphans) keep their standalone position untouched.
+export function groupToolsIntoTurns<T extends MergeableMessage>(messages: readonly T[]): T[] {
+  const userKeyOf = (item: T): string | undefined =>
+    item.role === 'user' ? (item.turnId ?? item.userTurnId) : undefined;
+  const toolKeyOf = (item: T): string | undefined => {
+    if (!item.toolActivities?.length) return undefined;
+    return item.turnId ?? item.toolActivities[0].turn_id;
+  };
+
+  const userKeys = new Set<string>();
+  for (const item of messages) {
+    const key = userKeyOf(item);
+    if (key) userKeys.add(key);
+  }
+
+  const toolsByKey = new Map<string, T[]>();
+  const moving = new Set<T>();
+  for (const item of messages) {
+    const key = toolKeyOf(item);
+    if (!key || !userKeys.has(key)) continue;
+    const list = toolsByKey.get(key) ?? [];
+    list.push(item);
+    toolsByKey.set(key, list);
+    moving.add(item);
+  }
+  if (moving.size === 0) return [...messages];
+
+  const result: T[] = [];
+  const emittedFor = new Set<string>();
+  for (const item of messages) {
+    if (moving.has(item)) continue;
+    result.push(item);
+    const key = userKeyOf(item);
+    if (key && toolsByKey.has(key) && !emittedFor.has(key)) {
+      emittedFor.add(key);
+      result.push(...toolsByKey.get(key)!);
+    }
+  }
+  return result;
 }
 
 export interface HistoryMergeInput<T extends MergeableMessage> {
