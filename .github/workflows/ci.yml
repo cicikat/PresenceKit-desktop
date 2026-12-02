@@ -18,6 +18,7 @@ jobs:
           repository: cicikat/PresenceKit
           ref: 781f9b63f6c852a259a10903291965e696af54fc
           path: Emerald-presence
+          sparse-checkout: tests/protocol_fixtures/v1
 
       - uses: actions/setup-node@v5
         with:
