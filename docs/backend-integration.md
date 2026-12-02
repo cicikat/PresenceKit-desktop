@@ -325,6 +325,8 @@ running/连接中断的未知请求由 ChatReceiptPolling 有界退避跟踪：1
 
 `reply_to` 可选；`ts` 为该气泡消息的 epoch 秒时间戳（v0.1 未做逐段时间戳，取整条消息时间戳）。旧后端忽略该字段，退化为普通消息，不报错。
 
+引用回复彻底解法第一步（2026-12-03）：引用在三端只走结构化 `reply_to`，`message` 永远是用户纯净正文。带附件发送同理：`uploadDocument(..., replyTo?)` → `invoke("upload_document", { ..., replyTo? })`，Rust 以 multipart 文本字段 `reply_to`（JSON 字符串，形状同上 `{text, ts, message_id}`）转发给 `POST /upload/ingest`，不再把引用前缀拼进 message。历史侧：`GET /chat-log/{date}` 的 entry 新增结构化 `reply_to` sidecar（`{text, ts, message_id?, author?, verification_status}`），`entry.user` 为后端投影的纯净正文；桌面 `entriesToMsgs` 经 `chatHistory.historyReplyTo` 把 sidecar 映射到消息的 `replyTo` 并用既有引用卡片渲染，不再从正文解析任何引用前缀。旧 entry 无 sidecar 时不渲染引用卡片。
+
 后端实际返回：
 
 ```json
@@ -1225,7 +1227,7 @@ Backend mobile HTTP/poll add optional display_text for hl/big/sm, referencing th
 - preview_chat_attachment(filePath) 仅本地读取图片，返回 data URL；不联网、不落盘。图片 10MB，文档 5MB，类型白名单在 Rust 校验。
 - upload_document 一次组装 multipart files/message/channel=desktop，调用现有 POST /upload/ingest，Bearer/chat scope 和 HTTP/WS msg_id 去重保持原样。剪贴板图片仅点击发送后离开客户端。
 - 后端当前不接受文档与图片混合、多个文档；桌面草稿提前拦截。最多 10 张图为本地批次限制。
-- 上传引用为 message 中的明确附言；文本引用仍使用原 reply_to。历史 API 没有引用字段，历史恢复 open。
+- 上传引用为 message 中的明确附言；文本引用仍使用原 reply_to。历史 API 没有引用字段，历史恢复 open。（此条已被 2026-12-03 引用回复彻底解法第一步取代：上传引用改走结构化 reply_to 表单字段，历史 entry 新增 reply_to sidecar 并已恢复渲染，见上文「HTTP：用户发送消息」节。）
 ## 2026-09-11：角色头像设置入口恢复
 
 偏好「角色与对话」的 `CurrentCharacterAvatar` 复用 `get_character_avatar` /

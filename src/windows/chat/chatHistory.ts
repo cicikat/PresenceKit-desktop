@@ -10,6 +10,17 @@ export function historyAssistantParts(entry: ChatLogEntry): { text: string; arti
   return parts.map((text, index) => ({ text, artifacts: index === 0 ? artifacts : undefined }));
 }
 
+// Map the structured reply_to sidecar of a history entry to the local quote
+// shape used by the sent-quote UI ({ text, time(ms), messageId? }). The entry
+// body (`user`) is already clean text; quotes are never parsed out of it.
+// Entries without a sidecar (older history) yield undefined.
+export function historyReplyTo(entry: ChatLogEntry): { text: string; time: number; messageId?: string } | undefined {
+  const replyTo = entry.reply_to;
+  if (!replyTo || typeof replyTo.text !== 'string' || !replyTo.text) return undefined;
+  const time = typeof replyTo.ts === 'number' && Number.isFinite(replyTo.ts) ? replyTo.ts * 1000 : 0;
+  return { text: replyTo.text, time, ...(replyTo.message_id ? { messageId: replyTo.message_id } : {}) };
+}
+
 // Legacy servers may include a writer footer on an unanswered history row.
 export function historyVisibleText(text: string): string {
   return text.trimEnd().replace(/(?:^|\r?\n)[ \t]*\\?>[ \t]*speaker:(?:user|assistant)(?:[ \t]+(?:turn_id|emotion|intensity|trigger|source|modality|asr_low):\S+)*[ \t]*$/, '').trimEnd();

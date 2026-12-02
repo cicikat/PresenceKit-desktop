@@ -429,12 +429,15 @@ export async function uploadDocument(
   filePath: string | UploadAttachment[],
   message: string,
   requestId?: string,
+  replyTo?: ReplyToPayload,
 ): Promise<UploadIngestResponse> {
   try {
     return await invokeGated<UploadIngestResponse>('upload_document', {
       ...(Array.isArray(filePath) ? { attachments: filePath } : { filePath }),
       message,
       ...(requestId ? { requestId } : {}),
+      // 引用回复走结构化 reply_to（与 sendChat 同契约），不再把引用拼进 message 正文。
+      ...(replyTo ? { replyTo } : {}),
     });
   } catch (err) {
     if (err === 'CHAT_NOT_EXECUTED') throw err;

@@ -2005,11 +2005,18 @@ async fn upload_document(session_id: String, connection_key: String,
     message: String,
     attachments: Option<Vec<ChatAttachment>>,
     request_id: Option<String>,
+    reply_to: Option<ReplyToPayload>,
 ) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
     let files = attachments.unwrap_or_else(|| vec![ChatAttachment { file_path, filename: None, data_b64: None }]);
     if files.is_empty() || files.len() > 10 { return Err("CHAT_NOT_EXECUTED".into()); }
     let mut form = reqwest::multipart::Form::new().text("message", message).text("channel", "desktop");
+    // 引用回复彻底解法：引用走结构化 reply_to 表单字段（JSON），不再拼进 message 正文；
+    // 与 send_chat 的 JSON body reply_to 同一契约形状 {text, ts, message_id}。
+    if let Some(reply_to) = reply_to {
+        let payload = serde_json::json!({ "text": reply_to.text, "ts": reply_to.ts, "message_id": reply_to.message_id });
+        form = form.text("reply_to", payload.to_string());
+    }
     for item in files {
         let (filename, bytes) = read_chat_attachment(item)?;
         form = form.part("files", reqwest::multipart::Part::bytes(bytes).file_name(filename));

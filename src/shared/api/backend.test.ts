@@ -114,6 +114,15 @@ describe('chat transport compatibility', () => {
     await sendChat('reply', { text: 'my own message', ts: 123 });
     expect(invokeGated).toHaveBeenLastCalledWith('send_chat', { message: 'reply', replyTo: { text: 'my own message', ts: 123 } }, scope);
   });
+
+  it('forwards a structured replyTo on upload without splicing it into the message', async () => {
+    invokeGated.mockReset(); invokeGated.mockResolvedValue({ reply: 'ok' });
+    const replyTo = { text: 'quoted text', ts: 456, message_id: 'msg-9' };
+    await uploadDocument('photo.png', 'clean caption', 'req-1', replyTo);
+    expect(invokeGated).toHaveBeenLastCalledWith('upload_document', {
+      filePath: 'photo.png', message: 'clean caption', requestId: 'req-1', replyTo,
+    });
+  });
 });
 
 it('forwards a voice receipt once and drops it when transcript is edited', async () => {

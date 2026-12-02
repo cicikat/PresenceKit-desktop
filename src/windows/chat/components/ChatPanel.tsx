@@ -68,7 +68,7 @@ import { ChatReplyFallbacks, type ReplySource } from '../chatReplyFallbacks';
 import { ChatRequests, type ChatRequestToken } from '../chatRequests';
 import { advanceChatRecovery, canResendChat, deliveryFromReceipt, isTerminalDelivery, newChatRequestId, pendingChatIds, recoveredReply, rememberChatRequest, requestForCanonicalReply, safeChatPrefix, type ChatDelivery, type ReplyAvailability, type ReplyIdentity } from '../chatReconciliation';
 import { ChatReceiptPolling } from '../chatReceiptPolling';
-import { historyAssistantParts, historyVisibleText } from '../chatHistory';
+import { historyAssistantParts, historyReplyTo, historyVisibleText } from '../chatHistory';
 
 function splitReply(text: string): string[] {
   return splitReplyParagraphs(text);
@@ -291,7 +291,7 @@ function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallback: bo
       else msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'assistant', chainId: activity.chain_id }), role: 'system', text: '', time: ts, turnId: entry.turn_id ?? activity.turn_id, historyDate: dateStr, toolActivities: [activity] });
     }
     if (entry.user) {
-      msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'user', turnId: entry.turn_id, requestId: entry.request_id }), role: 'user', text: historyVisibleText(entry.user), time: ts, turnId: entry.turn_id, userTurnId: entry.user_turn_id, requestId: entry.request_id, historyDate: dateStr });
+      msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'user', turnId: entry.turn_id, requestId: entry.request_id }), role: 'user', text: historyVisibleText(entry.user), time: ts, turnId: entry.turn_id, userTurnId: entry.user_turn_id, requestId: entry.request_id, historyDate: dateStr, replyTo: historyReplyTo(entry) });
     }
     historyAssistantParts(entry).forEach(({ text, artifacts }, partIndex) => {
       if (safeChatPrefix(text) !== text) return;
@@ -2156,9 +2156,12 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
     chatSessionMetrics.recordTurn();
     engine.setLocalFocus('想事情');
     try {
-      const message = quote ? t('chat.attachments.replyPrefix') + '\n' + truncateForReplyTo(quote.text) + '\n\n' + userMessage : userMessage;
+      // 引用只走结构化 reply_to（与普通发送同契约），message 保持用户纯净正文。
+      const replyTo = quote
+        ? { text: truncateForReplyTo(quote.text), ts: quote.time / 1000, message_id: quote.messageId }
+        : undefined;
       if (!await rememberPending(userId) || !chatRequests.isCurrent(token)) return;
-      const resp = await uploadDocument(submitted.map(({ filePath, filename, dataB64 }) => ({ filePath, filename, dataB64 })), message, userId);
+      const resp = await uploadDocument(submitted.map(({ filePath, filename, dataB64 }) => ({ filePath, filename, dataB64 })), userMessage, userId, replyTo);
       if (!mountedRef.current || !receiptScope.current) return;
       if (safeChatPrefix(resp.reply) !== resp.reply || (resp.request_id && resp.request_id !== userId)) {
         throw new Error('Invalid chat response');

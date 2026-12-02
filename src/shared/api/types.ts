@@ -132,6 +132,18 @@ export interface ReplyToPayload {
   message_id?: string;
 }
 
+// /chat-log entry 的结构化引用 sidecar（引用回复彻底解法第一步）：后端在
+// entry.user 给纯净正文的同时下发这份元信息，前端据此渲染引用卡片，不再
+// 从正文里解析任何引用前缀文本。author/verification_status 由服务端核验
+// 得出；旧 entry 无此字段时不渲染引用卡片。
+export interface ChatLogReplyTo {
+  text: string;
+  ts: number;
+  message_id?: string;
+  author?: 'user' | 'assistant';
+  verification_status: 'verified' | 'unverified' | 'unavailable';
+}
+
 export interface DesktopWakeResponse {
   reply: string | null;
   source: string;
@@ -221,6 +233,9 @@ export interface ChatLogEntry {
   // grouping key for unanswered turns (GPT review option 1); it must never
   // be treated as the canonical turn_id.
   user_turn_id?: string;
+  // Structured quote sidecar for this turn's user message; `user` itself is
+  // always the clean body text.
+  reply_to?: ChatLogReplyTo;
 }
 
 export interface ChatLogDay {

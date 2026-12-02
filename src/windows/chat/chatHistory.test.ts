@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { historyAssistantParts, historyVisibleText } from './chatHistory';
+import { historyAssistantParts, historyReplyTo, historyVisibleText } from './chatHistory';
 
 const artifact = { id: 'aa'.repeat(16), filename: 'report.html', mime: 'text/html', size: 12, previewable: true };
 
@@ -27,6 +27,28 @@ it('hides only a terminal writer footer and keeps ordinary body quotes', () => {
   expect(historyVisibleText('explain turn_id:please')).toBe('explain turn_id:please');
   expect(historyVisibleText('voice\n> speaker:user source:mobile modality:voice asr_low:1')).toBe('voice');
   expect(historyVisibleText('text\n> speaker:user')).toBe('text');
+});
+
+it('maps a reply_to sidecar to the sent-quote shape and keeps the body clean', () => {
+  const entry = {
+    time: '12:00', user: '这是我的正文', assistant: '回复',
+    reply_to: { text: '被引用的原文', ts: 1_700_000_000, message_id: 'msg-1', author: 'assistant' as const, verification_status: 'verified' as const },
+  };
+  expect(historyReplyTo(entry)).toEqual({ text: '被引用的原文', time: 1_700_000_000_000, messageId: 'msg-1' });
+  // The user body is rendered as-is: no quote prefix is parsed out of it.
+  expect(historyVisibleText(entry.user)).toBe('这是我的正文');
+});
+
+it('maps unverified sidecars without message_id and ignores missing or empty sidecars', () => {
+  expect(historyReplyTo({
+    time: '12:00', user: '正文', assistant: '',
+    reply_to: { text: '旧引用原文', ts: 1_600_000_000, verification_status: 'unverified' },
+  })).toEqual({ text: '旧引用原文', time: 1_600_000_000_000 });
+  expect(historyReplyTo({ time: '12:00', user: '正文', assistant: '' })).toBeUndefined();
+  expect(historyReplyTo({
+    time: '12:00', user: '正文', assistant: '',
+    reply_to: { text: '', ts: 1_600_000_000, verification_status: 'unavailable' },
+  })).toBeUndefined();
 });
 
 it('hides compact and trailing-blank legacy footer variants after failure', () => {
