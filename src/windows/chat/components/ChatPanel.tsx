@@ -7,7 +7,7 @@ import { BubbleContextMenu, deletableBubbleTurn } from './BubbleContextMenu';
 import { ConversationControls } from './ConversationControls';
 import { visibleConversationMessages, type ConversationState } from '../../../shared/api/conversation';
 import { GeneratedImage } from './GeneratedImage';
-import { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore, memo, type CSSProperties, type ReactNode } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useSyncExternalStore, memo, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { format, subDays, parseISO } from 'date-fns';
 import { Tag, Icon, Btn } from './UIKit';
@@ -47,6 +47,7 @@ import { publishPetSnapshot } from '../../../shared/pet/bridge';
 import { TypingDots } from '../../../shared/ui/TypingDots';
 import type { ChatArtifactPayload, ChatLogEntry, NarrativeSegment, StickerPayload } from '../../../shared/api/types';
 import { normalizeChatDisplayText } from '../chatDisplay';
+import { mergeHistoryMessages, stableHistoryId } from '../chatHistoryMerge';
 import { renderInlineStyled } from '../inlineStyle';
 import { AssistantMarkdown } from '../AssistantMarkdown';
 import { splitReplyParagraphs } from '../replyParagraphs';
@@ -184,6 +185,7 @@ interface FallbackRecord {
 
 interface RealityChannelMessage extends RealityMessageScope {
   request_id?: string;
+  turn_id?: string;
   content: string;
   msg_id: string;
   source?: string;
@@ -268,11 +270,11 @@ async function describeDreamBlockedChat(): Promise<string> {
 function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallback: boolean): ChatMsg[] {
   if (rawFallback) {
     return [{
-      id: newId(), role: 'raw_fallback', text: `(${formatDateCN(dateStr)}：早期格式，无法显示)`, time: 0, historyDate: dateStr,
+      id: stableHistoryId({ date: dateStr, entryIndex: 0, role: 'raw_fallback' }), role: 'raw_fallback', text: `(${formatDateCN(dateStr)}：早期格式，无法显示)`, time: 0, historyDate: dateStr,
     }];
   }
   const msgs: ChatMsg[] = [];
-  for (const entry of entries) {
+  entries.forEach((entry, entryIndex) => {
     const ts = typeof entry.ts === 'number'
       ? entry.ts * 1000
       : (() => {
@@ -285,21 +287,22 @@ function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallback: bo
       const activity = entry.tool_activity;
       const chain = msgs.find(message => message.toolActivities?.[0]?.chain_id === activity.chain_id);
       if (chain) chain.toolActivities = mergeToolActivity(chain.toolActivities!, activity);
-      else msgs.push({ id: `tool:${activity.chain_id}`, role: 'system', text: '', time: ts, historyDate: dateStr, toolActivities: [activity] });
+      else msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'assistant', chainId: activity.chain_id }), role: 'system', text: '', time: ts, turnId: entry.turn_id, historyDate: dateStr, toolActivities: [activity] });
     }
     if (entry.user) {
-      msgs.push({ id: newId(), role: 'user', text: historyVisibleText(entry.user), time: ts, turnId: entry.turn_id, requestId: entry.request_id, historyDate: dateStr });
+      msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'user', turnId: entry.turn_id, requestId: entry.request_id }), role: 'user', text: historyVisibleText(entry.user), time: ts, turnId: entry.turn_id, requestId: entry.request_id, historyDate: dateStr });
     }
-    historyAssistantParts(entry).forEach(({ text, artifacts }) => {
+    historyAssistantParts(entry).forEach(({ text, artifacts }, partIndex) => {
       if (safeChatPrefix(text) !== text) return;
-      msgs.push({ id: newId(), role: entry.entry_kind === 'narration' ? 'system' : 'assistant', narration: entry.entry_kind === 'narration', text, artifacts, time: ts, turnId: entry.turn_id, historyDate: dateStr });
+      const narration = entry.entry_kind === 'narration';
+      msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, partIndex, role: narration ? 'narration' : 'assistant', turnId: entry.turn_id }), role: narration ? 'system' : 'assistant', narration, text, artifacts, time: ts, turnId: entry.turn_id, historyDate: dateStr });
     });
-  }
+  });
   return msgs;
 }
 
 function dividerMsg(dateStr: string): ChatMsg {
-  return { id: newId(), role: 'divider', historyDate: dateStr, text: `── ${formatDateCN(dateStr)} ──`, time: 0 };
+  return { id: `divider:${dateStr}`, role: 'divider', historyDate: dateStr, text: `── ${formatDateCN(dateStr)} ──`, time: 0 };
 }
 
 // ── UI 组件 ─────────────────────────────────────────────────────────────────
@@ -1233,34 +1236,19 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
       const noMore = loadedDatesRef.current[0] === dates[dates.length - 1];
       noMoreHistoryRef.current = noMore;
       setNoMoreHistory(noMore);
-      const topMarker: ChatMsg = { id: newId(), role: 'no_more', text: '', time: 0 };
+      const topMarker: ChatMsg = { id: 'history:no_more', role: 'no_more', text: '', time: 0 };
       const recentDivider = dividerMsg(firstDate);
 
       const historyAssistantCount = msgs.filter(m => m.role === 'assistant').length;
       console.log('[chat] appendSource: history-replay | phase: init | assistantBubbles:', historyAssistantCount, '| totalMsgs:', msgs.length);
       const knownRequestTurns = new Map(recoveryIdentities.current);
       setMessages(previous => {
-        const historyTurns = new Set(msgs.filter(item => item.role === 'assistant').map(item => item.turnId).filter(Boolean));
         const earlier = previous.filter(item => item.historyDate && retainedDates.has(item.historyDate));
-        const merged = earlier.length ? [...earlier, recentDivider, ...msgs] : [...msgs];
-        if (noMore) merged.unshift(previous.find(item => item.role === 'no_more') ?? topMarker);
-        const savedUserRequests = new Set(merged.filter(item => item.role === 'user').map(item => item.requestId).filter(Boolean));
-        const savedUserTurns = new Set(merged.filter(item => item.role === 'user').map(item => item.turnId).filter(Boolean));
-        const localMessages = previous.filter(item => item.delivery || item.toolActivities);
-        const liveReplies = previous.filter(item => item.role === 'assistant' && !item.historyDate
-          && !historyTurns.has(item.turnId));
-        for (const pending of localMessages) {
-          if (pending.role === 'user' && (savedUserRequests.has(pending.id)
-            || savedUserTurns.has(knownRequestTurns.get(pending.id)?.turn_id ?? pending.replyIdentity?.turn_id))) continue;
-          const savedIndex = merged.findIndex(item => item.id === pending.id);
-          if (savedIndex < 0) merged.push(pending);
-          else if (merged[savedIndex] !== pending && pending.toolActivities) {
-            const saved = merged[savedIndex];
-            const activities = pending.toolActivities.reduce(mergeToolActivity, saved.toolActivities ?? []);
-            merged[savedIndex] = { ...saved, toolActivities: activities };
-          }
-        }
-        return [...merged, ...liveReplies];
+        const history = earlier.length ? [...earlier, recentDivider, ...msgs] : [...msgs];
+        if (noMore) history.unshift(previous.find(item => item.role === 'no_more') ?? topMarker);
+        // 原位对账（Phase C.2）：未落盘气泡/工具/实时回复按因果序插回，
+        // 已被历史覆盖的轮次不再尾部重推。规则见 chatHistoryMerge.ts。
+        return mergeHistoryMessages({ previous, history, knownRequestTurns });
       });
 
       // Register canonical turn IDs and hashes for WS cross-path dedup.
@@ -1460,7 +1448,7 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
         setNoMoreHistory(true);
         setMessages(prev => {
           if (prev[0]?.role === 'no_more') return prev;
-          return [{ id: newId(), role: 'no_more', text: '', time: 0 }, ...prev];
+          return [{ id: 'history:no_more', role: 'no_more', text: '', time: 0 }, ...prev];
         });
       }
     } catch (err) {
@@ -1477,8 +1465,10 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
   }, []);
 
   const onScroll = useCallback(() => {
-    if (!scrollRef.current) return;
-    if (scrollRef.current.scrollTop < 200) {
+    const s = scrollRef.current;
+    if (!s) return;
+    stickToBottomRef.current = s.scrollHeight - s.scrollTop - s.clientHeight < 150;
+    if (s.scrollTop < 200) {
       loadMore();
     }
   }, [loadMore]);
@@ -1691,23 +1681,18 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
     publishPetSnapshot({ thinking: loading || wakeLoading });
   }, [loading, wakeLoading]);
 
-  // ── 自动滚到底（仅新消息 append 时）──────────────────────────────────────
-
-  const prevLengthRef = useRef(0);
-  useEffect(() => {
-    const cur = messages.length;
-    const prev = prevLengthRef.current;
-    prevLengthRef.current = cur;
-    // 只有消息增加（append）才滚底，prepend 时不滚
-    if (cur > prev && scrollRef.current) {
-      const s = scrollRef.current;
-      // 只有当用户已在底部附近时才自动滚底
-      const nearBottom = s.scrollHeight - s.scrollTop - s.clientHeight < 150;
-      if (nearBottom || prev === 0) {
-        s.scrollTop = s.scrollHeight;
-      }
-    }
-  }, [messages.length, typing]);
+  // ── 吸底滚动保持（Phase C.2）────────────────────────────────────────────
+  // stickToBottom tracks whether the user was at/near the bottom *before* a
+  // refresh swapped the list. A refresh may keep or even shrink the message
+  // count, so the old `cur > prev` gate dropped freshly sent bubbles out of
+  // view; the layout effect below re-pins to the bottom whenever the user
+  // was already there, regardless of how the length changed.
+  const stickToBottomRef = useRef(true);
+  useLayoutEffect(() => {
+    const s = scrollRef.current;
+    if (!s || !stickToBottomRef.current) return;
+    s.scrollTop = s.scrollHeight;
+  }, [messages, typing]);
 
   // ── wantToSpeak → typing 闪现 ────────────────────────────────────────────
 
@@ -1747,6 +1732,11 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
       if(message.request_id && settledStoppedRequests.current.has(message.request_id))return;
       if (!isSingleRealityMessage(message, getActiveCharacterInfo().id)) return;
       const { content, msg_id, source, sticker } = message;
+      // Phase A: WS now carries the canonical turn_id. Bind it immediately so
+      // every downstream path (stream replace, segments, dedup) sees the turn
+      // without waiting for an HTTP response to fill it in.
+      const wsTurnId = typeof message.turn_id === 'string' && message.turn_id ? message.turn_id : undefined;
+      if (wsTurnId) setBoundedMapEntry(canonicalTurnsRef.current, msg_id, wsTurnId, MAX_WS_MSG_ID_MAPPINGS);
       if (typeof content === 'string' && safeChatPrefix(content) !== content) return;
       const artifacts = normalizeChatArtifacts(message.artifacts);
       if (!content.trim() && !sticker && !artifacts?.length) return;
@@ -1786,6 +1776,10 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
         recentFallbacksRef.current = recentFallbacksRef.current.filter(r => r !== matchedFallback);
         // Wire fallback bubble IDs to this msg_id so message_segments can update segmentedContent
         setBoundedMapEntry(wsMsgIdToLocalIdsRef.current, msg_id, matchedFallback.renderedMsgIds, MAX_WS_MSG_ID_MAPPINGS);
+        if (wsTurnId) {
+          setBoundedMapEntry(historyLocalIdsByTurnRef.current, wsTurnId, [...matchedFallback.renderedMsgIds], MAX_WS_MSG_ID_MAPPINGS);
+          setMessages(prev => prev.map(m => matchedFallback.renderedMsgIds.includes(m.id) && !m.turnId ? { ...m, turnId: wsTurnId } : m));
+        }
         // Apply pending message_segments immediately if they already arrived before channel_message
         const pending = pendingSegmentsByMsgIdRef.current.get(msg_id);
         if (pending) {
@@ -1829,11 +1823,19 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
         // Reconcile the live streamed bubbles with the canonical (scrubbed)
         // split. Also maps any already-parked message_segments per-index.
         replaceStreamingBubbleWithParts(msg_id, content, normalizedHash, artifacts);
+        if (wsTurnId) {
+          const ids = wsMsgIdToLocalIdsRef.current.get(msg_id);
+          if (ids?.length) setBoundedMapEntry(historyLocalIdsByTurnRef.current, wsTurnId, [...ids], MAX_WS_MSG_ID_MAPPINGS);
+        }
         console.log('[chat] appendSource: stream-replace | msg_id:', msg_id, '| contentHash:', contentHashRaw);
         return;
       }
 
-      scheduleAssistantSegments(content, msg_id, undefined, sticker, undefined, artifacts);
+      scheduleAssistantSegments(content, msg_id, undefined, sticker, wsTurnId, artifacts);
+      if (wsTurnId) {
+        const ids = wsMsgIdToLocalIdsRef.current.get(msg_id);
+        if (ids?.length) setBoundedMapEntry(historyLocalIdsByTurnRef.current, wsTurnId, [...ids], MAX_WS_MSG_ID_MAPPINGS);
+      }
     };
 
     processRealityChannelMessageRef.current = processRealityChannelMessage;
