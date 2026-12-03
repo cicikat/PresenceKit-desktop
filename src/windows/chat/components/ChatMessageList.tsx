@@ -77,7 +77,7 @@ export const ChatMessageList = memo(function ChatMessageList(props: any) {
         )}
 
         {(() => {
-          const visibleItems = messages.filter(m => (!m.isStreaming || m.text.trim()) && (toolActivityVisible || (!m.toolActivities && !m.narration)));
+          const visibleItems = messages.filter((m: ChatMsg) => (!m.isStreaming || m.text.trim()) && (toolActivityVisible || (!m.toolActivities && !m.narration)));
           let lastUserIndex = -1;
           for (let i = visibleItems.length - 1; i >= 0; i--) {
             if (visibleItems[i].role === 'user') { lastUserIndex = i; break; }

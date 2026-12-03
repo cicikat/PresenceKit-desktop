@@ -4,7 +4,7 @@ import '../../shared/theme/chat-responsive.css';
 import { OtherPanel } from '../../windows/chat/components/OtherPanel';
 import type { OtherAction } from '../../windows/chat/components/OtherEntries';
 import { deferredComponent } from '../../shared/ui/deferredComponent';
-import { Suspense, useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
+import { Suspense, useState, useEffect, useRef, useCallback, type ComponentProps, type CSSProperties } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { StateEngine } from '../../shared/state/store';
 import { ToolStatusOverlayController, type ToolStatusOverlayState } from '../../shared/state/toolStatusOverlay';
@@ -41,13 +41,13 @@ import { preloadPreferenceTab } from '../../windows/chat/components/preferences/
 import { getUIPref, setUIPref } from '../../shared/uiPreferences';
 import { useI18n } from '../../shared/i18n';
 
-const { Component: ActivityWindow, preload: loadActivity } = deferredComponent(() => import('../../windows/activity/ActivityWindow').then(m => ({ default: m.ActivityWindow })));
-const { Component: PrivateSpaceWindow, preload: loadPrivateSpace } = deferredComponent(() => import('../../windows/private/PrivateSpaceWindow').then(m => ({ default: m.PrivateSpaceWindow })));
-const { Component: StudioWindow, preload: loadStudio } = deferredComponent(() => import('../../windows/studio/StudioWindow').then(m => ({ default: m.StudioWindow })));
-const { Component: DreamWindow, preload: loadDream } = deferredComponent(() => import('../../windows/dream/DreamWindow').then(m => ({ default: m.DreamWindow })), <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>);
-const { Component: PreferencesPanel, preload: loadPreferences } = deferredComponent(() => import('../../windows/chat/components/preferences/PreferencesPanel').then(m => ({ default: m.PreferencesPanel })), <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>);
+const { Component: ActivityWindow, preload: loadActivity } = deferredComponent<ComponentProps<typeof import('../../windows/activity/ActivityWindow').ActivityWindow>>(() => import('../../windows/activity/ActivityWindow').then(m => ({ default: m.ActivityWindow })));
+const { Component: PrivateSpaceWindow, preload: loadPrivateSpace } = deferredComponent<ComponentProps<typeof import('../../windows/private/PrivateSpaceWindow').PrivateSpaceWindow>>(() => import('../../windows/private/PrivateSpaceWindow').then(m => ({ default: m.PrivateSpaceWindow })));
+const { Component: StudioWindow, preload: loadStudio } = deferredComponent<ComponentProps<typeof import('../../windows/studio/StudioWindow').StudioWindow>>(() => import('../../windows/studio/StudioWindow').then(m => ({ default: m.StudioWindow })));
+const { Component: DreamWindow, preload: loadDream } = deferredComponent<ComponentProps<typeof import('../../windows/dream/DreamWindow').DreamWindow>>(() => import('../../windows/dream/DreamWindow').then(m => ({ default: m.DreamWindow })), <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>);
+const { Component: PreferencesPanel, preload: loadPreferences } = deferredComponent<ComponentProps<typeof import('../../windows/chat/components/preferences/PreferencesPanel').PreferencesPanel>>(() => import('../../windows/chat/components/preferences/PreferencesPanel').then(m => ({ default: m.PreferencesPanel })), <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>);
 // Retain settings state after first opening; do not load or mount it on startup.
-function RetainedPreferences(props: Record<string, unknown>) {
+function RetainedPreferences(props: ComponentProps<typeof PreferencesPanel>) {
   const opened = useRef(false);
   if (props.open) opened.current = true;
   return opened.current ? <PreferencesPanel {...props} /> : null;

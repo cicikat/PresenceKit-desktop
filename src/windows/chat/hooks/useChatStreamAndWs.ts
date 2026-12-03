@@ -149,7 +149,7 @@ const replaceStreamingBubbleWithParts = useCallback((
   // Canonical empty after scrub → drop all live bubbles, unless this turn
   // still has a live sidecar (sticker/artifacts) that must remain visible.
   if (textParts.length === 0 && !artifacts?.length) {
-    ctx.setMessages(prev => prev.filter(m => !liveIds.includes(m.id)));
+    ctx.setMessages((prev: ChatMsg[]) => prev.filter((m: ChatMsg) => !liveIds.includes(m.id)));
     console.log('[chat] stream-replace-empty | msg_id:', msgId ?? '(none)', '| liveBubbles:', liveIds.length);
     return;
   }
@@ -173,10 +173,10 @@ const replaceStreamingBubbleWithParts = useCallback((
   const moodHue = MOOD_HUE[m.mood];
   const moodLabel = MOOD_LABEL_EN[m.mood];
 
-  ctx.setMessages(prev => {
-    const anchorIdx = prev.findIndex(item => item.id === liveIds[0]);
+  ctx.setMessages((prev: ChatMsg[]) => {
+    const anchorIdx = prev.findIndex((item: ChatMsg) => item.id === liveIds[0]);
     const base = anchorIdx !== -1 ? prev[anchorIdx] : undefined;
-    const liveById = new Map<string, ChatMsg>(prev.filter(item => liveIds.includes(item.id)).map(item => [item.id, item] as const));
+    const liveById = new Map<string, ChatMsg>(prev.filter((item: ChatMsg) => liveIds.includes(item.id)).map((item: ChatMsg) => [item.id, item] as const));
     const rebuilt: ChatMsg[] = parts.map((text, i) => {
       const reuse = liveById.get(localIds[i]) ?? base;
       return {
@@ -208,8 +208,8 @@ const replaceStreamingBubbleWithParts = useCallback((
     }
     // Remove all old live bubbles, then splice the rebuilt run back in at the
     // anchor's original position (robust to non-contiguous layouts).
-    const withoutLive = prev.filter(item => !liveIds.includes(item.id));
-    const insertAt = prev.slice(0, anchorIdx).filter(item => !liveIds.includes(item.id)).length;
+    const withoutLive = prev.filter((item: ChatMsg) => !liveIds.includes(item.id));
+    const insertAt = prev.slice(0, anchorIdx).filter((item: ChatMsg) => !liveIds.includes(item.id)).length;
     return [...withoutLive.slice(0, insertAt), ...rebuilt, ...withoutLive.slice(insertAt)];
   });
   console.log('[chat] stream-replace-split | msg_id:', msgId ?? '(none)', '| liveBubbles:', liveIds.length, '| finalParts:', parts.length, '| segMatch:', segMatch);

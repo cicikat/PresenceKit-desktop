@@ -9,6 +9,7 @@ import { BubbleContextMenu, deletableBubbleTurn } from './BubbleContextMenu';
 
 import { ChatMessageList } from './ChatMessageList';
 import { ChatComposerBar } from './ChatComposerBar';
+import { ChatDragOverlay } from './ChatDragOverlay';
 
 import { mainLayoutGrid, type ChatMsg, type HistoryStatus } from '../chatPanelUtils';
 
@@ -42,21 +43,21 @@ interface Context {
   compactLayout: boolean;
   mainLayout: any;
   hidden: any;
-  rootRef: RefObject<HTMLDivElement>;
+  rootRef: RefObject<HTMLDivElement | null>;
   headerVisible: any;
   engine: any;
   language: "zh-CN" | "en-US";
   onOpenPrefs: any;
   messages: ChatMsg[];
   historyStatus: HistoryStatus;
-  artifactNotice: string;
+  artifactNotice: string | null;
   chatOpacity: any;
   chatRequests: ChatRequests;
-  historyRetryCountdown: number;
+  historyRetryCountdown: number | null;
   init: (refreshOnly?: boolean) => Promise<void>;
   isLoadingMore: boolean;
   loadMore: () => Promise<void>;
-  loadMoreError: "network" | "unauthorized" | "malformed";
+  loadMoreError: "network" | "unauthorized" | "malformed" | null;
   loading: boolean;
   onBubbleContextMenu: (msg: ChatMsg, x: number, y: number) => void;
   onDownloadArtifact: (item: ChatArtifactPayload) => Promise<void>;
@@ -66,7 +67,7 @@ interface Context {
   reasoningCache: TurnReasoningCache;
   reasoningStarts: Set<string>;
   reasoningVisible: boolean;
-  scrollRef: RefObject<HTMLDivElement>;
+  scrollRef: RefObject<HTMLDivElement | null>;
   send: (retry?: ChatMsg) => Promise<void>;
   showEmotionAccent: any;
   showEmotionLabel: any;
@@ -77,17 +78,17 @@ interface Context {
   wakeLoading: boolean;
   artifactPreview: { filename: string; kind: 'html' | 'markdown'; content: string; } | null;
   setArtifactPreview: Dispatch<SetStateAction<{ filename: string; kind: 'html' | 'markdown'; content: string; } | null>>;
-  ctxMenu: { msg: ChatMsg; x: number; y: number; };
+  ctxMenu: { msg: ChatMsg; x: number; y: number; } | null;
   onReplyToMsg: (msg: ChatMsg) => void;
-  setDeleteTurn: Dispatch<SetStateAction<string>>;
-  setCtxMenu: Dispatch<SetStateAction<{ msg: ChatMsg; x: number; y: number; }>>;
+  setDeleteTurn: Dispatch<SetStateAction<string | undefined>>;
+  setCtxMenu: Dispatch<SetStateAction<{ msg: ChatMsg; x: number; y: number; } | null>>;
   onCopyMsg: (msg: ChatMsg) => void;
   archiveRequest: any;
   attachments: DraftAttachment[];
   controlRereadDates: RefObject<boolean>;
-  deleteTurn: string;
+  deleteTurn: string | undefined;
   deletedLocalIds: RefObject<Set<string>>;
-  draftError: string;
+  draftError: string | null;
   handleMicClick: () => Promise<void>;
   hiddenTurns: RefObject<Set<string>>;
   input: ChatInputState;
@@ -97,15 +98,15 @@ interface Context {
   pasteAttachments: (files: File[]) => Promise<void>;
   rawSetMessages: Dispatch<SetStateAction<ChatMsg[]>>;
   refreshHistory: RefObject<() => void>;
-  replyTarget: ReplyQuote;
+  replyTarget: ReplyQuote | null;
   retireStoppedRequest: (requestId: string) => void;
   setAttachments: Dispatch<SetStateAction<DraftAttachment[]>>;
-  setDraftError: Dispatch<SetStateAction<string>>;
-  setReplyTarget: Dispatch<SetStateAction<ReplyQuote>>;
+  setDraftError: Dispatch<SetStateAction<string | null>>;
+  setReplyTarget: Dispatch<SetStateAction<ReplyQuote | null>>;
   setShowAttachMenu: Dispatch<SetStateAction<boolean>>;
-  setStopButtonMount: Dispatch<SetStateAction<HTMLSpanElement>>;
+  setStopButtonMount: Dispatch<SetStateAction<HTMLSpanElement | null>>;
   showAttachMenu: boolean;
-  stopButtonMount: HTMLSpanElement;
+  stopButtonMount: HTMLSpanElement | null;
   voice: VoiceInputHandle;
   isDraggingOver: boolean;
 }
@@ -220,23 +221,7 @@ export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFont
       {/* INPUT */}
       {designRegion('chat.composer', <ChatComposerBar {...{ archiveRequest, attachments, avatars, chatFontSize, compactLayout, controlRereadDates, currentHue, deleteTurn, deletedLocalIds, draftError, handleMicClick, hidden, hiddenTurns, input, isHud, isSideComposer, loading, messages, onClickAttach, onInputChange, onOpenRoom, pasteAttachments, preparing, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, send, setAttachments, setDeleteTurn, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, state, stopButtonMount, t, voice }} />)}
 
-      {isDraggingOver && (
-        <div style={{
-          position: 'absolute', inset: 0,
-          background: 'oklch(0.95 0.04 60 / 0.85)',
-          border: '3px dashed oklch(0.55 0.13 60)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 100, pointerEvents: 'none',
-          borderRadius: 'inherit',
-        }}>
-          <div className="serif" style={{
-            fontSize: chatThemeFontSize(18), fontWeight: 600, color: 'var(--ink)',
-            letterSpacing: 0.5,
-          }}>
-            松开发送文件
-          </div>
-        </div>
-      )}
+      <ChatDragOverlay isDraggingOver={isDraggingOver} />
     </div>
   );
 

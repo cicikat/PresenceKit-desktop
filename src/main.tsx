@@ -1,4 +1,4 @@
-import { deferredComponent } from './shared/ui/deferredComponent';
+import { deferredComponent } from "./shared/ui/deferredComponent";
 import React, { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from "react";
 import ReactDOM from "react-dom/client";
 import { MainWindowFrame } from "./shared/window/MainWindowFrame";
@@ -11,18 +11,49 @@ import { StartupSurface } from "./shared/window/StartupSurface";
 
 const windowView = new URLSearchParams(window.location.search).get("window");
 const isSatelliteWindow = windowView === "design-satellite";
-const isMainWindow = !isSatelliteWindow && windowView !== "pet" && windowView !== "presence-nag" && windowView !== "diary-detail" && windowView !== "video-call-invite";
+const isMainWindow =
+  !isSatelliteWindow &&
+  windowView !== "pet" &&
+  windowView !== "presence-nag" &&
+  windowView !== "diary-detail" &&
+  windowView !== "video-call-invite";
 
-const { Component: AppRoot, preload: loadApplication } = deferredComponent(() => import("./features/app/AppRoot").then(module => ({ default: module.AppRoot })));
-const PetWindow = lazy(() => import("./windows/pet/PetWindow").then(module => ({ default: module.PetWindow })));
-const PresenceNagWindow = lazy(() => import("./windows/presence-nag/PresenceNagWindow").then(module => ({ default: module.PresenceNagWindow })));
-const DiaryDetailWindow = lazy(() => import("./windows/diary-detail/DiaryDetailWindow").then(module => ({ default: module.DiaryDetailWindow })));
-const DesignSatelliteWindow = lazy(() => import("./windows/design-satellite/DesignSatelliteWindow").then(module => ({ default: module.DesignSatelliteWindow })));
-const IncomingCallWindow = lazy(() => import("./windows/room/IncomingCallWindow").then(module => ({ default: module.IncomingCallWindow })));
-const { Component: OnboardingGate, preload: loadOnboarding } = deferredComponent(() => import("./features/onboarding/OnboardingGate").then(module => {
-  module.prepareOnboarding();
-  return { default: module.OnboardingGate };
-}));
+const { Component: AppRoot, preload: loadApplication } = deferredComponent<Record<string, never>>(() =>
+  import("./features/app/AppRoot").then((module) => ({
+    default: module.AppRoot,
+  })),
+);
+const PetWindow = lazy(() =>
+  import("./windows/pet/PetWindow").then((module) => ({
+    default: module.PetWindow,
+  })),
+);
+const PresenceNagWindow = lazy(() =>
+  import("./windows/presence-nag/PresenceNagWindow").then((module) => ({
+    default: module.PresenceNagWindow,
+  })),
+);
+const DiaryDetailWindow = lazy(() =>
+  import("./windows/diary-detail/DiaryDetailWindow").then((module) => ({
+    default: module.DiaryDetailWindow,
+  })),
+);
+const DesignSatelliteWindow = lazy(() =>
+  import("./windows/design-satellite/DesignSatelliteWindow").then((module) => ({
+    default: module.DesignSatelliteWindow,
+  })),
+);
+const IncomingCallWindow = lazy(() =>
+  import("./windows/room/IncomingCallWindow").then((module) => ({
+    default: module.IncomingCallWindow,
+  })),
+);
+const { Component: OnboardingGate, preload: loadOnboarding } = deferredComponent<{ children: ReactNode }>(() =>
+  import("./features/onboarding/OnboardingGate").then((module) => {
+    module.prepareOnboarding();
+    return { default: module.OnboardingGate };
+  }),
+);
 
 function LoadingView() {
   return isMainWindow ? <StartupSurface /> : <LoadingSurface />;
@@ -40,7 +71,9 @@ class RoleLoadBoundary extends Component<{ children: ReactNode }, { error: Error
   }
 
   closeWindow = () => {
-    void getCurrentWindow().close().catch(() => {});
+    void getCurrentWindow()
+      .close()
+      .catch(() => {});
   };
 
   render() {
@@ -49,7 +82,9 @@ class RoleLoadBoundary extends Component<{ children: ReactNode }, { error: Error
       <main style={{ padding: 24, color: "var(--ink)" }}>
         <h1>{t("common.loadFailed")}</h1>
         <p>{t("common.windowLoadFailed")}</p>
-        <button type="button" onClick={this.closeWindow}>{t("common.close")}</button>
+        <button type="button" onClick={this.closeWindow}>
+          {t("common.close")}
+        </button>
       </main>
     );
   }
@@ -79,16 +114,17 @@ const roleReady = isMainWindow
   : preferencesReady;
 void preferencesReady.then(() => {
   if (!isSatelliteWindow) {
-    import("./shared/theme/registry").then(module => module.initTheme())
-      .catch(error => console.warn("[theme] 初始化失败:", error));
+    import("./shared/theme/registry")
+      .then((module) => module.initTheme())
+      .catch((error) => console.warn("[theme] 初始化失败:", error));
     import("./shared/voice/crossWindowPlayback")
-      .then(module => module.initCrossWindowAudioPlayback())
-      .catch(error => console.warn("[voice] 初始化失败:", error));
+      .then((module) => module.initCrossWindowAudioPlayback())
+      .catch((error) => console.warn("[voice] 初始化失败:", error));
   }
   if (isMainWindow) {
     import("./shared/avatars/store")
-      .then(module => module.avatarStore.init())
-      .catch(error => console.warn("[avatar] 初始化失败:", error));
+      .then((module) => module.avatarStore.init())
+      .catch((error) => console.warn("[avatar] 初始化失败:", error));
   }
 });
 
@@ -96,15 +132,20 @@ function Bootstrap() {
   const [ready, setReady] = React.useState(isSatelliteWindow);
   React.useEffect(() => {
     let disposed = false;
-    const finish = () => { if (!disposed) setReady(true); };
+    const finish = () => {
+      if (!disposed) setReady(true);
+    };
     // Resolve code before mounting, so startup cannot waterfall through nested
     // Suspense fallbacks. Failed imports still reach RoleLoadBoundary on render.
     void roleReady.then(finish, finish);
     // Optional remote fonts must never hold up the first frame.
     const frame = requestAnimationFrame(() => {
-      document.querySelector<HTMLLinkElement>('#optional-fonts')?.setAttribute('media', 'all');
+      document.querySelector<HTMLLinkElement>("#optional-fonts")?.setAttribute("media", "all");
     });
-    return () => { disposed = true; cancelAnimationFrame(frame); };
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+    };
   }, []);
   return ready ? roleContent : <LoadingView />;
 }
@@ -119,6 +160,12 @@ const roleContent = (
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    {isMainWindow ? <MainWindowFrame><Bootstrap /></MainWindowFrame> : <Bootstrap />}
+    {isMainWindow ? (
+      <MainWindowFrame>
+        <Bootstrap />
+      </MainWindowFrame>
+    ) : (
+      <Bootstrap />
+    )}
   </React.StrictMode>,
 );

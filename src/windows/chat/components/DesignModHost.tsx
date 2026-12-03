@@ -297,6 +297,7 @@ export function DesignModHost({ nativePage = false, presentersCovered, engine, p
               };
             }
             const payload = satellitePayloadRef.current;
+            if (!payload) throw new Error('设计卫星快照尚未生成');
             geometryRef.current.flush();
             const mainBounds: DesignSatelliteBounds = { x: native.position.x, y: native.position.y, width: native.size.width, height: native.size.height, dpi: native.dpi };
             const anchors = Object.fromEntries(attachmentsRef.current.list().map(id => {

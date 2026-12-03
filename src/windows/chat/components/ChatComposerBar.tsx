@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 // Composer region (extracted from ChatPanel.tsx, Phase 2).
 // Receives the panel scope as props; markup is verbatim.
+import type { ChatMsg } from '../chatPanelUtils';
+import type { DraftAttachment } from '../draftAttachments';
 import { truncateForPreview } from '../chatPanelUtils';
 import { ConversationControls } from './ConversationControls';
 import { visibleConversationMessages, type ConversationState } from '../../../shared/api/conversation';
@@ -13,23 +15,23 @@ export function ChatComposerBar(props: any) {
   return (
 <div data-chat-region="composer" style={{ gridArea: 'composer', position: 'relative', minWidth: 0, padding: '8px 24px 8px', borderTop: isSideComposer ? 'none' : '1px solid var(--paper-edge)', borderLeft: isSideComposer ? '1px solid var(--paper-edge)' : 'none', background: avatars.chatBackground?.dataUrl ? 'oklch(from var(--paper) l c h / 0.85)' : 'var(--paper)', ...(isSideComposer ? { overflowY: 'auto' } : {}), ...(isHud ? { borderRight: '1px solid var(--paper-edge)' } : {}) }}>
         <div className="everyday-composer-inner">
-        <ConversationControls stopButtonMount={stopButtonMount} archiveRequest={archiveRequest} pendingRequests={messages.filter(item=>item.delivery==='sending' || item.delivery==='processing').map(item=>item.id)}
+        <ConversationControls stopButtonMount={stopButtonMount} archiveRequest={archiveRequest} pendingRequests={messages.filter((item: ChatMsg)=>item.delivery==='sending' || item.delivery==='processing').map((item: ChatMsg)=>item.id)}
           deleteTurn={deleteTurn} clearDelete={()=>setDeleteTurn(undefined)} onRefresh={()=>{controlRereadDates.current=true;refreshHistory.current();}}
           onStopped={requestId=>{retireStoppedRequest(requestId);refreshHistory.current();}}
           onSnapshot={(snapshot: ConversationState)=>{
             for(const request of snapshot.withdrawn_requests ?? []) {retireStoppedRequest(request);deletedLocalIds.current.add(request);}
             for(const item of snapshot.recent_terminal ?? []) retireStoppedRequest(item.request_id);
             hiddenTurns.current=new Set(snapshot.visibility.filter(item=>item.hidden).map(item=>item.turn_id));
-            rawSetMessages(previous=>{
+            rawSetMessages((previous: ChatMsg[])=>{
               for (const item of previous) if (item.turnId && hiddenTurns.current.has(item.turnId)) {deletedLocalIds.current.add(item.id);if(item.wsMsgId)deletedLocalIds.current.add(item.wsMsgId);}
               return visibleConversationMessages(previous,hiddenTurns.current,deletedLocalIds.current);
             });
           }} />
         {(attachments.length > 0 || preparing || draftError) && <div className="chat-attachment-tray" aria-label={t('chat.attachments.pending')}>
-          {attachments.map(item => <div key={item.id} className="chat-attachment-card">
+          {attachments.map((item: DraftAttachment) => <div key={item.id} className="chat-attachment-card">
             {item.preview ? <img src={item.preview} alt={item.filename} /> : <Icon name="attach" size={24} />}
             {!item.preview && <span title={item.filename}>{item.filename}</span>}
-            <button onClick={() => setAttachments(current => current.filter(draft => draft.id !== item.id))} aria-label={t('chat.attachments.remove')} title={t('chat.attachments.remove')}>×</button>
+            <button onClick={() => setAttachments((current: DraftAttachment[]) => current.filter((entry: DraftAttachment) => entry.id !== item.id))} aria-label={t('chat.attachments.remove')} title={t('chat.attachments.remove')}>×</button>
           </div>)}
           {preparing && <span role="status">{t('common.loading')}</span>}
           {draftError && <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
@@ -76,7 +78,7 @@ export function ChatComposerBar(props: any) {
         <div className="everyday-composer-tools">
           <button type="button" onClick={() => void handleMicClick()} aria-pressed={voice.isRecording} aria-label={t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')} title={t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')}><Icon name="mic" size={12} /><span>{t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')}</span></button>
           <button type="button" onClick={onOpenRoom} aria-label={t('v5.chat.call')} title={t('v5.chat.call')}><Icon name="video" size={12} /><span>{t('v5.chat.call')}</span></button>
-          <button type="button" onClick={() => setShowAttachMenu(s => !s)} aria-expanded={showAttachMenu} aria-label={t('v5.chat.more')} title={t('v5.chat.more')}><Icon name="plus" size={12} /></button>
+          <button type="button" onClick={() => setShowAttachMenu((s: boolean) => !s)} aria-expanded={showAttachMenu} aria-label={t('v5.chat.more')} title={t('v5.chat.more')}><Icon name="plus" size={12} /></button>
         </div>
         <div className={`everyday-composer-row chat-composer-row${compactLayout ? ' chat-composer-row--compact' : ''}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
           <textarea
