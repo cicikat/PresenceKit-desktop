@@ -6,7 +6,9 @@ use tauri::{Emitter, Manager};
 
 mod auth_probe;
 mod token_validation;
-use auth_probe::{whoami_error_body, whoami_error_message};
+use auth_probe::whoami_error_body;
+#[cfg(test)]
+use auth_probe::whoami_error_message;
 use token_validation::is_placeholder_token;
 // NOTE: client_config/persistence.rs (from the frontend-hardening split) is not
 // wired up yet: it still references the admin_bridge module deleted on main and
