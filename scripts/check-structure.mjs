@@ -23,19 +23,20 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCAN_ROOTS = [join(REPO_ROOT, 'src'), join(REPO_ROOT, 'src-tauri', 'src')];
 const SCAN_EXTS = new Set(['.ts', '.tsx', '.rs']);
 const SKIP_DIRS = new Set(['node_modules', 'target', 'gen', 'dist']);
-const DEFAULT_LIMIT = 700;
+const DEFAULT_LIMIT = 600;
 
 // Per-file ceilings: the five giant files named in the ticket, plus every
-// other pre-existing file that already exceeded 700 lines at baseline.
-// Ceiling == measured baseline line count; these files may only shrink.
+// other pre-existing file that already exceeded the default limit when its
+// ceiling was recorded. Ceiling == measured line count at recording time;
+// these files may only shrink.
 const FILE_CEILINGS = new Map([
   // Ticket giant files (measured 2026-12-03, HEAD 6e3a9eb)
   ['src-tauri/src/lib.rs', 617],
   ['src-tauri/src/computer_use/mod.rs', 400],
   ['src-tauri/src/computer_use/executor_impl.rs', 539],
   ['src/windows/chat/components/ChatPanel.tsx', 1093],
-  ['src/windows/room/useRoomScene.ts', 1695],
-  ['src/windows/dream/components/DreamPrefsPane.tsx', 1310],
+  ['src/windows/room/useRoomScene.ts', 352],
+  ['src/windows/dream/components/DreamPrefsPane.tsx', 399],
   // Other pre-existing files over the 700-line default at baseline
   ['src-tauri/src/design_satellite.rs', 895],
   ['src/windows/chat/components/GroupChatPanel.tsx', 839],
@@ -46,6 +47,14 @@ const FILE_CEILINGS = new Map([
   ['src-tauri/src/device_file_agent/files.rs', 737],
   ['src-tauri/src/client_config.rs', 716],
   ['src/windows/chat/components/DesignModHost.tsx', 715],
+  // Pre-existing files in the 600-700 band when the default limit was
+  // tightened to 600 in Phase 4 (measured 2026-12-03); frozen at actuals.
+  ['src/shared/i18n/locales/en-US.ts', 699],
+  ['src/shared/i18n/locales/zh-CN.ts', 698],
+  ['src/windows/activity/components/ChessPage.tsx', 681],
+  ['src-tauri/src/sensor/visual.rs', 632],
+  ['src-tauri/src/diary_sync.rs', 620],
+  ['src/windows/pet/components/ParticleCanvas.tsx', 614],
 ]);
 
 // Pre-existing cross-window imports at baseline (Phase 0 does not change
@@ -126,7 +135,9 @@ const files = SCAN_ROOTS.flatMap((root) => walk(root, []));
 for (const file of files) {
   const rel = toPosix(relative(REPO_ROOT, file));
   const count = lineCount(readFileSync(file, 'utf8'));
-  const ceiling = FILE_CEILINGS.has(rel) ? FILE_CEILINGS.get(rel) : DEFAULT_LIMIT;
+  let ceiling = FILE_CEILINGS.has(rel) ? FILE_CEILINGS.get(rel) : DEFAULT_LIMIT;
+  // Phase 4 final rule: Tauri command modules stay under 500 lines.
+  if (/^src-tauri\/src\/commands\/.*\.rs$/.test(rel)) ceiling = Math.min(ceiling, 500);
   if (count > ceiling) {
     failures.push(
       `${rel}: ${count} lines exceeds ceiling ${ceiling}` +
