@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "check:naming": "node scripts/check-naming.mjs",
+    "check:structure": "node scripts/check-structure.mjs",
     "test": "vitest run"
   },
   "dependencies": {
