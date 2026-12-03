@@ -7,9 +7,11 @@ use tauri::Manager;
 mod auth_probe;
 mod persistence;
 mod token_validation;
-use auth_probe::{whoami_error_body, whoami_error_message};
+use auth_probe::whoami_error_body;
+#[cfg(test)]
+use auth_probe::whoami_error_message;
+pub use persistence::save_visual_perception_config;
 pub(crate) use persistence::target_config_path;
-pub use persistence::{save_client_config, save_visual_perception_config};
 use token_validation::is_placeholder_token;
 
 // load_client_config 会在几乎每个 tauri command 里被调用（本文件 + lib.rs 共 70+ 处），
@@ -351,6 +353,17 @@ pub fn load_client_config<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Clien
 
 pub fn backend_url(cfg: &ClientConfig, path: &str) -> String {
     format!("{}{}", cfg.backend_base.trim_end_matches('/'), path)
+}
+
+#[tauri::command]
+pub fn save_client_config(
+    app: tauri::AppHandle,
+    bridge: tauri::State<'_, crate::admin_bridge::AdminBridgeState>,
+    backend_base: String,
+    websocket_base: String,
+    admin_token: Option<String>,
+) -> Result<(), String> {
+    persistence::save_client_config_impl(app, bridge, backend_base, websocket_base, admin_token)
 }
 
 #[tauri::command]

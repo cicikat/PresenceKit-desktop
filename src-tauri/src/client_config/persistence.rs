@@ -1,6 +1,6 @@
 use super::{local_config_candidates, read_json, resolve_websocket_base};
 use std::path::PathBuf;
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 
 fn merge_client_config_json(
     existing: serde_json::Value,
@@ -42,8 +42,7 @@ pub(crate) fn target_config_path<R: tauri::Runtime>(
         .ok_or_else(|| "无法定位配置目录".to_string())
 }
 
-#[tauri::command]
-pub fn save_client_config(
+pub(super) fn save_client_config_impl(
     app: tauri::AppHandle,
     bridge: tauri::State<'_, crate::admin_bridge::AdminBridgeState>,
     backend_base: String,
