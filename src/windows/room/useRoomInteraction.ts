@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { saveRoomSettings } from '../../shared/room/roomSettings';
 import { placementFromSceneCamera } from './sceneCameraPresets';
 import { RoomSettings } from '../../shared/room/roomSettings';
-import { resetSpringChains } from './springBones';
+import { resetSpringChains } from '../../shared/room3d/springBones';
 import { syncFixedLights, setEditVisuals, disposeModel } from './roomSceneSetup';
 import { normalizeAndPosition, resetModelTransform } from './roomCharacterRig';
 import { applyView, lockControls, unlockControls, TARGET_H } from './useRoomCamera';

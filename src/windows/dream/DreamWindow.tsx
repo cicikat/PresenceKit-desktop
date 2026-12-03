@@ -14,7 +14,7 @@ import { DreamReplayTranscript } from './components/DreamReplayTranscript';
 import { RpgDreamPanel } from './components/RpgDreamPanel';
 import { isCurrentReplayRequest } from './replaySelection';
 import { SubHiddenStatePanel } from './components/SubHiddenStatePanel';
-import { Icon } from '../chat/components/UIKit';
+import { Icon } from '../../shared/ui/UIKit';
 import { classifyHttpError } from '../../shared/api/httpError';
 import { getUIPref, setUIPref } from '../../shared/uiPreferences';
 import { avatarStore } from '../../shared/avatars/store';

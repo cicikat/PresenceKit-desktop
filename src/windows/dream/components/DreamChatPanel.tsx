@@ -4,8 +4,8 @@ import type { NarrativeSegment } from '../../../shared/api/types';
 import { DreamSceneBlock } from './DreamSceneBlock';
 import { DreamGlowBubble } from './DreamGlowBubble';
 import { TypingDots } from '../../../shared/ui/TypingDots';
-import { normalizeChatDisplayText } from '../../chat/chatDisplay';
-import { renderInlineStyled } from '../../chat/inlineStyle';
+import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 
 interface DreamChatPanelProps {
   messages: DreamMessage[];

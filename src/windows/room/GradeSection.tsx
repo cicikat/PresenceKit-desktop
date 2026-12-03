@@ -4,7 +4,7 @@ import type { RoomSettings } from '../../shared/room/roomSettings';
 import { saveRoomSettings } from '../../shared/room/roomSettings';
 import { DEFAULT_GRADE, TONE_MAPPING_NAMES } from '../../shared/room/gradeConfig';
 import type { GradeCfg } from '../../shared/room/gradeConfig';
-import { Row, SliderNum } from './EditorControls';
+import { Row, SliderNum } from '../../shared/room/EditorControls';
 import { useI18n } from '../../shared/i18n';
 
 type NumericGradeKey = 'exposure' | 'temperature' | 'tint' | 'saturation' | 'contrast' | 'lift' | 'vignette';

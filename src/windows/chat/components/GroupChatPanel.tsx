@@ -11,13 +11,13 @@ import { wsClient } from '../../../shared/api/ws';
 import { notifyOnMessage } from '../../../shared/api/notify';
 import { getGroup, groupSend, getCharacterAvatar, getPromptAssets, patchGroupRoster, patchGroupSettings } from '../../../shared/api/backend';
 import { TypingDots } from '../../../shared/ui/TypingDots';
-import { normalizeChatDisplayText } from '../chatDisplay';
-import { renderInlineStyled } from '../inlineStyle';
+import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import type { GroupDetail, PromptAssetCharacter } from '../../../shared/api/types';
 import { dreamGroupGetState } from '../../../shared/api/dream';
 import { useI18n } from '../../../shared/i18n';
-import { GROUP_DREAM_ROUND_RECOVERY_DELAY_MS } from '../../dream/groupRoundRecovery';
+import { GROUP_DREAM_ROUND_RECOVERY_DELAY_MS } from '../../../shared/dream/groupRoundRecovery';
 
 // ── Helpers (mirrors ChatPanel) ───────────────────────────────────────────────
 

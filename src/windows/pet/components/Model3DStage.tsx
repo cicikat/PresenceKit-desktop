@@ -5,7 +5,7 @@ import { useCharacterRig } from '../../../shared/room3d/useCharacterRig';
 import { loadRoomSettings, subscribeRoomSettings, getCharacterCfg } from '../../../shared/room/roomSettings';
 import { getUIPref } from '../../../shared/uiPreferences';
 import { listenPetPrefs } from '../../../shared/pet/bridge';
-import { getActiveDirective } from '../../room/avatarDirective';
+import { getActiveDirective } from '../../../shared/room/avatarDirective';
 import type { Mood } from '../../../shared/state/store';
 
 const PET_MODEL3D_ZOOM_KEY = 'pet.model3d.zoom';

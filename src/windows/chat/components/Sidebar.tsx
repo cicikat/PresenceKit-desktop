@@ -4,7 +4,7 @@
 
 import { useEffect, useRef } from 'react';
 import { SubGarden } from './SubGarden';
-import { SubDiary } from './SubDiary';
+import { SubDiary } from '../../../shared/diary/SubDiary';
 import { SubStatus } from './SubStatus';
 import { SubFlow } from './SubFlow';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';

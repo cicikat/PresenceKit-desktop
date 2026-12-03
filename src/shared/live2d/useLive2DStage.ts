@@ -25,8 +25,8 @@ import type { Mood } from '../state/store';
 import { backendMoodToFrontend } from '../state/mood-mapping';
 import { gradeColorMatrix, isNeutralGradeShader } from '../room/gradeConfig';
 import type { GradeCfg } from '../room/gradeConfig';
-import { getActiveDirective, type ActiveDirective } from '../../windows/room/avatarDirective';
-import { microNoise } from '../../windows/room/boneResolver';
+import { getActiveDirective, type ActiveDirective } from '../room/avatarDirective';
+import { microNoise } from '../room3d/boneResolver';
 import {
   attachDriver,
   attachFinalDriver,

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 // Icon is a pure SVG utility; UIKit.tsx lives under chat/ for historical reasons
 // but contains no chat-specific state or behavior. TODO: move to shared/ui/UIKit.
-import { Icon } from '../../chat/components/UIKit';
+import { Icon } from '../../../shared/ui/UIKit';
 import { useI18n } from '../../../shared/i18n';
 
 export type ActivityTab = 'home' | 'reading' | 'gomoku' | 'chess' | 'dream-seed';

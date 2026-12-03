@@ -1,8 +1,8 @@
 // Streaming bubble content rendering (extracted from ChatPanel.tsx, Phase 2).
 import { type ReactNode } from 'react';
 import { TypingDots } from '../../../shared/ui/TypingDots';
-import { renderInlineStyled } from '../inlineStyle';
-import { AssistantMarkdown } from '../AssistantMarkdown';
+import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import { streamDisplayText } from '../streamDisplay';
 
 export function StreamTagBox({ raw, done }: { raw: string; done: boolean }) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { streamDisplayText } from './streamDisplay';
-import { renderInlineStyled, spokenInlineText } from './inlineStyle';
+import { renderInlineStyled, spokenInlineText } from '../../shared/chat/inlineStyle';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 describe('live inline display', () => {

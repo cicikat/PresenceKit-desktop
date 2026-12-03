@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useI18n } from '../../shared/i18n';
 import { backgroundUrl, useLive2DBackgrounds } from '../../shared/live2d/backgroundAssets';
 import { loadLive2DSettings, patchLive2DSettings, subscribeLive2DSettings, type Live2DBgKind } from '../../shared/live2d/live2dSettings';
-import { Row, SliderNum } from './EditorControls';
+import { Row, SliderNum } from '../../shared/room/EditorControls';
 
 export function Live2DLayoutPanel() {
   const { t } = useI18n();

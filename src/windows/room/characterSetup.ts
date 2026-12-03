@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { CharacterPerformer } from '../../shared/character/performer';
 import type { CharacterCfg } from '../../shared/room/roomSettings';
-import { collectSpringChains, DEFAULT_SPRING_PARAMS, getSpringChainRootNames } from './springBones';
-import type { SpringChain } from './springBones';
-import { selectIdleClip } from './clipPlayer';
+import { collectSpringChains, DEFAULT_SPRING_PARAMS, getSpringChainRootNames } from '../../shared/room3d/springBones';
+import type { SpringChain } from '../../shared/room3d/springBones';
+import { selectIdleClip } from '../../shared/room3d/clipPlayer';
 
 export interface CharacterSetup {
   performer: CharacterPerformer;

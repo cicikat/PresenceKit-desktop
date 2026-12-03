@@ -1,4 +1,4 @@
-import type { ActiveDirective } from '../../windows/room/avatarDirective';
+import type { ActiveDirective } from '../room/avatarDirective';
 
 export const AVATAR_MOTION_IDS = ['idle', 'head_tilt', 'thinking', 'arms_crossed', 'talking', 'nod', 'head_shake', 'relaxed_lean', 'camera_reach', 'camera_closeup'] as const;
 export type AvatarMotionId = typeof AVATAR_MOTION_IDS[number];

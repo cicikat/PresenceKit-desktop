@@ -8,7 +8,7 @@ import { type RigSide } from './retarget';
 import { createRigProfile, type RigProfile } from './rigProfile';
 import { adaptSharedMotion } from './sharedMotionCache';
 import { AvatarMotionDriver, AVATAR_MOTION_IDS, type AvatarMotionId } from './avatarMotionDriver';
-import type { ActiveDirective } from '../../windows/room/avatarDirective';
+import type { ActiveDirective } from '../room/avatarDirective';
 
 /** Read a rig side (role names, rest rotations, hip height) from any scene by resolving roles on it. */
 export function rigSideFromRoot(root: THREE.Object3D, resolved?: Partial<Record<BoneRole, THREE.Bone>>): RigSide {

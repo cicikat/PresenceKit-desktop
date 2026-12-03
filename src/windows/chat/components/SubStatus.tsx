@@ -1,8 +1,8 @@
 /* SubStatus — 状态面板 (Phase 2d.3) */
 
 import type { CSSProperties } from 'react';
-import { MicroLabel } from './UIKit';
-import { MOOD_HUE, MOOD_LABEL_EN } from './UIKit';
+import { MicroLabel } from '../../../shared/ui/UIKit';
+import { MOOD_HUE, MOOD_LABEL_EN } from '../../../shared/ui/UIKit';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { usePresenterSnapshot } from '../../../shared/design-mod/presenters/react';
 import type { StatusPresenter } from '../../../shared/design-mod/presenters/types';

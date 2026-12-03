@@ -1,4 +1,4 @@
-import { loadScreenDriver, type ScreenDriver } from './screenDriver';
+import { loadScreenDriver, type ScreenDriver } from '../../shared/room3d/screenDriver';
 import { getCallActivity } from './callActivity';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
@@ -7,7 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { MOOD_TABLE } from '../../shared/state/store';
 import type { Mood } from '../../shared/state/store';
-import { getCallDirective } from './callDirectiveLayers';
+import { getCallDirective } from '../../shared/room3d/callDirectiveLayers';
 import { saveRoomSettings, getCharacterCfg } from '../../shared/room/roomSettings';
 import { CharacterPerformer } from '../../shared/character/performer';
 import { setupCharacter } from './characterSetup';
@@ -16,7 +16,7 @@ import type { SceneCameraPreset } from './sceneCameraPresets';
 import { MotionLibrary, setActiveMotionLibrary, type MotionStatus } from '../../shared/character/motionLibrary';
 import { buildCharacterDiagnostics, publishCharacterDiagnostics } from '../../shared/character/diagnostics';
 import type { BindingReport } from '../../shared/character/toonMaterial';
-import type { MappingReport } from './morphController';
+import type { MappingReport } from '../../shared/room3d/morphController';
 import { loadRoomModel, loadCharacterMaterials, loadCharacterToonTextures, loadSceneMaterials, loadSceneToonTextures, loadCharacterExpressions, loadAvatarMotions, loadMotionFileUrl } from '../../shared/room/roomAssets';
 import { applyToonBindings } from '../../shared/character/toonMaterial';
 import type { RoomSettings } from '../../shared/room/roomSettings';
@@ -25,9 +25,9 @@ import {
   applySpringSettings,
   resetSpringChains,
   DEFAULT_SPRING_PARAMS,
-} from './springBones';
-import type { SpringChain } from './springBones';
-import { startIdleClip } from './clipPlayer';
+} from '../../shared/room3d/springBones';
+import type { SpringChain } from '../../shared/room3d/springBones';
+import { startIdleClip } from '../../shared/room3d/clipPlayer';
 import { useCharacterBehavior } from '../../shared/character/useCharacterBehavior';
 import { editableIdEquals } from './sceneOutline';
 import { syncFixedLights, setEditVisuals, disposeModel, estimateVramBytes, addRoomFallback, addCharFallback, collectGlbLights, VRAM_LARGE_SCENE_BYTES, type SceneRefs } from './roomSceneSetup';

@@ -19,7 +19,7 @@ import type { RoomPreset } from '../../../shared/room/roomPresets';
 import type { RenderMode } from '../../../shared/room/roomSettings';
 import { Live2DSettingsSection } from './Live2DSettingsSection';
 import { useI18n } from '../../../shared/i18n';
-import { Row, SliderNum, Divider, SectionHeader } from '../../room/EditorControls';
+import { Row, SliderNum, Divider, SectionHeader } from '../../../shared/room/EditorControls';
 
 // ─── shared styles ────────────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getCallDirective } from './callDirectiveLayers';
+import { getCallDirective } from '../../shared/room3d/callDirectiveLayers';
 import { useLive2DStage } from '../../shared/live2d/useLive2DStage';
 import type { Mood } from '../../shared/state/store';
 import type { GradeCfg } from '../../shared/room/gradeConfig';

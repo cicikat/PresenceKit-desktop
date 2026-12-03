@@ -8,8 +8,8 @@ import { useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { sendChat } from '../../../shared/api/backend';
 import { getActiveCharacterName } from '../../../shared/activeCharacter';
-import { normalizeChatDisplayText } from '../../chat/chatDisplay';
-import { renderInlineStyled } from '../../chat/inlineStyle';
+import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 
 interface Msg {
   id: number;

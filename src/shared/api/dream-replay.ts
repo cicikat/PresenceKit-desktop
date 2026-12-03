@@ -4,7 +4,7 @@ import type {
   DreamArchiveMessage,
   DreamArchiveMetadata,
 } from './dream-types';
-import { normalizeDreamSegments } from '../../windows/dream/dreamMessage';
+import { normalizeDreamSegments } from '../dream/dreamMessage';
 
 type UnknownRecord = Record<string, unknown>;
 

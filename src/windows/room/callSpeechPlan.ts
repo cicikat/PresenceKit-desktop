@@ -1,5 +1,5 @@
 import type { NarrativeSegment, PerformSpec } from '../../shared/api/types';
-import { normalizeChatDisplayText } from '../chat/chatDisplay';
+import { normalizeChatDisplayText } from '../../shared/chat/chatDisplay';
 export interface SpeechLine { id: string; msgId: string; text: string; perform?: PerformSpec; started: boolean }
 const text = (s: string) => normalizeChatDisplayText(s).trim();
 /** Metadata never creates speech. Only canonical IDs become a pending turn. */

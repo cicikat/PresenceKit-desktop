@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { DiaryDetailPane } from '../chat/components/SubDiary';
+import { DiaryDetailPane } from '../../shared/diary/SubDiary';
 import { initTheme } from '../../shared/theme/registry';
 
 const params = new URLSearchParams(window.location.search);

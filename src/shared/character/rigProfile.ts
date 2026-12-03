@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ALL_ROLES, FINGER_ROLES, SEMANTIC_PARENT, ROLE_CANDIDATES, type BoneRole } from './humanoid';
-import { BoneResolver, canonicalBoneName } from '../../windows/room/boneResolver';
+import { BoneResolver, canonicalBoneName } from '../room3d/boneResolver';
 import type { BoneMap } from '../room/roomSettings';
 import type { RigSide } from './retarget';
 

@@ -4,8 +4,8 @@ import { listen } from '@tauri-apps/api/event';
 import { avatarStore } from '../../shared/avatars/store';
 import type { PresenceNagPayload } from '../../shared/presenceNag';
 import { getActiveCharacterInfo } from '../../shared/activeCharacter';
-import { normalizeChatDisplayText } from '../chat/chatDisplay';
-import { renderInlineStyled } from '../chat/inlineStyle';
+import { normalizeChatDisplayText } from '../../shared/chat/chatDisplay';
+import { renderInlineStyled } from '../../shared/chat/inlineStyle';
 import './PresenceNagWindow.css';
 
 // The payload's `avatar` field is a raw char_id (see actions.rs::presence_nag), not a

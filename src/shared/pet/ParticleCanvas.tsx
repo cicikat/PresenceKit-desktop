@@ -3,17 +3,17 @@ import {
   DEFAULT_PET_SNAPSHOT,
   type PetMouseReaction,
   type PetSnapshot,
-} from '../../../shared/pet/types';
+} from './types';
 import {
   loadPetVisualStyle,
   subscribePetVisualStyle,
   type PetVisualStyle,
-} from '../../../shared/pet/petVisualStyle';
+} from './petVisualStyle';
 import {
   loadPetRippleSettings,
   subscribePetRippleSettings,
   type PetRippleSettings,
-} from '../../../shared/pet/petRippleSettings';
+} from './petRippleSettings';
 
 type Rgb = [number, number, number];
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AssistantMarkdown } from './AssistantMarkdown';
+import { AssistantMarkdown } from '../../shared/chat/AssistantMarkdown';
 import { historyAssistantParts } from './chatHistory';
 
 describe('assistant Markdown display', () => {

@@ -1,4 +1,4 @@
-import type { DreamGroupState } from '../../shared/api/dream-types';
+import type { DreamGroupState } from '../api/dream-types';
 
 /** Must track core.stage.dream_runtime._DREAM_STAGE_TURN_TIMEOUT_S (90s). */
 export const GROUP_DREAM_STAGE_TURN_TIMEOUT_MS = 90_000;

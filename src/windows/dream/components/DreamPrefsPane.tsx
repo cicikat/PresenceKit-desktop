@@ -34,8 +34,8 @@ import {
   type DreamAppearance,
   type DreamFontOption,
 } from '../../../shared/dreamAppearance';
-import { Icon } from '../../chat/components/UIKit';
-import { DreamBackgroundCropper } from './DreamBackgroundCropper';
+import { Icon } from '../../../shared/ui/UIKit';
+import { DreamBackgroundCropper } from '../../../shared/images/DreamBackgroundCropper';
 import { useI18n } from '../../../shared/i18n';
 import { MEMORY_ACCESS_LABELS, BOUNDARY_LEVEL_LABELS, LUCID_MODE_LABELS, SaveState, SettingRow, SelectPref, DynamicSelectPref, StatusItem } from './dreamPrefsShared';
 import { scenarioValue, formatDreamMode, getScenarioState, getMirrorState, MirrorStateGroup, ScenarioStateGroup, BackgroundImportCard } from './dreamStatusGroups';

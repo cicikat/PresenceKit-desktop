@@ -3,7 +3,7 @@
 import { truncateForPreview } from '../chatPanelUtils';
 import { ConversationControls } from './ConversationControls';
 import { visibleConversationMessages, type ConversationState } from '../../../shared/api/conversation';
-import { Icon } from './UIKit';
+import { Icon } from '../../../shared/ui/UIKit';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 
 export function ChatComposerBar(props: any) {

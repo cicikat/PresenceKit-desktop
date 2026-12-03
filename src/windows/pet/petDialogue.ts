@@ -1,4 +1,4 @@
-import { effectiveParts, turnFromChannelMessage } from '../room/turnIngest';
+import { effectiveParts, turnFromChannelMessage } from '../../shared/room/turnIngest';
 import type { ChatArtifactPayload, StickerPayload } from '../../shared/api/types';
 
 export interface PetDialogue {

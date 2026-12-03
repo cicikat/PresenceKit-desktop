@@ -1,5 +1,5 @@
-import type { PerformSpec } from '../../shared/api/types';
-import type { ActiveDirective, AvatarDirective } from './avatarDirective';
+import type { PerformSpec } from '../api/types';
+import type { ActiveDirective, AvatarDirective } from '../room/avatarDirective';
 const EXPRESSIONS = new Set(['neutral','gentle','thinking','happy','sad','surprised','angry','sleepy','yandere']);
 const clamp = (v: unknown, fallback: number) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1,v)) : fallback;
 export class CallDirectiveLayers {

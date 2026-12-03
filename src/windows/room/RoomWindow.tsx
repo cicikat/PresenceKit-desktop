@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Icon } from '../chat/components/UIKit';
+import { Icon } from '../../shared/ui/UIKit';
 import { listenPetSnapshots } from '../../shared/pet/bridge';
 import { DEFAULT_PET_SNAPSHOT } from '../../shared/pet/types';
 import { MOOD_TABLE, type Mood } from '../../shared/state/store';
@@ -12,8 +12,8 @@ import { Live2DEditorPanel } from './Live2DEditorPanel';
 import { useVnPresenter } from './useVnPresenter';
 import { loadRoomSettings, subscribeRoomSettings } from '../../shared/room/roomSettings';
 import type { RoomSettings } from '../../shared/room/roomSettings';
-import { validateAvatarDirective } from './avatarDirective';
-import { callDirectiveLayers } from './callDirectiveLayers';
+import { validateAvatarDirective } from '../../shared/room/avatarDirective';
+import { callDirectiveLayers } from '../../shared/room3d/callDirectiveLayers';
 import { setCallActivity } from './callActivity';
 import { sendChat } from '../../shared/api/backend';
 import { wsClient } from '../../shared/api/ws';
