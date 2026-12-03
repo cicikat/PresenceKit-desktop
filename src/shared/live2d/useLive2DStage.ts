@@ -1,32 +1,36 @@
-import { useEffect, useRef, useState } from 'react';
-import * as PIXI from 'pixi.js';
+import { useEffect, useRef, useState } from "react";
+import * as PIXI from "pixi.js";
 // IMPORTANT: pixi-live2d-display-lipsyncpatch/cubism4 must NOT be statically imported — its module body
 // throws "Could not find Cubism 4 runtime" when window.Live2DCubismCore is absent, which
 // kills the entire bundle at startup (main.tsx imports this file transitively via RoomWindow).
 // It is loaded lazily via loadCubism4() below, strictly AFTER ensureCubismCore().
 // eslint-disable-next-line import/no-unresolved -- subpath export, resolved via package.json "exports"
-import type { Live2DModel } from 'pixi-live2d-display-lipsyncpatch/cubism4';
-import { ensureCubismCore } from './cubismCore';
-import { listLive2DModels } from './live2dAssets';
+import type { Live2DModel } from "pixi-live2d-display-lipsyncpatch/cubism4";
+import { ensureCubismCore } from "./cubismCore";
+import { listLive2DModels } from "./live2dAssets";
+import { loadLive2DSettings, subscribeLive2DSettings, type Live2DSettings } from "./live2dSettings";
+import { MOOD_TO_EXPRESSION, MOOD_PARAMS, matchExpressionName } from "./live2dExpressions";
 import {
-  loadLive2DSettings,
-  subscribeLive2DSettings,
-  type Live2DSettings,
-} from './live2dSettings';
-import { MOOD_TO_EXPRESSION, MOOD_PARAMS, matchExpressionName } from './live2dExpressions';
-import { availableProfile, expressionFor, findNativeMotion, listNativeMotions, protectedParameters, readModelProfile, type ModelProfile } from './modelProfile';
-import { NativeMotionPlayer } from './nativeMotionPlayer';
-import { attachDrawableVisibility } from './drawableVisibility';
-import { registerStageControls } from './stageControls';
-import { anchoredLayout } from './layout';
-import { backgroundSource } from './backgroundAssets';
-import { MOOD_TABLE } from '../state/store';
-import type { Mood } from '../state/store';
-import { backendMoodToFrontend } from '../state/mood-mapping';
-import { gradeColorMatrix, isNeutralGradeShader } from '../room/gradeConfig';
-import type { GradeCfg } from '../room/gradeConfig';
-import { getActiveDirective, type ActiveDirective } from '../room/avatarDirective';
-import { microNoise } from '../room3d/boneResolver';
+  availableProfile,
+  expressionFor,
+  findNativeMotion,
+  listNativeMotions,
+  protectedParameters,
+  readModelProfile,
+  type ModelProfile,
+} from "./modelProfile";
+import { NativeMotionPlayer } from "./nativeMotionPlayer";
+import { attachDrawableVisibility } from "./drawableVisibility";
+import { registerStageControls } from "./stageControls";
+import { anchoredLayout } from "./layout";
+import { backgroundSource } from "./backgroundAssets";
+import { MOOD_TABLE } from "../state/store";
+import type { Mood } from "../state/store";
+import { backendMoodToFrontend } from "../state/mood-mapping";
+import { gradeColorMatrix, isNeutralGradeShader } from "../room/gradeConfig";
+import type { GradeCfg } from "../room/gradeConfig";
+import { getActiveDirective, type ActiveDirective } from "../room/avatarDirective";
+import { microNoise } from "../room3d/boneResolver";
 import {
   attachDriver,
   attachFinalDriver,
@@ -38,13 +42,13 @@ import {
   getHeadAnchor,
   getParamDefault,
   guardRendererRelease,
-} from './motionAdapter';
+} from "./motionAdapter";
 
 // pixi-live2d-display-lipsyncpatch's Cubism4 core model type isn't exported from the package's public
 // entry point — treated as `any` throughout this file. // TODO: type
 type CoreModel = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-type Cubism4Module = typeof import('pixi-live2d-display-lipsyncpatch/cubism4');
+type Cubism4Module = typeof import("pixi-live2d-display-lipsyncpatch/cubism4");
 
 let cubism4: Cubism4Module | null = null;
 let cubism4Promise: Promise<Cubism4Module> | null = null;
@@ -53,55 +57,24 @@ let cubism4Promise: Promise<Cubism4Module> | null = null;
 async function loadCubism4(): Promise<Cubism4Module> {
   await ensureCubismCore();
   if (!cubism4Promise) {
-    cubism4Promise = import('pixi-live2d-display-lipsyncpatch/cubism4').then(m => {
+    cubism4Promise = import("pixi-live2d-display-lipsyncpatch/cubism4").then((m) => {
       m.Live2DModel.registerTicker(PIXI.Ticker as unknown as Parameters<typeof m.Live2DModel.registerTicker>[0]);
       cubism4 = m;
       return m;
     });
-    cubism4Promise.catch(() => { cubism4Promise = null; });
+    cubism4Promise.catch(() => {
+      cubism4Promise = null;
+    });
   }
   return cubism4Promise;
 }
 
 const ALL_PARAM_KEYS: readonly string[] = Array.from(
-  new Set(Object.values(MOOD_PARAMS).flatMap(p => Object.keys(p))),
+  new Set(Object.values(MOOD_PARAMS).flatMap((p) => Object.keys(p))),
 );
 
-interface BlinkState {
-  phase: 'idle' | 'blink';
-  nextAt: number;
-  startedAt: number;
-}
-
-function scheduleNextBlink(state: BlinkState, mood: Mood, now: number): void {
-  const entry = MOOD_TABLE[mood];
-  const interval = (entry?.blinkInterval ?? 4500) as number;
-  const jitter = (entry?.blinkJitter ?? 0.4) as number;
-  const variation = (Math.random() * 2 - 1) * jitter * interval;
-  state.nextAt = now + Math.max(500, interval + variation);
-  state.phase = 'idle';
-}
-
-function getBlinkPulse(state: BlinkState, now: number, mood: Mood): number {
-  if (state.phase === 'idle' && now >= state.nextAt) {
-    state.phase = 'blink';
-    state.startedAt = now;
-  }
-  if (state.phase === 'blink') {
-    const HALF = 60;
-    const elapsed = now - state.startedAt;
-    if (elapsed < HALF) return elapsed / HALF;
-    if (elapsed < HALF * 2) return 1 - (elapsed - HALF) / HALF;
-    scheduleNextBlink(state, mood, now);
-    return 0;
-  }
-  return 0;
-}
-
-function lerp(current: number, target: number, rate: number): number {
-  return current + (target - current) * rate;
-}
-
+import { getBlinkPulse, lerp, type BlinkState } from "./stage/animationMath";
+import { coverScale, gazeTargets, gestureTargets, postureBodyAngle, reactionTargets } from "./stage/parameterMapping";
 function getParamIndex(coreModel: CoreModel, id: string): number {
   try {
     return coreModel.getParameterIndex(id) as number;
@@ -143,7 +116,7 @@ export interface UseLive2DStageOptions {
 export interface UseLive2DStageResult {
   error: string | null;
   /** Fires a one-shot decaying pose pulse (pet mouse-reaction feedback), e.g. `pulse('shy')`. */
-  pulse: (kind: 'shy' | 'nuzzle') => void;
+  pulse: (kind: "shy" | "nuzzle") => void;
 }
 
 export function useLive2DStage(
@@ -152,7 +125,9 @@ export function useLive2DStage(
 ): UseLive2DStageResult {
   const [error, setError] = useState<string | null>(null);
   const optsRef = useRef(opts);
-  useEffect(() => { optsRef.current = opts; }, [opts]);
+  useEffect(() => {
+    optsRef.current = opts;
+  }, [opts]);
 
   const appRef = useRef<PIXI.Application | null>(null);
   const modelRef = useRef<InstanceType<typeof Live2DModel> | null>(null);
@@ -163,7 +138,11 @@ export function useLive2DStage(
   const applyLayoutRef = useRef<(() => void) | null>(null);
   const loadTokenRef = useRef(0);
 
-  const blinkStateRef = useRef<BlinkState>({ phase: 'idle', nextAt: performance.now() + 2000, startedAt: 0 });
+  const blinkStateRef = useRef<BlinkState>({
+    phase: "idle",
+    nextAt: performance.now() + 2000,
+    startedAt: 0,
+  });
   const mouthValueRef = useRef(0);
   const gazeAngleXRef = useRef(0);
   const gazeAngleYRef = useRef(0);
@@ -175,8 +154,11 @@ export function useLive2DStage(
   const paramDefaultsRef = useRef<Map<string, number>>(new Map());
   const lastExpressionRef = useRef<string | null>(null);
   const lastMotionMoodRef = useRef<Mood | null>(null);
-  const reactionPulseRef = useRef<{ kind: 'shy' | 'nuzzle'; startedAt: number } | null>(null);
-  const pulse = useRef((kind: 'shy' | 'nuzzle') => {
+  const reactionPulseRef = useRef<{
+    kind: "shy" | "nuzzle";
+    startedAt: number;
+  } | null>(null);
+  const pulse = useRef((kind: "shy" | "nuzzle") => {
     reactionPulseRef.current = { kind, startedAt: performance.now() };
   }).current;
 
@@ -225,12 +207,12 @@ export function useLive2DStage(
         app.renderer.resize(mount!.clientWidth, mount!.clientHeight);
       }
       // Re-arm for the new density when moving between monitors or changing display scale.
-      densityQuery?.removeEventListener('change', syncPixelDensity);
+      densityQuery?.removeEventListener("change", syncPixelDensity);
       densityQuery = window.matchMedia(`(resolution: ${density}dppx)`);
-      densityQuery.addEventListener('change', syncPixelDensity);
+      densityQuery.addEventListener("change", syncPixelDensity);
     }
     syncPixelDensity();
-    window.addEventListener('resize', syncPixelDensity);
+    window.addEventListener("resize", syncPixelDensity);
 
     function isForceTransparent(): boolean {
       return optsRef.current.transparent;
@@ -241,7 +223,7 @@ export function useLive2DStage(
     function fitBackground(): void {
       const sprite = bgSpriteRef.current;
       if (!sprite) return;
-      const scale = Math.max(mount!.clientWidth / sprite.texture.width, mount!.clientHeight / sprite.texture.height) || 1;
+      const scale = coverScale(mount!.clientWidth, mount!.clientHeight, sprite.texture.width, sprite.texture.height);
       sprite.scale.set(scale);
       sprite.position.set(mount!.clientWidth / 2, mount!.clientHeight / 2);
     }
@@ -252,11 +234,15 @@ export function useLive2DStage(
       const token = ++backgroundToken;
       const a = appRef.current;
       if (!a) return;
-      const transparent = isForceTransparent() || settings.bgKind === 'transparent';
+      const transparent = isForceTransparent() || settings.bgKind === "transparent";
 
       if (bgSpriteRef.current) {
         a.stage.removeChild(bgSpriteRef.current);
-        bgSpriteRef.current.destroy({ children: true, texture: true, baseTexture: true });
+        bgSpriteRef.current.destroy({
+          children: true,
+          texture: true,
+          baseTexture: true,
+        });
         bgSpriteRef.current = null;
       }
 
@@ -265,28 +251,32 @@ export function useLive2DStage(
         return;
       }
 
-      if (settings.bgKind === 'color') {
+      if (settings.bgKind === "color") {
         a.renderer.background.alpha = 1;
-        const parsed = parseInt(settings.bgColor.replace('#', ''), 16);
+        const parsed = parseInt(settings.bgColor.replace("#", ""), 16);
         if (Number.isFinite(parsed)) a.renderer.background.color = parsed;
         return;
       }
 
-      if (settings.bgKind === 'image' && settings.bgImage) {
+      if (settings.bgKind === "image" && settings.bgImage) {
         a.renderer.background.alpha = 1;
-        backgroundSource(settings.bgImage).then(async source => {
-          // Each stage owns its texture; a cancelled load must not destroy another stage's cached texture.
-          const image = new Image();
-          image.crossOrigin = 'anonymous';
-          image.src = source;
-          await image.decode();
-          return new PIXI.Texture(new PIXI.BaseTexture(image));
-        })
+        backgroundSource(settings.bgImage)
+          .then(async (source) => {
+            // Each stage owns its texture; a cancelled load must not destroy another stage's cached texture.
+            const image = new Image();
+            image.crossOrigin = "anonymous";
+            image.src = source;
+            await image.decode();
+            return new PIXI.Texture(new PIXI.BaseTexture(image));
+          })
           .then((texture: PIXI.Texture) => {
-            if (disposed || token !== backgroundToken) { texture.destroy(true); return; }
+            if (disposed || token !== backgroundToken) {
+              texture.destroy(true);
+              return;
+            }
             const sprite = new PIXI.Sprite(texture);
-            const { clientWidth: w, clientHeight: h } = mount;
-            const scale = Math.max(w / texture.width, h / texture.height) || 1;
+            const { clientWidth: w, clientHeight: h } = mount!;
+            const scale = coverScale(w, h, texture.width, texture.height);
             sprite.width = texture.width * scale;
             sprite.height = texture.height * scale;
             sprite.anchor.set(0.5);
@@ -296,19 +286,29 @@ export function useLive2DStage(
             bgSpriteRef.current = sprite;
             fitBackground();
           })
-          .catch(() => { /* missing bg image: fall back to plain background color */ });
+          .catch(() => {
+            /* missing bg image: fall back to plain background color */
+          });
       }
     }
 
     function applyLayout(): void {
       const model = modelRef.current;
       if (!model) return;
-      const { clientWidth: w, clientHeight: h } = mount;
+      const { clientWidth: w, clientHeight: h } = mount!;
       if (w === 0 || h === 0) return;
       const settings = settingsRef.current;
       const zoom = optsRef.current.zoom ?? 1;
       const placement = optsRef.current.layout ?? settings;
-      const layout = anchoredLayout(w, h, getModelHeight(model), placement.scaleMul, zoom, placement.offset, headAnchorRef.current);
+      const layout = anchoredLayout(
+        w,
+        h,
+        getModelHeight(model),
+        placement.scaleMul,
+        zoom,
+        placement.offset,
+        headAnchorRef.current,
+      );
       baseScaleRef.current = layout.scale;
       model.scale.set(layout.scale);
       model.position.set(layout.x, layout.y);
@@ -341,11 +341,11 @@ export function useLive2DStage(
       paramDefaultsRef.current.clear();
 
       if (!dir) {
-        setError('还没有选择 Live2D 模型：请在设置里选择，或把模型放到 public/live2d/models/<模型名>/');
+        setError("还没有选择 Live2D 模型：请在设置里选择，或把模型放到 public/live2d/models/<模型名>/");
         return;
       }
 
-      let Live2DModelCtor: Cubism4Module['Live2DModel'];
+      let Live2DModelCtor: Cubism4Module["Live2DModel"];
       try {
         ({ Live2DModel: Live2DModelCtor } = await loadCubism4());
       } catch (e) {
@@ -358,7 +358,7 @@ export function useLive2DStage(
       let mocVersion: number | null = null;
       try {
         const assets = await listLive2DModels();
-        const asset = assets.find(a => a.dirName === dir);
+        const asset = assets.find((a) => a.dirName === dir);
         modelJson = asset?.modelJson ?? null;
         mocVersion = asset?.mocVersion ?? null;
       } catch {
@@ -372,7 +372,9 @@ export function useLive2DStage(
       // moc3 v≥6 (Cubism Editor 5.2+) may use offscreen-rendering parts that this renderer
       // (pixi-live2d-display-lipsyncpatch@0.5.0, Core 4/5-era) never draws — cc-tasks/31.
       if (mocVersion !== null && mocVersion >= 6) {
-        console.warn(`[live2d] 模型「${dir}」moc3 v${mocVersion} 使用了 offscreen 特性，当前渲染栈可能缺件（鼻/嘴等下半脸部件）`);
+        console.warn(
+          `[live2d] 模型「${dir}」moc3 v${mocVersion} 使用了 offscreen 特性，当前渲染栈可能缺件（鼻/嘴等下半脸部件）`,
+        );
       }
 
       try {
@@ -391,12 +393,16 @@ export function useLive2DStage(
         // §0 diagnostic (cc-tasks/31): confirm whether Core actually parsed offscreen groups for
         // this moc3 — `_model` is CubismModel's private native-handle field, only present on Core 6+.
         try {
-          const nativeModel = (model.internalModel?.coreModel as unknown as {
-            _model?: { offscreens?: { count?: number } };
-          })?._model;
+          const nativeModel = (
+            model.internalModel?.coreModel as unknown as {
+              _model?: { offscreens?: { count?: number } };
+            }
+          )?._model;
           const offscreenCount = nativeModel?.offscreens?.count ?? 0;
           console.info(`[live2d] 模型「${dir}」offscreens.count=${offscreenCount}`);
-        } catch { /* diagnostic only, never block model load */ }
+        } catch {
+          /* diagnostic only, never block model load */
+        }
         const runtime = getRuntimeModel(model);
         profile = readModelProfile(runtime?.settings?.json?.EmeraldProfile);
         const motions = listNativeMotions(runtime?.motionManager.definitions);
@@ -408,7 +414,8 @@ export function useLive2DStage(
             play: async (file, isCurrent, loop) => {
               const motion = findNativeMotion(motions, file);
               if (!motion) return false;
-              const loaded = await runtime.motionManager.loadMotion(motion.group, motion.index) as { setIsLoop?: (value: boolean) => void } | undefined;
+              const loaded = (await runtime.motionManager.loadMotion(motion.group, motion.index)) as
+                { setIsLoop?: (value: boolean) => void } | undefined;
               if (!isCurrent() || disposed || token !== loadTokenRef.current || !cubism4) return false;
               if (!loaded) return false;
               loaded.setIsLoop?.(loop);
@@ -417,32 +424,37 @@ export function useLive2DStage(
           });
           nativePlayer = player;
           const onStart = (group: string, index: number) => {
-            activeNativeFile = motions.find(m => m.group === group && m.index === index)?.file ?? null;
+            activeNativeFile = motions.find((m) => m.group === group && m.index === index)?.file ?? null;
             // StartMotion restores expressions in some library versions. Reapply once after start.
             if (profile) lastExpressionRef.current = null;
           };
-          const onFinish = () => { activeNativeFile = null; player.finish(); };
-          runtime.motionManager.on('motionStart', onStart);
-          runtime.motionManager.on('motionFinish', onFinish);
+          const onFinish = () => {
+            activeNativeFile = null;
+            player.finish();
+          };
+          runtime.motionManager.on("motionStart", onStart);
+          runtime.motionManager.on("motionFinish", onFinish);
           const previewAction = (name: string) => {
             const action = profile?.actions[name];
             if (!action) return;
             manualUntil = performance.now() + 8000;
-            lastDirectiveKey = 'preview';
+            lastDirectiveKey = "preview";
             player.request(action, `preview:${name}:${performance.now()}`, manualUntil);
           };
           const unregister = registerStageControls({
-            model: dir, expressions: available, motions: [...new Set(motions.map(m => m.file))],
+            model: dir,
+            expressions: available,
+            motions: [...new Set(motions.map((m) => m.file))],
             actions: Object.keys(profile?.actions ?? {}),
-            playExpression: name => {
+            playExpression: (name) => {
               if (name !== null && !available.includes(name)) return;
               manualExpression = name;
               lastExpressionRef.current = null;
             },
-            playMotion: file => {
+            playMotion: (file) => {
               if (!findNativeMotion(motions, file)) return;
               manualUntil = performance.now() + 8000;
-              lastDirectiveKey = 'preview';
+              lastDirectiveKey = "preview";
               player.request({ enter: file }, `preview:${file}:${manualUntil}`, manualUntil);
             },
             playAction: previewAction,
@@ -463,27 +475,33 @@ export function useLive2DStage(
             // A drag must not also trigger an authored touch reaction.
             if (Math.hypot(event.global.x - pointerDown.x, event.global.y - pointerDown.y) > 6) return;
             const hit = model.hitTest(event.global.x, event.global.y);
-            const action = hit.map(name => profile?.hitAreas[name]).find(Boolean);
+            const action = hit.map((name) => profile?.hitAreas[name]).find(Boolean);
             if (action) previewAction(action);
           };
           const pointerDown = { x: 0, y: 0 };
-          const onDown = (event: PIXI.FederatedPointerEvent) => { pointerDown.x = event.global.x; pointerDown.y = event.global.y; };
-          model.eventMode = 'static';
-          model.on('pointerdown', onDown);
-          model.on('pointertap', pointerTap);
+          const onDown = (event: PIXI.FederatedPointerEvent) => {
+            pointerDown.x = event.global.x;
+            pointerDown.y = event.global.y;
+          };
+          model.eventMode = "static";
+          model.on("pointerdown", onDown);
+          model.on("pointertap", pointerTap);
           detachNative = () => {
             unregister();
-            runtime.motionManager.off('motionStart', onStart);
-            runtime.motionManager.off('motionFinish', onFinish);
-            model.off('pointerdown', onDown);
-            model.off('pointertap', pointerTap);
+            runtime.motionManager.off("motionStart", onStart);
+            runtime.motionManager.off("motionFinish", onFinish);
+            model.off("pointerdown", onDown);
+            model.off("pointertap", pointerTap);
             player.dispose();
           };
         }
         disableBuiltinEyeBlink(model);
         const detachVisibility = attachDrawableVisibility(model, profile?.drawableVisibility, () => activeExpression);
         const detachNativeBeforeVisibility = detachNative;
-        detachNative = () => { detachVisibility(); detachNativeBeforeVisibility(); };
+        detachNative = () => {
+          detachVisibility();
+          detachNativeBeforeVisibility?.();
+        };
         detachDriver = profile ? attachFinalDriver(model, driveFrame) : attachDriver(model, driveFrame);
         modelRef.current = model;
         app.stage.addChild(model);
@@ -510,24 +528,41 @@ export function useLive2DStage(
       nativePlayer?.tick(now);
       if (now >= manualUntil) {
         const gesture = directive?.gesture;
-        const actionName = gesture && profile?.actions[gesture] ? gesture
-          : directive?.posture && profile?.actions[directive.posture] ? directive.posture
-          : speaking && profile?.actions.speaking ? 'speaking' : null;
-        const key = actionName === 'speaking' ? 'speaking'
-          : actionName && directive ? `${directive.origin}:${directive.receivedAt}:${actionName}` : null;
+        const actionName =
+          gesture && profile?.actions[gesture]
+            ? gesture
+            : directive?.posture && profile?.actions[directive.posture]
+              ? directive.posture
+              : speaking && profile?.actions.speaking
+                ? "speaking"
+                : null;
+        const key =
+          actionName === "speaking"
+            ? "speaking"
+            : actionName && directive
+              ? `${directive.origin}:${directive.receivedAt}:${actionName}`
+              : null;
         if (key !== lastDirectiveKey) {
           lastDirectiveKey = key;
-          nativePlayer?.request(actionName ? profile!.actions[actionName] : null, key,
-            actionName !== 'speaking' && directive ? directive.receivedAt + directive.ttl_ms : Infinity);
+          nativePlayer?.request(
+            actionName ? profile!.actions[actionName] : null,
+            key,
+            actionName !== "speaking" && directive ? directive.receivedAt + directive.ttl_ms : Infinity,
+          );
         }
       }
-      protectedIds = protectedParameters(profile, activeNativeFile ?? nativePlayer?.currentFile ?? null, activeExpression);
+      protectedIds = protectedParameters(
+        profile,
+        activeNativeFile ?? nativePlayer?.currentFile ?? null,
+        activeExpression,
+      );
 
       // ── expression layer (priority) / param fallback ──
       const availableNames = getExpressionNames(modelRef.current);
-      const matched = manualExpression
-        ?? expressionFor(profile, directive?.expression ?? MOOD_TO_EXPRESSION[mood], availableNames)
-        ?? matchExpressionName(availableNames, mood);
+      const matched =
+        manualExpression ??
+        expressionFor(profile, directive?.expression ?? MOOD_TO_EXPRESSION[mood], availableNames) ??
+        matchExpressionName(availableNames, mood);
 
       // Reset target for a param is its model default (NOT 0 — eyes default open at 1);
       // mood poses blend from the default toward the table value by `intensity`.
@@ -545,16 +580,19 @@ export function useLive2DStage(
           const generation = ++expressionGeneration;
           const expressionModel = modelRef.current;
           lastExpressionRef.current = matched;
-          expressionModel?.expression(matched).then(started => {
-            if (generation === expressionGeneration && expressionModel === modelRef.current) {
-              activeExpression = started ? matched : null;
-            }
-          }).catch(() => {
-            if (generation === expressionGeneration) {
-              activeExpression = null;
-              lastExpressionRef.current = null;
-            }
-          });
+          expressionModel
+            ?.expression(matched)
+            .then((started) => {
+              if (generation === expressionGeneration && expressionModel === modelRef.current) {
+                activeExpression = started ? matched : null;
+              }
+            })
+            .catch(() => {
+              if (generation === expressionGeneration) {
+                activeExpression = null;
+                lastExpressionRef.current = null;
+              }
+            });
         }
         for (const key of profile?.preserveNativeParameters ? [] : ALL_PARAM_KEYS) {
           const def = paramDefault(key);
@@ -586,8 +624,8 @@ export function useLive2DStage(
       if (!profile && lastMotionMoodRef.current !== mood) {
         lastMotionMoodRef.current = mood;
         const groupToken = MOOD_TO_EXPRESSION[mood]?.toLowerCase();
-        const matchedGroup = getMotionGroupNames(modelRef.current).find(g => g.toLowerCase() === groupToken);
-        if (matchedGroup && groupToken !== 'neutral' && cubism4) {
+        const matchedGroup = getMotionGroupNames(modelRef.current).find((g) => g.toLowerCase() === groupToken);
+        if (matchedGroup && groupToken !== "neutral" && cubism4) {
           modelRef.current?.motion(matchedGroup, undefined, cubism4.MotionPriority.NORMAL).catch(() => {});
         }
       }
@@ -598,29 +636,20 @@ export function useLive2DStage(
       let reactionAngleZ = 0;
       const rp = reactionPulseRef.current;
       if (rp) {
-        const durationMs = rp.kind === 'shy' ? 600 : 800;
-        const elapsedMs = performance.now() - rp.startedAt;
-        if (elapsedMs >= durationMs) {
-          reactionPulseRef.current = null;
-        } else {
-          const envelope = 1 - elapsedMs / durationMs;
-          if (rp.kind === 'shy') {
-            reactionEyeBoost = 0.3 * envelope;
-            reactionAngleZ = 6 * envelope;
-          } else {
-            reactionCheek = envelope;
-            reactionAngleZ = Math.sin(elapsedMs * 0.05) * 4 * envelope;
-          }
-        }
+        const reaction = reactionTargets(rp.kind, performance.now() - rp.startedAt);
+        if (reaction.expired) reactionPulseRef.current = null;
+        reactionEyeBoost = reaction.eyeBoost;
+        reactionCheek = reaction.cheek;
+        reactionAngleZ = reaction.angleZ;
       }
       if (reactionCheek > 0) {
-        const baselineCheek = getParamValue(coreModel, 'ParamCheek') ?? 0;
-        writeParam(coreModel, 'ParamCheek', Math.max(baselineCheek, reactionCheek));
+        const baselineCheek = getParamValue(coreModel, "ParamCheek") ?? 0;
+        writeParam(coreModel, "ParamCheek", Math.max(baselineCheek, reactionCheek));
       }
 
       // ── blink ──
-      const blinkPulse = getBlinkPulse(blinkStateRef.current, nowMs, mood);
-      for (const id of ['ParamEyeLOpen', 'ParamEyeROpen']) {
+      const blinkPulse = getBlinkPulse(blinkStateRef.current, nowMs, mood, MOOD_TABLE, Math.random);
+      for (const id of ["ParamEyeLOpen", "ParamEyeROpen"]) {
         const baseline = getParamValue(coreModel, id) ?? 1;
         const openTarget = Math.min(1.4, baseline + reactionEyeBoost);
         writeParam(coreModel, id, Math.min(openTarget, 1 - blinkPulse));
@@ -639,66 +668,32 @@ export function useLive2DStage(
       }
 
       // ── gaze (angle + eyeball) ──
-      let gazeAngleXTarget = 0;
-      let gazeAngleYTarget = 0;
-      let eyeXTarget = 0;
-      let eyeYTarget = 0;
-      if (directive?.gaze) {
-        const g = directive.gaze;
-        if (g.mode === 'point') {
-          gazeAngleXTarget = g.x * 30;
-          gazeAngleYTarget = g.y * 30;
-          eyeXTarget = g.x;
-          eyeYTarget = g.y;
-        } else if (g.mode === 'away') {
-          gazeAngleXTarget = 12;
-          eyeXTarget = 0.5;
-        }
-        // 'user' / 'idle' fall through to the neutral (0, 0) target
-      }
-      gazeAngleXRef.current = lerp(gazeAngleXRef.current, gazeAngleXTarget, 0.05);
-      gazeAngleYRef.current = lerp(gazeAngleYRef.current, gazeAngleYTarget, 0.05);
-      eyeBallXRef.current = lerp(eyeBallXRef.current, eyeXTarget, 0.05);
-      eyeBallYRef.current = lerp(eyeBallYRef.current, eyeYTarget, 0.05);
-      writeParam(coreModel, 'ParamEyeBallX', eyeBallXRef.current);
-      writeParam(coreModel, 'ParamEyeBallY', eyeBallYRef.current);
+      const gaze = gazeTargets(directive?.gaze);
+      gazeAngleXRef.current = lerp(gazeAngleXRef.current, gaze.angle.x, 0.05);
+      gazeAngleYRef.current = lerp(gazeAngleYRef.current, gaze.angle.y, 0.05);
+      eyeBallXRef.current = lerp(eyeBallXRef.current, gaze.eye.x, 0.05);
+      eyeBallYRef.current = lerp(eyeBallYRef.current, gaze.eye.y, 0.05);
+      writeParam(coreModel, "ParamEyeBallX", eyeBallXRef.current);
+      writeParam(coreModel, "ParamEyeBallY", eyeBallYRef.current);
 
       // ── gesture (head angle pulses) + idle micro-noise fallback ──
       // energy: perform-layer amplitude scalar (Brief 12 §6.3); 0.5 (no directive) = baseline.
       const energy = directive?.energy ?? 0.5;
-      const energyMul = 0.5 + energy;
-      let gestureAngleX = 0;
-      let gestureAngleY = 0;
-      let gestureAngleZ = 0;
-      let leanScaleTarget = 1;
-      if (directive?.gesture && !(profile?.actions[directive.gesture] && nativePlayer && !nativePlayer.failed)) {
-        const elapsedMs = performance.now() - directive.receivedAt;
-        const rampIn = Math.min(1, elapsedMs / 200);
-        const osc = Math.sin(elapsedMs * 0.015) * rampIn * energyMul;
-        switch (directive.gesture) {
-          case 'nod':
-            gestureAngleY = osc * 12;
-            break;
-          case 'shake':
-            gestureAngleX = osc * 12;
-            break;
-          case 'tilt':
-          case 'tilt_r':
-            gestureAngleZ = rampIn * 10;
-            break;
-          case 'tilt_l':
-            gestureAngleZ = -rampIn * 10;
-            break;
-          case 'dip':
-            gestureAngleY = -rampIn * 10;
-            break;
-          case 'lean_in':
-            leanScaleTarget = 1 + rampIn * 0.03;
-            break;
-        }
-      } else if (!profile?.preserveNativeParameters) {
-        gestureAngleZ = microNoise(t, 37) * 3;
-      }
+      const useAuthoredGesture = !!(
+        directive?.gesture && !(profile?.actions[directive.gesture] && nativePlayer && !nativePlayer.failed)
+      );
+      const gesture = useAuthoredGesture
+        ? gestureTargets(directive!.gesture, performance.now() - directive!.receivedAt, energy)
+        : {
+            angleX: 0,
+            angleY: 0,
+            angleZ: !profile?.preserveNativeParameters ? microNoise(t, 37) * 3 : 0,
+            leanScale: 1,
+          };
+      const gestureAngleX = gesture.angleX;
+      const gestureAngleY = gesture.angleY;
+      const gestureAngleZ = gesture.angleZ;
+      const leanScaleTarget = gesture.leanScale;
       leanScaleRef.current = lerp(leanScaleRef.current, leanScaleTarget, 0.15);
       if (modelRef.current) {
         const s = baseScaleRef.current * leanScaleRef.current;
@@ -708,23 +703,27 @@ export function useLive2DStage(
       // ── posture (Brief 12 §7, P2/best-effort): lean_in/lean_back → ParamBodyAngleX (no-op if
       // the model lacks that param); shrink/straighten have no Live2D-side mapping yet — silently
       // ignored. // TODO: shrink/straighten body-angle mapping once a suitable param is settled on.
-      let postureBodyAngleXTarget = 0;
-      if ((directive?.posture === 'lean_in' || directive?.posture === 'lean_back') && !(profile?.actions[directive.posture] && nativePlayer && !nativePlayer.failed)) {
-        const postureRamp = Math.min(1, (performance.now() - directive.receivedAt) / 300);
-        postureBodyAngleXTarget = (directive.posture === 'lean_in' ? 8 : -8) * postureRamp * energyMul;
-      }
+      const useAuthoredPosture =
+        (directive?.posture === "lean_in" || directive?.posture === "lean_back") &&
+        !(profile?.actions[directive.posture] && nativePlayer && !nativePlayer.failed);
+      const postureBodyAngleXTarget = useAuthoredPosture
+        ? postureBodyAngle(directive!.posture, performance.now() - directive!.receivedAt, energy)
+        : 0;
       postureBodyAngleRef.current = lerp(postureBodyAngleRef.current, postureBodyAngleXTarget, 0.1);
-      writeParam(coreModel, 'ParamBodyAngleX', postureBodyAngleRef.current);
+      writeParam(coreModel, "ParamBodyAngleX", postureBodyAngleRef.current);
 
-      writeParam(coreModel, 'ParamAngleX', gazeAngleXRef.current + gestureAngleX);
-      writeParam(coreModel, 'ParamAngleY', gazeAngleYRef.current + gestureAngleY);
-      writeParam(coreModel, 'ParamAngleZ', gestureAngleZ + reactionAngleZ);
+      writeParam(coreModel, "ParamAngleX", gazeAngleXRef.current + gestureAngleX);
+      writeParam(coreModel, "ParamAngleY", gazeAngleYRef.current + gestureAngleY);
+      writeParam(coreModel, "ParamAngleZ", gestureAngleZ + reactionAngleZ);
     }
 
-    const resizeObs = new ResizeObserver(() => { applyLayout(); fitBackground(); });
+    const resizeObs = new ResizeObserver(() => {
+      applyLayout();
+      fitBackground();
+    });
     resizeObs.observe(mount);
 
-    const unsubscribe = subscribeLive2DSettings(next => {
+    const unsubscribe = subscribeLive2DSettings((next) => {
       const prev = settingsRef.current;
       settingsRef.current = next;
       if (prev.modelDir !== next.modelDir) {
@@ -742,8 +741,8 @@ export function useLive2DStage(
       disposed = true;
       backgroundToken++;
       applyLayoutRef.current = null;
-      densityQuery?.removeEventListener('change', syncPixelDensity);
-      window.removeEventListener('resize', syncPixelDensity);
+      densityQuery?.removeEventListener("change", syncPixelDensity);
+      window.removeEventListener("resize", syncPixelDensity);
       loadTokenRef.current++;
       detachNative?.();
       detachNative = null;
@@ -791,7 +790,7 @@ export function useLive2DStage(
     if (!mount) return;
     const settings = settingsRef.current;
     applyLayoutRef.current?.();
-    const transparent = opts.transparent || settings.bgKind === 'transparent';
+    const transparent = opts.transparent || settings.bgKind === "transparent";
     app.renderer.background.alpha = transparent ? 0 : app.renderer.background.alpha;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opts.zoom, opts.transparent, opts.layout]);

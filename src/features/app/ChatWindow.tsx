@@ -1,58 +1,99 @@
-﻿import { deferredComponent } from '../../shared/ui/deferredComponent';
-import { Suspense, useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
-import { invoke } from '@tauri-apps/api/core';
-import { StateEngine } from '../../shared/state/store';
-import { ToolStatusOverlayController, type ToolStatusOverlayState } from '../../shared/state/toolStatusOverlay';
-import { wsClient } from '../../shared/api/ws';
-import { getDiarySyncStatus, syncDiary } from '../../shared/api/diary-sync';
-import { controlComputerUse } from '../../shared/api/computer-use';
-import { AgentSessionIndicator } from '../../shared/computer-use/AgentSessionIndicator';
-import { getActiveCharacterInfo, subscribeActiveCharacter, updateActiveCharacterFromAssets } from '../../shared/activeCharacter';
-import { getCharacterAvatar, getPromptAssets } from '../../shared/api/backend';
-import { openAdminPanel } from '../../shared/api/adminBridge';
-import { isPresenceNagEnabled, patchPresenceNagEnabled } from '../../shared/presenceNag';
-import { getProactiveGapHours, patchProactiveGapHours } from '../../shared/proactiveGap';
-import { YandereOverlay } from '../../windows/chat/components/YandereOverlay';
-import { ParticleBackground } from '../../windows/chat/components/ParticleBackground';
-import { Ribbon } from '../../windows/chat/components/Ribbon';
-import { SidebarPanel } from '../../windows/chat/components/Sidebar';
-import { ChatPanel } from '../../windows/chat/components/ChatPanel';
-import { onClientConfigChange } from '../../shared/api/config';
-import { GroupChatPanel } from '../../windows/chat/components/GroupChatPanel';
-import { GroupListPanel } from '../../windows/chat/components/GroupListPanel';
-import { PaneHost } from '../../windows/chat/components/Panes';
-import { SpecPanel } from '../../windows/chat/components/SpecPanel';
-import { DreamAfterglowBanner } from '../../shared/dream/DreamAfterglowBanner';
-import { Divider, VideoBg } from '../../windows/chat/components/ChatShellAtoms';
-import { LayoutHost } from '../../windows/chat/components/LayoutHost';
-import { DesignModHost } from '../../windows/chat/components/DesignModHost';
-import { DesignAwareRegion } from '../../shared/design-mod/regions';
-import { SidebarCapability } from '../../windows/chat/components/Sidebar';
-import { createSidebarPresenters, type SidebarPresenters } from '../../shared/design-mod/presenters';
-import { setSelectedDesignModId } from '../../shared/design-mod/runtime';
-import { useChatAppearanceController } from '../../windows/chat/hooks/useChatAppearanceController';
-import { usePetController } from '../../windows/chat/hooks/usePetController';
-import { useChatWindowNavigation } from '../../windows/chat/hooks/useChatWindowNavigation';
-import { LoadingSurface } from '../../shared/window/LoadingSurface';
-import { preloadPreferenceTab } from '../../windows/chat/components/preferences/deferredPages';
+﻿import { deferredComponent } from "../../shared/ui/deferredComponent";
+import type { ComponentProps } from "react";
+import { Suspense, useState, useEffect, useRef, useCallback, type CSSProperties } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { StateEngine } from "../../shared/state/store";
+import { ToolStatusOverlayController, type ToolStatusOverlayState } from "../../shared/state/toolStatusOverlay";
+import { wsClient } from "../../shared/api/ws";
+import { getDiarySyncStatus, syncDiary } from "../../shared/api/diary-sync";
+import { controlComputerUse } from "../../shared/api/computer-use";
+import { AgentSessionIndicator } from "../../shared/computer-use/AgentSessionIndicator";
+import {
+  getActiveCharacterInfo,
+  subscribeActiveCharacter,
+  updateActiveCharacterFromAssets,
+} from "../../shared/activeCharacter";
+import { getCharacterAvatar, getPromptAssets } from "../../shared/api/backend";
+import { openAdminPanel } from "../../shared/api/adminBridge";
+import { isPresenceNagEnabled, patchPresenceNagEnabled } from "../../shared/presenceNag";
+import { getProactiveGapHours, patchProactiveGapHours } from "../../shared/proactiveGap";
+import { YandereOverlay } from "../../windows/chat/components/YandereOverlay";
+import { ParticleBackground } from "../../windows/chat/components/ParticleBackground";
+import { Ribbon } from "../../windows/chat/components/Ribbon";
+import { SidebarPanel } from "../../windows/chat/components/Sidebar";
+import { ChatPanel } from "../../windows/chat/components/ChatPanel";
+import { onClientConfigChange } from "../../shared/api/config";
+import { GroupChatPanel } from "../../windows/chat/components/GroupChatPanel";
+import { GroupListPanel } from "../../windows/chat/components/GroupListPanel";
+import { PaneHost } from "../../windows/chat/components/Panes";
+import { SpecPanel } from "../../windows/chat/components/SpecPanel";
+import { DreamAfterglowBanner } from "../../shared/dream/DreamAfterglowBanner";
+import { Divider, VideoBg } from "../../windows/chat/components/ChatShellAtoms";
+import { LayoutHost } from "../../windows/chat/components/LayoutHost";
+import { DesignModHost } from "../../windows/chat/components/DesignModHost";
+import { DesignAwareRegion } from "../../shared/design-mod/regions";
+import { SidebarCapability } from "../../windows/chat/components/Sidebar";
+import { createSidebarPresenters, type SidebarPresenters } from "../../shared/design-mod/presenters";
+import { setSelectedDesignModId } from "../../shared/design-mod/runtime";
+import { useChatAppearanceController } from "../../windows/chat/hooks/useChatAppearanceController";
+import { usePetController } from "../../windows/chat/hooks/usePetController";
+import { useChatWindowNavigation } from "../../windows/chat/hooks/useChatWindowNavigation";
+import { LoadingSurface } from "../../shared/window/LoadingSurface";
+import { preloadPreferenceTab } from "../../windows/chat/components/preferences/deferredPages";
 
-const { Component: ActivityWindow, preload: loadActivity } = deferredComponent(() => import('../../windows/activity/ActivityWindow').then(m => ({ default: m.ActivityWindow })));
-const { Component: DreamWindow, preload: loadDream } = deferredComponent(() => import('../../windows/dream/DreamWindow').then(m => ({ default: m.DreamWindow })), <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>);
-const { Component: PreferencesPanel, preload: loadPreferences } = deferredComponent(() => import('../../windows/chat/components/preferences/PreferencesPanel').then(m => ({ default: m.PreferencesPanel })), <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>);
+const { Component: ActivityWindow, preload: loadActivity } = deferredComponent<
+  ComponentProps<typeof import("../../windows/activity/ActivityWindow").ActivityWindow>
+>(() =>
+  import("../../windows/activity/ActivityWindow").then((m) => ({
+    default: m.ActivityWindow,
+  })),
+);
+const { Component: DreamWindow, preload: loadDream } = deferredComponent<
+  ComponentProps<typeof import("../../windows/dream/DreamWindow").DreamWindow>
+>(
+  () =>
+    import("../../windows/dream/DreamWindow").then((m) => ({
+      default: m.DreamWindow,
+    })),
+  <div style={{ position: "absolute", inset: 0, zIndex: 100 }}>
+    <LoadingSurface />
+  </div>,
+);
+const { Component: PreferencesPanel, preload: loadPreferences } = deferredComponent<
+  ComponentProps<typeof import("../../windows/chat/components/preferences/PreferencesPanel").PreferencesPanel>
+>(
+  () =>
+    import("../../windows/chat/components/preferences/PreferencesPanel").then((m) => ({ default: m.PreferencesPanel })),
+  <div style={{ position: "absolute", inset: 0, zIndex: 100 }}>
+    <LoadingSurface />
+  </div>,
+);
 // Retain settings state after first opening; do not load or mount it on startup.
-function RetainedPreferences(props: Record<string, unknown>) {
+function RetainedPreferences(props: ComponentProps<typeof PreferencesPanel>) {
   const opened = useRef(false);
   if (props.open) opened.current = true;
   return opened.current ? <PreferencesPanel {...props} /> : null;
 }
 const warmPreferences = () => {
   void loadPreferences().catch(() => {});
-  preloadPreferenceTab('interface');
+  preloadPreferenceTab("interface");
 };
-const warmActivity = () => { void loadActivity().catch(() => {}); };
-const warmDream = () => { void loadDream().catch(() => {}); };
+const warmActivity = () => {
+  void loadActivity().catch(() => {});
+};
+const warmDream = () => {
+  void loadDream().catch(() => {});
+};
 
-export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToyOpen?: () => void; onRoomOpen?: () => void; isCovered?: boolean } = {}) {
+export function ChatWindow({
+  onToyOpen,
+  onRoomOpen,
+  isCovered = false,
+}: {
+  onToyOpen?: () => void;
+  onRoomOpen?: () => void;
+  isCovered?: boolean;
+} = {}) {
   const engineRef = useRef<StateEngine | null>(null);
   if (!engineRef.current) engineRef.current = new StateEngine();
   const engine = engineRef.current;
@@ -75,8 +116,8 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
 
   useEffect(() => {
     const handleVisibility = () => setDocumentVisible(!document.hidden);
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, []);
   const visualPaused = isCovered || activityOpen || navigation.dreamWindowOpen || !documentVisible;
 
@@ -86,12 +127,12 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
   const [proactiveGapHours, setProactiveGapHours] = useState(0.75);
   const [characterAvatarDataUrl, setCharacterAvatarDataUrl] = useState<string | null>(null);
   const [charSwitchKey, setCharSwitchKey] = useState(0);
-  useEffect(() => onClientConfigChange(() => setCharSwitchKey(key => key + 1)), []);
+  useEffect(() => onClientConfigChange(() => setCharSwitchKey((key) => key + 1)), []);
   const avatarRequestRef = useRef(0);
 
   useEffect(() => {
     const unsubscribeState = toolStatusController.subscribe(setToolStatus);
-    const unsubscribeWs = wsClient.on('tool_status', payload => toolStatusController.receive(payload));
+    const unsubscribeWs = wsClient.on("tool_status", (payload) => toolStatusController.receive(payload));
     return () => {
       unsubscribeState();
       unsubscribeWs();
@@ -115,8 +156,8 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
       }
     };
     void runDiarySync();
-    const unsubscribeWs = wsClient.on('state', state => {
-      if (state === 'connected') void runDiarySync();
+    const unsubscribeWs = wsClient.on("state", (state) => {
+      if (state === "connected") void runDiarySync();
     });
     const timer = window.setInterval(() => void runDiarySync(), 15 * 60 * 1000);
     return () => {
@@ -133,43 +174,60 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
   const loadCharacterAvatar = useCallback(async (charId: string | null) => {
     const request = avatarRequestRef.current + 1;
     avatarRequestRef.current = request;
-    if (!charId) { setCharacterAvatarDataUrl(null); return; }
+    if (!charId) {
+      setCharacterAvatarDataUrl(null);
+      return;
+    }
     try {
       const avatar = await getCharacterAvatar(charId);
-      if (avatarRequestRef.current === request && getActiveCharacterInfo().id === charId) setCharacterAvatarDataUrl(avatar);
+      if (avatarRequestRef.current === request && getActiveCharacterInfo().id === charId)
+        setCharacterAvatarDataUrl(avatar);
     } catch {
-      if (avatarRequestRef.current === request && getActiveCharacterInfo().id === charId) setCharacterAvatarDataUrl(null);
+      if (avatarRequestRef.current === request && getActiveCharacterInfo().id === charId)
+        setCharacterAvatarDataUrl(null);
     }
   }, []);
 
   useEffect(() => {
     let characterId = getActiveCharacterInfo().id;
-    const unsubscribe = subscribeActiveCharacter(info => {
+    const unsubscribe = subscribeActiveCharacter((info) => {
       if (info.id !== characterId) {
         characterId = info.id;
-        void controlComputerUse('stop').catch(() => {});
-        setCharSwitchKey(key => key + 1);
+        void controlComputerUse("stop").catch(() => {});
+        setCharSwitchKey((key) => key + 1);
       }
       void loadCharacterAvatar(info.id || null);
     });
     let disposed = false;
     const refresh = () => {
       void getPromptAssets({ force: true })
-        .then(assets => { if (!disposed) updateActiveCharacterFromAssets(assets); })
-        .catch(() => { if (!disposed) void loadCharacterAvatar(getActiveCharacterInfo().id || null); });
+        .then((assets) => {
+          if (!disposed) updateActiveCharacterFromAssets(assets);
+        })
+        .catch(() => {
+          if (!disposed) void loadCharacterAvatar(getActiveCharacterInfo().id || null);
+        });
     };
     // Restore cached identity immediately, then reconcile with the backend. A
     // backend that starts after this WebView must get another chance on connect.
     void loadCharacterAvatar(characterId || null);
     refresh();
-    const unsubscribeConnection = wsClient.on('state', state => {
-      if (state === 'connected') refresh();
+    const unsubscribeConnection = wsClient.on("state", (state) => {
+      if (state === "connected") refresh();
     });
-    return () => { disposed = true; avatarRequestRef.current++; unsubscribe(); unsubscribeConnection(); };
+    return () => {
+      disposed = true;
+      avatarRequestRef.current++;
+      unsubscribe();
+      unsubscribeConnection();
+    };
   }, [loadCharacterAvatar]);
 
-  const mouseRef       = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
-  const chatRectRef    = useRef<DOMRect | null>(null);
+  const mouseRef = useRef({
+    x: window.innerWidth / 2,
+    y: window.innerHeight / 2,
+  });
+  const chatRectRef = useRef<DOMRect | null>(null);
   const sidebarRectRef = useRef<DOMRect | null>(null);
 
   useEffect(() => {
@@ -177,25 +235,35 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
       mouseRef.current = { x: e.clientX, y: e.clientY };
       engine.markInteraction();
     };
-    window.addEventListener('mousemove', onMove);
-    return () => window.removeEventListener('mousemove', onMove);
+    window.addEventListener("mousemove", onMove);
+    return () => window.removeEventListener("mousemove", onMove);
   }, [engine]);
 
   return (
-    <div style={{ height: '100%', position: 'relative', background: 'var(--paper)' }}>
+    <div
+      style={{
+        height: "100%",
+        position: "relative",
+        background: "var(--paper)",
+      }}
+    >
       <div
         className="chat-ui"
-        style={{
-          height: '100%',
-          '--chat-theme-font-scale': appearanceController.appearance.themeFontSize / 14,
-          '--motion-scale': appearanceController.appearance.motionScale,
-          ...(appearanceController.loadedFontFamily ? {
-            '--font-serif': appearanceController.loadedFontFamily,
-            '--font-sans': appearanceController.loadedFontFamily,
-            '--font-mono': appearanceController.loadedFontFamily,
-            fontFamily: appearanceController.loadedFontFamily,
-          } : {}),
-        } as CSSProperties}
+        style={
+          {
+            height: "100%",
+            "--chat-theme-font-scale": appearanceController.appearance.themeFontSize / 14,
+            "--motion-scale": appearanceController.appearance.motionScale,
+            ...(appearanceController.loadedFontFamily
+              ? {
+                  "--font-serif": appearanceController.loadedFontFamily,
+                  "--font-sans": appearanceController.loadedFontFamily,
+                  "--font-mono": appearanceController.loadedFontFamily,
+                  fontFamily: appearanceController.loadedFontFamily,
+                }
+              : {}),
+          } as CSSProperties
+        }
       >
         <DesignModHost
           nativePage={activityOpen || navigation.groupView !== null}
@@ -204,116 +272,210 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
           toolStatus={toolStatus}
           isCovered={isCovered || activityOpen || navigation.groupView !== null}
           dreamActive={navigation.dreamWindowOpen}
-          navigation={{ groupView: navigation.groupView, sidebarTab: appearanceController.sidebarTab, sidebarOpen: appearanceController.sidebarOpen }}
+          navigation={{
+            groupView: navigation.groupView,
+            sidebarTab: appearanceController.sidebarTab,
+            sidebarOpen: appearanceController.sidebarOpen,
+          }}
           commands={{
             closeSidebar: appearanceController.closeSidebar,
             setSidebarTab: appearanceController.onSidebarTab,
             openPrefs: () => navigation.setPrefsOpen(true),
             openAdminPanel: () => {
-              void openAdminPanel().catch(error => {
-                console.error('打开管理面板失败', error);
+              void openAdminPanel().catch((error) => {
+                console.error("打开管理面板失败", error);
               });
             },
-            restoreDefault: () => { setSelectedDesignModId('builtin-default'); navigation.setPrefsOpen(true); },
+            restoreDefault: () => {
+              setSelectedDesignModId("builtin-default");
+              navigation.setPrefsOpen(true);
+            },
           }}
-          renderSidebar={tab => <SidebarCapability presenters={presenters} sidebarRectRef={sidebarRectRef} tab={tab} />}
+          renderSidebar={(tab) => (
+            <SidebarCapability presenters={presenters} sidebarRectRef={sidebarRectRef} tab={tab} />
+          )}
           renderChat={
-          <LayoutHost
-          manifest={appearanceController.activeLayout.manifest}
-          sidebarSize={appearanceController.sidebarWidth}
-          slots={{
-            ribbon: <DesignAwareRegion id="chat.ribbon"><Ribbon
-              sidebarOpen={!activityOpen && appearanceController.sidebarOpen}
-              sidebarTab={appearanceController.sidebarTab}
-              onSidebarTab={appearanceController.onSidebarTab}
-              onCloseSidebar={appearanceController.closeSidebar}
-              onOpenArchive={() => setArchiveRequest(value => value + 1)}
-              petVisible={petController.petVisible}
-              onPetToggle={petController.togglePet}
-              petBusy={petController.petBusy}
-              petError={petController.petError}
-              onPetRetry={petController.retryPet}
-              onOpenSpec={() => navigation.setSpecOpen(true)}
-              onOpenPrefs={() => navigation.setPrefsOpen(true)}
-              onPrefsIntent={warmPreferences}
-              onActivityIntent={warmActivity}
-              onDreamIntent={warmDream}
-              dreamWindowOpen={navigation.dreamWindowOpen}
-              onDreamToggle={navigation.toggleDreamWindow}
-              activityActive={activityOpen}
-              groupActive={navigation.groupView !== null}
-              onActivityOpen={() => { navigation.setGroupView(null); setActivityOpen(value => !value); }}
-              onToyOpen={onToyOpen}
-              playModeEnabled={petController.playModeEnabled}
-              onGroupOpen={() => { setActivityOpen(false); navigation.setGroupView(value => value === null ? 'list' : null); }}
-            /></DesignAwareRegion>,
-            sidebar: !activityOpen && appearanceController.sidebarOpen ? <div style={{ display: 'flex', height: '100%', minWidth: 0, flex: 1 }}>
-              {appearanceController.sidebarOnRight && <Divider onDrag={appearanceController.onDividerDrag} />}
-              <div style={{ flex: 1, minWidth: 0 }}><SidebarPanel
-                engine={engine}
-                toolStatus={toolStatus}
-                presenters={presenters}
-                sidebarRectRef={sidebarRectRef}
-                paused={visualPaused}
-                tab={appearanceController.sidebarTab}
-                onClose={appearanceController.closeSidebar} /></div>
-              {!appearanceController.sidebarOnRight && <Divider onDrag={appearanceController.onDividerDrag} />}
-            </div> : null,
-            main: <div ref={appearanceController.bodyRef} className="chat-ui__body" style={{ height: '100%', minHeight: 0, minWidth: 0, position: 'relative', '--chat-background-blur': `${appearanceController.appearance.backgroundBlur}px` } as CSSProperties}>
-          {/* image: explicit or backward-compat (had a dataUrl before backgroundKind existed) */}
-          {(appearanceController.appearance.backgroundKind === 'image' || (appearanceController.appearance.backgroundKind === 'none' && appearanceController.chatBackground.dataUrl)) && appearanceController.chatBackground.dataUrl && (
-            <div className="chat-ui__background"
-                 style={{ backgroundImage: `url("${appearanceController.chatBackground.dataUrl}")` } as CSSProperties}
-                 aria-hidden="true" />
-          )}
-          {appearanceController.appearance.backgroundKind === 'particles' && (
-            <ParticleBackground engine={engine} blur={appearanceController.appearance.backgroundBlur} paused={visualPaused} />
-          )}
-          {appearanceController.appearance.backgroundKind === 'video' && appearanceController.appearance.backgroundVideoPath && (
-            <VideoBg src={appearanceController.appearance.backgroundVideoPath} blur={appearanceController.appearance.backgroundBlur} paused={visualPaused} />
-          )}
-          <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}>
-              {!isCovered && !activityOpen && navigation.groupView === null && !navigation.dreamWindowOpen && <AgentSessionIndicator />}
-              <ChatPanel archiveRequest={archiveRequest} hidden={activityOpen || navigation.groupView !== null} key={charSwitchKey} engine={engine} chatRectRef={chatRectRef} headerVisible={appearanceController.chatHeaderVisible} chatFontSize={appearanceController.appearance.chatFontSize} chatOpacity={appearanceController.appearance.chatOpacity} showEmotionAccent={appearanceController.appearance.showEmotionAccent} showEmotionLabel={appearanceController.appearance.showEmotionLabel} dreamActive={navigation.dreamWindowOpen} characterAvatarDataUrl={characterAvatarDataUrl} mainLayout={appearanceController.activeLayout.manifest.mainLayout} onOpenRoom={onRoomOpen} onOpenPrefs={() => navigation.setPrefsOpen(true)} />
-            {activityOpen ? (
-              <Suspense fallback={<LoadingSurface />}><ActivityWindow onClose={() => setActivityOpen(false)} /></Suspense>
-            ) : navigation.groupView === null ? (
-              null
-            ) : navigation.groupView === 'list' ? (
-              <GroupListPanel
-                onSelectGroup={id => navigation.setGroupView(id)}
-                onBack={() => navigation.setGroupView(null)}
-              />
-            ) : (
-              <GroupChatPanel
-                groupId={navigation.groupView}
-                onBack={() => navigation.setGroupView('list')}
-                onDreamEnter={(group, roster) => navigation.openGroupDream(group.group_id, roster)}
-                fontSize={appearanceController.appearance.chatFontSize}
-              />
-            )}
-          </div>
-            </div>,
-          }}
-          />}
+            <LayoutHost
+              manifest={appearanceController.activeLayout.manifest}
+              sidebarSize={appearanceController.sidebarWidth}
+              slots={{
+                ribbon: (
+                  <DesignAwareRegion id="chat.ribbon">
+                    <Ribbon
+                      sidebarOpen={!activityOpen && appearanceController.sidebarOpen}
+                      sidebarTab={appearanceController.sidebarTab}
+                      onSidebarTab={appearanceController.onSidebarTab}
+                      onCloseSidebar={appearanceController.closeSidebar}
+                      onOpenArchive={() => setArchiveRequest((value) => value + 1)}
+                      petVisible={petController.petVisible}
+                      onPetToggle={petController.togglePet}
+                      petBusy={petController.petBusy}
+                      petError={petController.petError}
+                      onPetRetry={petController.retryPet}
+                      onOpenSpec={() => navigation.setSpecOpen(true)}
+                      onOpenPrefs={() => navigation.setPrefsOpen(true)}
+                      onPrefsIntent={warmPreferences}
+                      onActivityIntent={warmActivity}
+                      onDreamIntent={warmDream}
+                      dreamWindowOpen={navigation.dreamWindowOpen}
+                      onDreamToggle={navigation.toggleDreamWindow}
+                      activityActive={activityOpen}
+                      groupActive={navigation.groupView !== null}
+                      onActivityOpen={() => {
+                        navigation.setGroupView(null);
+                        setActivityOpen((value) => !value);
+                      }}
+                      onToyOpen={onToyOpen}
+                      playModeEnabled={petController.playModeEnabled}
+                      onGroupOpen={() => {
+                        setActivityOpen(false);
+                        navigation.setGroupView((value) => (value === null ? "list" : null));
+                      }}
+                    />
+                  </DesignAwareRegion>
+                ),
+                sidebar:
+                  !activityOpen && appearanceController.sidebarOpen ? (
+                    <div
+                      style={{
+                        display: "flex",
+                        height: "100%",
+                        minWidth: 0,
+                        flex: 1,
+                      }}
+                    >
+                      {appearanceController.sidebarOnRight && <Divider onDrag={appearanceController.onDividerDrag} />}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <SidebarPanel
+                          engine={engine}
+                          toolStatus={toolStatus}
+                          presenters={presenters}
+                          sidebarRectRef={sidebarRectRef}
+                          paused={visualPaused}
+                          tab={appearanceController.sidebarTab}
+                          onClose={appearanceController.closeSidebar}
+                        />
+                      </div>
+                      {!appearanceController.sidebarOnRight && <Divider onDrag={appearanceController.onDividerDrag} />}
+                    </div>
+                  ) : null,
+                main: (
+                  <div
+                    ref={appearanceController.bodyRef}
+                    className="chat-ui__body"
+                    style={
+                      {
+                        height: "100%",
+                        minHeight: 0,
+                        minWidth: 0,
+                        position: "relative",
+                        "--chat-background-blur": `${appearanceController.appearance.backgroundBlur}px`,
+                      } as CSSProperties
+                    }
+                  >
+                    {/* image: explicit or backward-compat (had a dataUrl before backgroundKind existed) */}
+                    {(appearanceController.appearance.backgroundKind === "image" ||
+                      (appearanceController.appearance.backgroundKind === "none" &&
+                        appearanceController.chatBackground.dataUrl)) &&
+                      appearanceController.chatBackground.dataUrl && (
+                        <div
+                          className="chat-ui__background"
+                          style={
+                            {
+                              backgroundImage: `url("${appearanceController.chatBackground.dataUrl}")`,
+                            } as CSSProperties
+                          }
+                          aria-hidden="true"
+                        />
+                      )}
+                    {appearanceController.appearance.backgroundKind === "particles" && (
+                      <ParticleBackground
+                        engine={engine}
+                        blur={appearanceController.appearance.backgroundBlur}
+                        paused={visualPaused}
+                      />
+                    )}
+                    {appearanceController.appearance.backgroundKind === "video" &&
+                      appearanceController.appearance.backgroundVideoPath && (
+                        <VideoBg
+                          src={appearanceController.appearance.backgroundVideoPath}
+                          blur={appearanceController.appearance.backgroundBlur}
+                          paused={visualPaused}
+                        />
+                      )}
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        height: "100%",
+                        minHeight: 0,
+                        minWidth: 0,
+                      }}
+                    >
+                      {!isCovered && !activityOpen && navigation.groupView === null && !navigation.dreamWindowOpen && (
+                        <AgentSessionIndicator />
+                      )}
+                      <ChatPanel
+                        archiveRequest={archiveRequest}
+                        hidden={activityOpen || navigation.groupView !== null}
+                        key={charSwitchKey}
+                        engine={engine}
+                        chatRectRef={chatRectRef}
+                        headerVisible={appearanceController.chatHeaderVisible}
+                        chatFontSize={appearanceController.appearance.chatFontSize}
+                        chatOpacity={appearanceController.appearance.chatOpacity}
+                        showEmotionAccent={appearanceController.appearance.showEmotionAccent}
+                        showEmotionLabel={appearanceController.appearance.showEmotionLabel}
+                        dreamActive={navigation.dreamWindowOpen}
+                        characterAvatarDataUrl={characterAvatarDataUrl}
+                        mainLayout={appearanceController.activeLayout.manifest.mainLayout}
+                        onOpenRoom={onRoomOpen}
+                        onOpenPrefs={() => navigation.setPrefsOpen(true)}
+                      />
+                      {activityOpen ? (
+                        <Suspense fallback={<LoadingSurface />}>
+                          <ActivityWindow onClose={() => setActivityOpen(false)} />
+                        </Suspense>
+                      ) : navigation.groupView === null ? null : navigation.groupView === "list" ? (
+                        <GroupListPanel
+                          onSelectGroup={(id) => navigation.setGroupView(id)}
+                          onBack={() => navigation.setGroupView(null)}
+                        />
+                      ) : (
+                        <GroupChatPanel
+                          groupId={navigation.groupView}
+                          onBack={() => navigation.setGroupView("list")}
+                          onDreamEnter={(group, roster) => navigation.openGroupDream(group.group_id, roster)}
+                          fontSize={appearanceController.appearance.chatFontSize}
+                        />
+                      )}
+                    </div>
+                  </div>
+                ),
+              }}
+            />
+          }
         />
       </div>
 
       {navigation.dreamWindowOpen && (
-        <Suspense fallback={<div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>}>
-        <DreamWindow
-          mode={navigation.dreamContext.mode}
-          groupId={navigation.dreamContext.groupId}
-          groupRoster={navigation.dreamContext.roster}
-          characterAvatarDataUrl={characterAvatarDataUrl}
-          onClose={navigation.closeDream}
-        />
+        <Suspense
+          fallback={
+            <div style={{ position: "absolute", inset: 0, zIndex: 100 }}>
+              <LoadingSurface />
+            </div>
+          }
+        >
+          <DreamWindow
+            mode={navigation.dreamContext.mode}
+            groupId={navigation.dreamContext.groupId}
+            groupRoster={navigation.dreamContext.roster}
+            characterAvatarDataUrl={characterAvatarDataUrl}
+            onClose={navigation.closeDream}
+          />
         </Suspense>
       )}
-      <DreamAfterglowBanner
-        visible={navigation.dreamAfterglow}
-        onClose={navigation.closeDreamAfterglow}
-      />
+      <DreamAfterglowBanner visible={navigation.dreamAfterglow} onClose={navigation.closeDreamAfterglow} />
       <PaneHost />
       <SpecPanel open={navigation.specOpen} onClose={() => navigation.setSpecOpen(false)} />
       <RetainedPreferences
@@ -340,16 +502,19 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
         proactiveGapHours={proactiveGapHours}
         onProactiveGapChange={(v: number) => {
           setProactiveGapHours(v);
-          patchProactiveGapHours(v).catch(error => console.warn('[proactive_gap] 保存失败:', error));
+          patchProactiveGapHours(v).catch((error) => console.warn("[proactive_gap] 保存失败:", error));
         }}
         onPresenceNagToggle={() => {
           const next = !presenceNagEnabled;
           void patchPresenceNagEnabled(next)
             .then(() => {
               setPresenceNagEnabledState(next);
-              if (!next) void invoke('presence_nag_close_all').catch(error => console.warn('[presence_nag] 全部关闭失败:', error));
+              if (!next)
+                void invoke("presence_nag_close_all").catch((error) =>
+                  console.warn("[presence_nag] 全部关闭失败:", error),
+                );
             })
-            .catch(error => console.warn('[presence_nag] 切换失败:', error));
+            .catch((error) => console.warn("[presence_nag] 切换失败:", error));
         }}
         playModeEnabled={petController.playModeEnabled}
         onPlayModeToggle={petController.togglePlayMode}
@@ -359,7 +524,8 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
         onPetRippleToggle={petController.togglePetRipple}
         onYandereOpen={navigation.openYandere}
         onCharacterAvatarChange={setCharacterAvatarDataUrl}
-        onCharacterSwitched={() => setCharSwitchKey(k => k + 1)} />
+        onCharacterSwitched={() => setCharSwitchKey((k) => k + 1)}
+      />
       {navigation.yandereOpen && <YandereOverlay onClose={() => navigation.setYandereOpen(false)} />}
     </div>
   );
