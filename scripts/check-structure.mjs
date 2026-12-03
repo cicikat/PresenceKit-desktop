@@ -33,7 +33,7 @@ const FILE_CEILINGS = new Map([
   ['src-tauri/src/lib.rs', 617],
   ['src-tauri/src/computer_use/mod.rs', 400],
   ['src-tauri/src/computer_use/executor_impl.rs', 539],
-  ['src/windows/chat/components/ChatPanel.tsx', 2666],
+  ['src/windows/chat/components/ChatPanel.tsx', 1093],
   ['src/windows/room/useRoomScene.ts', 1695],
   ['src/windows/dream/components/DreamPrefsPane.tsx', 1310],
   // Other pre-existing files over the 700-line default at baseline
