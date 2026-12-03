@@ -6,14 +6,14 @@ import type { BoneMap } from '../room/roomSettings';
 import { MotionLibrary, setActiveMotionLibrary, type MotionStatus } from '../character/motionLibrary';
 import { buildCharacterDiagnostics, publishCharacterDiagnostics } from '../character/diagnostics';
 import type { BindingReport } from '../character/toonMaterial';
-import type { MappingReport } from '../../windows/room/morphController';
+import type { MappingReport } from './morphController';
 import { loadRoomModel, loadCharacterMaterials, loadCharacterToonTextures, loadCharacterExpressions, loadAvatarMotions, loadMotionFileUrl } from '../room/roomAssets';
 import { applyToonBindings } from '../character/toonMaterial';
-import type { ActiveDirective } from '../../windows/room/avatarDirective';
+import type { ActiveDirective } from '../room/avatarDirective';
 import { CharacterPerformer } from '../character/performer';
 import type { PerformanceRoutes } from '../character/performanceRoutes';
-import { selectIdleClip, startIdleClip } from '../../windows/room/clipPlayer';
-import { loadScreenDriver, type ScreenDriver } from '../../windows/room/screenDriver';
+import { selectIdleClip, startIdleClip } from './clipPlayer';
+import { loadScreenDriver, type ScreenDriver } from './screenDriver';
 import { useCharacterBehavior } from '../character/useCharacterBehavior';
 
 export const RIG_TARGET_H = 1.6;

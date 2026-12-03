@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { AvatarMotionDriver } from './avatarMotionDriver';
-import { CallDirectiveLayers } from '../../windows/room/callDirectiveLayers';
+import { CallDirectiveLayers } from '../room3d/callDirectiveLayers';
 import { MotionPlayer } from './motionPlayer';
 import type { MotionDescriptor } from './motionConfig';
 

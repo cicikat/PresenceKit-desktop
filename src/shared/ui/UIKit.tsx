@@ -4,8 +4,8 @@
  * ============================================================ */
 
 export { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { chatThemeFontSize } from '../../../shared/chatAppearance';
-export { MOOD_HUE, MOOD_LABEL_EN, FOCUS_LABEL_EN } from '../../../shared/design-mod/presenters/constants';
+import { chatThemeFontSize } from '../chatAppearance';
+export { MOOD_HUE, MOOD_LABEL_EN, FOCUS_LABEL_EN } from '../design-mod/presenters/constants';
 
 export function Tag({ children, hue, variant = 'solid', size = 'sm' }: any) {
   const fontSize = chatThemeFontSize(size === 'sm' ? 9.5 : 10.5);

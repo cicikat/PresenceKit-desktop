@@ -1,5 +1,5 @@
 // Main scene setup effect extracted from useRoomScene.ts (Phase 3).
-import { loadScreenDriver } from './screenDriver';
+import { loadScreenDriver } from '../../shared/room3d/screenDriver';
 import { getCallActivity } from './callActivity';
 import { useEffect } from 'react';
 import * as THREE from 'three';
@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { MOOD_TABLE } from '../../shared/state/store';
-import { getCallDirective } from './callDirectiveLayers';
+import { getCallDirective } from '../../shared/room3d/callDirectiveLayers';
 import { saveRoomSettings, getCharacterCfg } from '../../shared/room/roomSettings';
 import type { RoomSettings } from '../../shared/room/roomSettings';
 import { setupCharacter } from './characterSetup';
@@ -15,8 +15,8 @@ import { MotionLibrary, setActiveMotionLibrary } from '../../shared/character/mo
 import { buildCharacterDiagnostics, publishCharacterDiagnostics } from '../../shared/character/diagnostics';
 import { loadRoomModel, loadSceneMaterials, loadSceneToonTextures, loadAvatarMotions, loadMotionFileUrl } from '../../shared/room/roomAssets';
 import { applyToonBindings } from '../../shared/character/toonMaterial';
-import { updateSpringChains } from './springBones';
-import { startIdleClip } from './clipPlayer';
+import { updateSpringChains } from '../../shared/room3d/springBones';
+import { startIdleClip } from '../../shared/room3d/clipPlayer';
 import { disposeModel, addRoomFallback, addCharFallback, collectGlbLights, type SceneRefs } from './roomSceneSetup';
 import { normalizeAndPosition, enableCharLayer } from './roomCharacterRig';
 import { applyView, lockControls, CHAR_LAYER, DEFAULT_FOV } from './useRoomCamera';

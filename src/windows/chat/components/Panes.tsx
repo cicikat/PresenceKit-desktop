@@ -4,7 +4,7 @@
  * ============================================================ */
 
 import { useState, useEffect, useRef } from 'react';
-import { Icon } from './UIKit';
+import { Icon } from '../../../shared/ui/UIKit';
 
 /* 模块级单例 pane 状态 */
 const _listeners = new Set<(p: any[]) => void>();

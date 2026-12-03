@@ -1,4 +1,4 @@
-import { Icon } from '../../chat/components/UIKit';
+import { Icon } from '../../../shared/ui/UIKit';
 
 interface DreamHelpPanelProps {
   open: boolean;

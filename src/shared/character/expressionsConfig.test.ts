@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { parseExpressionsConfig } from './expressionsConfig';
-import { MorphController } from '../../windows/room/morphController';
+import { MorphController } from '../room3d/morphController';
 
 function mesh(name: string, keys: string[]): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());

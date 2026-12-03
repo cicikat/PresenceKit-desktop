@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, it, expect } from 'vitest';
-import { bindScreen, ScreenDriver } from './screenDriver';
-import { parseScreenConfig } from './screenConfig';
+import { bindScreen, ScreenDriver } from '../../shared/room3d/screenDriver';
+import { parseScreenConfig } from '../../shared/room3d/screenConfig';
 const config = parseScreenConfig({ schemaVersion: '1.0.0', target: { node: 'screen', materialName: 'display' }, clips: { normal: { type: 'image', uri: 'n.png' } }, mappings: { expressions: { neutral: 'normal' }, activityStates: {} } });
 describe('screen material isolation', () => {
   it('binds the original GLTF name after GLTFLoader sanitization, without guessing another mesh', () => {

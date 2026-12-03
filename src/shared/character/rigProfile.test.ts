@@ -6,7 +6,7 @@ import type { MotionDescriptor } from './motionConfig';
 import { realGlb, fixtureFs } from './realGlbFixture';
 import { CharacterPerformer } from './performer';
 import { MotionPlayer } from './motionPlayer';
-import { filterClipTracks } from '../../windows/room/clipPlayer';
+import { filterClipTracks } from '../room3d/clipPlayer';
 
 const desc: MotionDescriptor = { id: 'idle', clip: 'idle', loop: true, fadeInMs: 0, fadeOutMs: 0,
   mask: 'upper', priority: 0, rootMotion: 'inPlace', headEye: 'performer' };

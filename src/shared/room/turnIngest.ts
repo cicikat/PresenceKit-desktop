@@ -1,5 +1,5 @@
 import { normalizeChatDisplayText } from '../chat/chatDisplay';
-import type { PerformSpec } from '../../shared/api/types';
+import type { PerformSpec } from '../api/types';
 
 /**
  * Transport-normalization layer (see cc-tasks/06-room-vn-bubble-stream-reveal.md).

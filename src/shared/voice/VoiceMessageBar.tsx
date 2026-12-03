@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { synthesizeDesktopVoice } from '../../../shared/api/runtimeSettings';
-import { audioPlaybackQueue, type PlaybackQueueHandle } from '../../../shared/voice/playbackQueue';
-import { spokenInlineText } from '../inlineStyle';
-import { AssistantMarkdown } from '../AssistantMarkdown';
-import { publishBehavior } from '../../../shared/character/behaviorEvents';
-import { getActiveCharacterInfo } from '../../../shared/activeCharacter';
-import { monitorPlaybackLevel } from '../../../shared/voice/playbackLevel';
+import { synthesizeDesktopVoice } from '../api/runtimeSettings';
+import { audioPlaybackQueue, type PlaybackQueueHandle } from './playbackQueue';
+import { spokenInlineText } from '../chat/inlineStyle';
+import { AssistantMarkdown } from '../chat/AssistantMarkdown';
+import { publishBehavior } from '../character/behaviorEvents';
+import { getActiveCharacterInfo } from '../activeCharacter';
+import { monitorPlaybackLevel } from './playbackLevel';
 
 function audioUrl(audioB64: string, mime: string): string {
   const binary = atob(audioB64);

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { CharacterPerformer } from './performer';
-import { filterClipTracks } from '../../windows/room/clipPlayer';
+import { filterClipTracks } from '../room3d/clipPlayer';
 
 // Test-only Node IO; the app's DOM-only tsconfig deliberately has no Node types.
 const { readFileSync, existsSync } = await vi.importActual<{ existsSync(path: string): boolean; readFileSync(path: string): {

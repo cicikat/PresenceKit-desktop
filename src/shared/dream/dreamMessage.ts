@@ -1,5 +1,5 @@
-import type { DreamMessage } from '../../shared/api/dream-types';
-import type { NarrativeSegment, NarrativeSegmentType, PerformSpec } from '../../shared/api/types';
+import type { DreamMessage } from '../api/dream-types';
+import type { NarrativeSegment, NarrativeSegmentType, PerformSpec } from '../api/types';
 
 const NARRATIVE_SEGMENT_TYPES = new Set<NarrativeSegmentType>([
   'say', 'do', 'env', 'feel', 'narration',

@@ -7,8 +7,8 @@ import {
 } from '../../../shared/api/activity-api';
 import { getActiveCharacterName } from '../../../shared/activeCharacter';
 import { armHttpPseudoStream } from '../../../shared/api/pseudoStreamText';
-import { normalizeChatDisplayText } from '../../chat/chatDisplay';
-import { renderInlineStyled } from '../../chat/inlineStyle';
+import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 
 let _msgId = 0;
 function newMsgId() { return `ac-${Date.now()}-${++_msgId}`; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CharacterPerformer, type FrameContext } from './performer';
-import type { ActiveDirective } from '../../windows/room/avatarDirective';
+import type { ActiveDirective } from '../room/avatarDirective';
 
 const MORPH_KEYS = [
   'blink', 'mouthOpen', 'smile', 'sad', 'angry', 'surprised',

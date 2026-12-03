@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUP_DREAM_ROUND_RECOVERY_DELAY_MS, isTerminalGroupDreamRound, terminalGroupDreamRoundError } from './groupRoundRecovery';
+import { GROUP_DREAM_ROUND_RECOVERY_DELAY_MS, isTerminalGroupDreamRound, terminalGroupDreamRoundError } from '../../shared/dream/groupRoundRecovery';
 
 describe('group dream round recovery', () => {
   it('waits for the backend whole-round timeout plus a 30 second buffer', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseScreenConfig, screenClipId, screenFrame } from './screenConfig';
+import { parseScreenConfig, screenClipId, screenFrame } from '../../shared/room3d/screenConfig';
 const raw = () => ({ schemaVersion: '1.0.0', target: { node: 'screen', materialName: 'screen' }, clips: { normal: { type: 'image', uri: 'normal.png' }, talk: { type: 'sequence', frames: [{ uri: 'a.png', durationMs: 50 }, { uri: 'b.png', durationMs: 100 }], loop: true, endBehavior: 'hold' } }, mappings: { expressions: { neutral: 'normal' }, activityStates: { speaking: 'talk' } } });
 describe('opt-in screen playback contract', () => {
   it('keeps activity and expression independent with explicit fallback', () => {

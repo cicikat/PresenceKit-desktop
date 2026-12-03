@@ -10,16 +10,16 @@
  * Every dimension has exactly one owner per frame, decided by `resolveRoutes`.
  */
 import * as THREE from 'three';
-import { MorphController, type MappingReport } from '../../windows/room/morphController';
+import { MorphController, type MappingReport } from '../room3d/morphController';
 import type { ExpressionsConfig } from './expressionsConfig';
-import { MOOD_MORPHS, EXPR_KEYS } from '../../windows/room/morphExpressions';
-import { BoneResolver } from '../../windows/room/boneResolver';
+import { MOOD_MORPHS, EXPR_KEYS } from '../room3d/morphExpressions';
+import { BoneResolver } from '../room3d/boneResolver';
 import { MicroMotion, type MicroPose, type MotionActivity } from './microMotion';
 import { CHARACTER_BEHAVIOR as MOTION } from './behaviorParameters';
 import { MOOD_TABLE } from '../state/store';
 import type { Mood } from '../state/store';
 import { backendMoodToFrontend } from '../state/mood-mapping';
-import type { ActiveDirective } from '../../windows/room/avatarDirective';
+import type { ActiveDirective } from '../room/avatarDirective';
 import type { BoneMap } from '../room/roomSettings';
 import { probeRigCapability, GAZE_MORPH_KEYS } from './rigCapability';
 import type { BoneRole } from './humanoid';

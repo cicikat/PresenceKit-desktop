@@ -1,13 +1,13 @@
 // Single-message bubble (extracted from ChatPanel.tsx, Phase 2).
 import { GeneratedImage } from './GeneratedImage';
 import { memo } from 'react';
-import { Tag, Icon } from './UIKit';
-import { VoiceMessageBar } from './VoiceMessageBar';
+import { Tag, Icon } from '../../../shared/ui/UIKit';
+import { VoiceMessageBar } from '../../../shared/voice/VoiceMessageBar';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { useI18n } from '../../../shared/i18n';
 import { ChatArtifactPayload } from '../../../shared/api/types';
-import { normalizeChatDisplayText } from '../chatDisplay';
-import { AssistantMarkdown } from '../AssistantMarkdown';
+import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import { BreathingAvatar, ChatAvatar } from './ChatAvatar';
 import { renderStreamingContent } from './renderStreamingContent';
 import { iconForFilename, truncateForPreview } from '../chatPanelUtils';

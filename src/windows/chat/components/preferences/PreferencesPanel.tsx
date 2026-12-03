@@ -8,12 +8,12 @@ import type { PetMouseSettings } from '../../../../shared/pet/mouseSettings';
 import type { PetVisualStyle } from '../../../../shared/pet/petVisualStyle';
 import { chatFontFamily, chatFontUrl, listChatFonts, type BackgroundKind, type ChatAppearance, type ChatFontOption } from '../../../../shared/chatAppearance';
 import { AvatarCropper } from '../AvatarCropper';
-import { DreamBackgroundCropper } from '../../../dream/components/DreamBackgroundCropper';
+import { DreamBackgroundCropper } from '../../../../shared/images/DreamBackgroundCropper';
 import { ThemePicker } from '../../../../shared/theme/ThemePicker';
 import { useI18n, type Language } from '../../../../shared/i18n';
 import { getUIPref, setUIPref } from '../../../../shared/uiPreferences';
 import { emitPetPrefs } from '../../../../shared/pet/bridge';
-import { Icon } from '../UIKit';
+import { Icon } from '../../../../shared/ui/UIKit';
 import { MinuteSelect, PrefRange, PrefRow, PrefSwitch, prefActionButtonStyle, prefSelectStyle } from './PrefAtoms';
 import { CHAT_PREFERENCE_TABS, type ChatPreferenceTab } from './preferencesInfoArchitecture';
 export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, chatHeaderVisible, onChatHeaderToggle, appearance, onAppearanceChange, activeLayout, layoutOptions, onLayoutChange, onCharacterAvatarChange, onCharacterSwitched, petMouseSettings, onPetMouseSettingsChange, petVisualStyle, onPetVisualStyleChange, model3dZoom, onModel3dZoomChange, live2dZoom, onLive2dZoomChange, presenceNagEnabled, onPresenceNagToggle, proactiveGapHours, onProactiveGapChange, playModeEnabled, onPlayModeToggle, petRoamEnabled, onPetRoamToggle, petRippleEnabled, onPetRippleToggle, onYandereOpen }: any) {

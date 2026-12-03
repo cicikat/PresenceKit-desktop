@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { BoneResolver } from './boneResolver';
+import { BoneResolver } from '../../shared/room3d/boneResolver';
 
 /** Build a bone chain from `[name, parentName|null, localPos]` triples. */
 function rig(spec: [string, string | null, [number, number, number]][]): THREE.Object3D {

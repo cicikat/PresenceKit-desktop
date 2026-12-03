@@ -1,6 +1,6 @@
-import type { DesktopActionPayload, PerformSpec } from '../../shared/api/types';
-import { wsClient } from '../../shared/api/ws';
-import { getActiveCharacterInfo } from '../../shared/activeCharacter';
+import type { DesktopActionPayload, PerformSpec } from '../api/types';
+import { wsClient } from '../api/ws';
+import { getActiveCharacterInfo } from '../activeCharacter';
 
 const VALID_EXPRESSIONS = new Set([
   'neutral', 'gentle', 'thinking', 'happy', 'sad',

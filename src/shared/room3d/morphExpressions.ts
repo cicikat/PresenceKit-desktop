@@ -1,4 +1,4 @@
-import type { Mood } from '../../shared/state/store';
+import type { Mood } from '../state/store';
 
 export const MOOD_MORPHS: Record<Mood, { primary: Record<string, number>; fallback: Record<string, number> }> = {
   '平静': { primary: {},                          fallback: {} },

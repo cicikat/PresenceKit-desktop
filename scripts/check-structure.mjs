@@ -2,8 +2,8 @@
 /**
  * Phase 0 structure gate (architecture-hygiene ticket, 2026-12-03):
  * fail if a source file grows past its recorded ceiling, if a new/ordinary
- * .ts/.tsx/.rs file exceeds 700 lines, or if a window under src/windows/
- * directly imports another window's internals.
+ * .ts/.tsx/.rs file exceeds 600 lines, a window directly imports another
+ * window's internals, or shared code imports window implementations.
  *
  * Baseline measured on main HEAD 6e3a9eb (2026-12-03) with wc -l semantics.
  * The ticket's printed numbers were lower for every giant file; the measured
@@ -11,9 +11,7 @@
  * After each split phase lands, tighten the corresponding ceiling here.
  *
  * Cross-window reuse must go through src/shared/ or src/features/.
- * Existing cross-window imports are exempted one by one in
- * CROSS_WINDOW_WHITELIST (file + exact import specifier); any new one fails.
- * Remove whitelist entries as the underlying imports are migrated.
+ * Composition belongs in src/features/. Shared implementations stay below windows.
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +32,7 @@ const FILE_CEILINGS = new Map([
   ['src-tauri/src/lib.rs', 617],
   ['src-tauri/src/computer_use/mod.rs', 400],
   ['src-tauri/src/computer_use/executor_impl.rs', 539],
-  ['src/windows/chat/components/ChatPanel.tsx', 1093],
+  ['src/windows/chat/components/ChatPanel.tsx', 450],
   ['src/windows/room/useRoomScene.ts', 352],
   ['src/windows/dream/components/DreamPrefsPane.tsx', 399],
   // Other pre-existing files over the 700-line default at baseline
@@ -54,57 +52,13 @@ const FILE_CEILINGS = new Map([
   ['src/windows/activity/components/ChessPage.tsx', 681],
   ['src-tauri/src/sensor/visual.rs', 632],
   ['src-tauri/src/diary_sync.rs', 620],
-  ['src/windows/pet/components/ParticleCanvas.tsx', 614],
+  ['src/shared/pet/ParticleCanvas.tsx', 614],
 ]);
 
 // Pre-existing cross-window imports at baseline (Phase 0 does not change
 // business code). Each entry exempts exactly one import specifier in one
 // file. New cross-window imports fail; delete entries as imports migrate
 // to src/shared/ or src/features/.
-const CROSS_WINDOW_WHITELIST = [
-  { file: 'src/windows/activity/components/ActivityCompanionPanel.tsx', spec: '../../chat/chatDisplay' },
-  { file: 'src/windows/activity/components/ActivityCompanionPanel.tsx', spec: '../../chat/inlineStyle' },
-  { file: 'src/windows/activity/components/ActivityRibbon.tsx', spec: '../../chat/components/UIKit' },
-  { file: 'src/windows/activity/components/DreamSeedPanel.tsx', spec: '../../chat/chatDisplay' },
-  { file: 'src/windows/activity/components/DreamSeedPanel.tsx', spec: '../../chat/inlineStyle' },
-  { file: 'src/windows/chat/AppRoot.tsx', spec: '../room/incomingCall' },
-  { file: 'src/windows/chat/AppRoot.tsx', spec: '../toy' },
-  { file: 'src/windows/chat/AppRoot.tsx', spec: '../room' },
-  { file: 'src/windows/chat/ChatWindow.tsx', spec: '../dream/components/DreamAfterglowBanner' },
-  { file: 'src/windows/chat/ChatWindow.tsx', spec: '../activity/ActivityWindow' },
-  { file: 'src/windows/chat/ChatWindow.tsx', spec: '../dream/DreamWindow' },
-  { file: 'src/windows/chat/components/CallSettingsPage.tsx', spec: '../../room/EditorControls' },
-  { file: 'src/windows/chat/components/GroupChatPanel.tsx', spec: '../../dream/groupRoundRecovery' },
-  { file: 'src/windows/chat/components/Live2DSettingsSection.tsx', spec: '../../room/EditorControls' },
-  { file: 'src/windows/chat/components/ParticleBackground.tsx', spec: '../../pet/components/ParticleCanvas' },
-  { file: 'src/windows/chat/components/preferences/PreferencesPanel.tsx', spec: '../../../dream/components/DreamBackgroundCropper' },
-  { file: 'src/windows/diary-detail/DiaryDetailWindow.tsx', spec: '../chat/components/SubDiary' },
-  { file: 'src/windows/dream/DreamWindow.tsx', spec: '../chat/components/UIKit' },
-  { file: 'src/windows/dream/components/DreamChatPanel.tsx', spec: '../../chat/chatDisplay' },
-  { file: 'src/windows/dream/components/DreamChatPanel.tsx', spec: '../../chat/inlineStyle' },
-  { file: 'src/windows/dream/components/DreamHelpPanel.tsx', spec: '../../chat/components/UIKit' },
-  { file: 'src/windows/dream/components/DreamPrefsPane.tsx', spec: '../../chat/components/UIKit' },
-  { file: 'src/windows/dream/components/DreamReplayTranscript.tsx', spec: '../../chat/chatDisplay' },
-  { file: 'src/windows/dream/components/DreamReplayTranscript.tsx', spec: '../../chat/inlineStyle' },
-  { file: 'src/windows/dream/components/DreamSceneBlock.tsx', spec: '../../chat/chatDisplay' },
-  { file: 'src/windows/dream/components/DreamSceneBlock.tsx', spec: '../../chat/inlineStyle' },
-  { file: 'src/windows/pet/PetWindow.tsx', spec: '../chat/components/VoiceMessageBar' },
-  { file: 'src/windows/pet/PetWindow.tsx', spec: '../chat/chatDisplay' },
-  { file: 'src/windows/pet/PetWindow.tsx', spec: '../chat/inlineStyle' },
-  { file: 'src/windows/pet/components/Model3DStage.tsx', spec: '../../room/avatarDirective' },
-  { file: 'src/windows/pet/petDialogue.ts', spec: '../room/turnIngest' },
-  { file: 'src/windows/presence-nag/PresenceNagWindow.tsx', spec: '../chat/chatDisplay' },
-  { file: 'src/windows/presence-nag/PresenceNagWindow.tsx', spec: '../chat/inlineStyle' },
-  { file: 'src/windows/room/CallSpeechPresenter.tsx', spec: '../chat/components/VoiceMessageBar' },
-  { file: 'src/windows/room/RoomWindow.tsx', spec: '../chat/components/UIKit' },
-  { file: 'src/windows/room/VnBubble.tsx', spec: '../chat/chatDisplay' },
-  { file: 'src/windows/room/VnBubble.tsx', spec: '../chat/inlineStyle' },
-  { file: 'src/windows/room/callSpeechPlan.ts', spec: '../chat/chatDisplay' },
-  { file: 'src/windows/room/turnIngest.ts', spec: '../chat/chatDisplay' },
-  { file: 'src/windows/toy/components/ToyChatPanel.tsx', spec: '../../chat/chatDisplay' },
-  { file: 'src/windows/toy/components/ToyChatPanel.tsx', spec: '../../chat/inlineStyle' },
-  { file: 'src/windows/toy/components/ToyRibbon.tsx', spec: '../../chat/components/UIKit' },
-];
 
 function toPosix(p) {
   return p.replace(/\\/g, '/');
@@ -162,13 +116,9 @@ const windowNames = new Set(
 );
 const IMPORT_RE = /(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g;
 
-function isWhitelisted(rel, spec) {
-  return CROSS_WINDOW_WHITELIST.some((w) => w.file === rel && w.spec === spec);
-}
-
 for (const file of files) {
   const rel = toPosix(relative(REPO_ROOT, file));
-  if (!rel.startsWith('src/windows/')) continue;
+  if (!rel.startsWith('src/windows/') && !rel.startsWith('src/shared/')) continue;
   if (!['.ts', '.tsx'].includes(extname(file))) continue;
   const sourceWindow = rel.split('/')[2];
   const lines = readFileSync(file, 'utf8').split('\n');
@@ -185,9 +135,8 @@ for (const file of files) {
       }
       if (
         targetWindow &&
-        targetWindow !== sourceWindow &&
-        windowNames.has(targetWindow) &&
-        !isWhitelisted(rel, spec)
+        (rel.startsWith('src/shared/') || targetWindow !== sourceWindow) &&
+        windowNames.has(targetWindow)
       ) {
         failures.push(
           `${rel}:${i + 1}: cross-window import '${spec}' (${sourceWindow} -> ${targetWindow}); move shared code to src/shared/ or src/features/`,
@@ -204,6 +153,6 @@ if (failures.length > 0) {
   process.exit(1);
 } else {
   console.log(
-    `check:structure OK — ${files.length} source files within ceilings (default ${DEFAULT_LIMIT} lines), no new cross-window imports (${CROSS_WINDOW_WHITELIST.length} baseline exemptions).`,
+    `check:structure OK — ${files.length} source files within ceilings (default ${DEFAULT_LIMIT} lines), zero cross-window or shared-to-window imports.`,
   );
 }

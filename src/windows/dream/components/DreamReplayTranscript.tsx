@@ -3,8 +3,8 @@ import type { DreamArchiveDetailResponse } from '../../../shared/api/dream-types
 import { useI18n } from '../../../shared/i18n';
 import { DreamChatPanel } from './DreamChatPanel';
 import { mapArchiveMessages } from '../replaySelection';
-import { normalizeChatDisplayText } from '../../chat/chatDisplay';
-import { renderInlineStyled } from '../../chat/inlineStyle';
+import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 
 const INITIAL_MESSAGE_LIMIT = 80;
 

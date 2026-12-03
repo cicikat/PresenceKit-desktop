@@ -1,6 +1,6 @@
 /* SubGarden — 陪伴花园 panel (Phase 2d.5c) */
 
-import { Tag, Btn, MicroLabel } from './UIKit';
+import { Tag, Btn, MicroLabel } from '../../../shared/ui/UIKit';
 import type { GardenState, GardenSlot } from '../../../shared/api/types';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { usePresenterSnapshot } from '../../../shared/design-mod/presenters/react';

@@ -4,7 +4,7 @@ import type { DreamMessage } from '../../../shared/api/dream-types';
 import type { NarrativeSegment } from '../../../shared/api/types';
 import { armHttpPseudoStream } from '../../../shared/api/pseudoStreamText';
 import { parseIncremental } from '../../../shared/api/incrementalNarrativeParser';
-import { mapCanonicalDreamMessage, normalizeDreamText } from '../dreamMessage';
+import { mapCanonicalDreamMessage, normalizeDreamText } from '../../../shared/dream/dreamMessage';
 
 let _id = 0;
 function newId() { return `dm-${Date.now()}-${++_id}`; }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ExpressionsConfig } from '../../shared/character/expressionsConfig';
+import type { ExpressionsConfig } from '../character/expressionsConfig';
 
 export interface MorphTarget { mesh: THREE.Mesh; index: number; /** Multiplier from an expression mapping. */ weight?: number }
 

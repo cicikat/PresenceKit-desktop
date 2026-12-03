@@ -3,10 +3,10 @@ import { dreamGroupChat, dreamGroupGetState } from '../../../shared/api/dream';
 import type { DreamMessage } from '../../../shared/api/dream-types';
 import { wsClient } from '../../../shared/api/ws';
 import { parseIncremental } from '../../../shared/api/incrementalNarrativeParser';
-import { mapCanonicalDreamMessage, normalizeDreamText } from '../dreamMessage';
+import { mapCanonicalDreamMessage, normalizeDreamText } from '../../../shared/dream/dreamMessage';
 import { useI18n } from '../../../shared/i18n';
 import { belongsToOpenGroupDream, isOpenGroupDreamRound } from '../groupDreamRouting';
-import { GROUP_DREAM_ROUND_RECOVERY_DELAY_MS, isTerminalGroupDreamRound, terminalGroupDreamRoundError } from '../groupRoundRecovery';
+import { GROUP_DREAM_ROUND_RECOVERY_DELAY_MS, isTerminalGroupDreamRound, terminalGroupDreamRoundError } from '../../../shared/dream/groupRoundRecovery';
 
 let nextId = 0;
 const newId = () => `gdm-${Date.now()}-${++nextId}`;

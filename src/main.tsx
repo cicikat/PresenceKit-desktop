@@ -13,7 +13,7 @@ const windowView = new URLSearchParams(window.location.search).get("window");
 const isSatelliteWindow = windowView === "design-satellite";
 const isMainWindow = !isSatelliteWindow && windowView !== "pet" && windowView !== "presence-nag" && windowView !== "diary-detail" && windowView !== "video-call-invite";
 
-const { Component: AppRoot, preload: loadApplication } = deferredComponent(() => import("./windows/chat/AppRoot").then(module => ({ default: module.AppRoot })));
+const { Component: AppRoot, preload: loadApplication } = deferredComponent(() => import("./features/app/AppRoot").then(module => ({ default: module.AppRoot })));
 const PetWindow = lazy(() => import("./windows/pet/PetWindow").then(module => ({ default: module.PetWindow })));
 const PresenceNagWindow = lazy(() => import("./windows/presence-nag/PresenceNagWindow").then(module => ({ default: module.PresenceNagWindow })));
 const DiaryDetailWindow = lazy(() => import("./windows/diary-detail/DiaryDetailWindow").then(module => ({ default: module.DiaryDetailWindow })));

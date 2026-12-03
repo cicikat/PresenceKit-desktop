@@ -1,14 +1,14 @@
 /* SubDiary — 日记面板 (Phase 2d.2, char-tab) */
 
 import { useState, useEffect } from 'react';
-import { Tag, Btn } from './UIKit';
-import { loadDiaryEntry } from '../../../shared/api/backend';
-import type { DiaryListItem, DiaryEntry } from '../../../shared/api/types';
-import { chatThemeFontSize } from '../../../shared/chatAppearance';
-import { useI18n } from '../../../shared/i18n';
-import { usePresenterSnapshot } from '../../../shared/design-mod/presenters/react';
-import type { DiaryPresenter } from '../../../shared/design-mod/presenters/types';
-import { DesignAwareRegion } from '../../../shared/design-mod/regions';
+import { Tag, Btn } from '../ui/UIKit';
+import { loadDiaryEntry } from '../api/backend';
+import type { DiaryListItem, DiaryEntry } from '../api/types';
+import { chatThemeFontSize } from '../chatAppearance';
+import { useI18n } from '../i18n';
+import { usePresenterSnapshot } from '../design-mod/presenters/react';
+import type { DiaryPresenter } from '../design-mod/presenters/types';
+import { DesignAwareRegion } from '../design-mod/regions';
 
 /* emotion → hue 映射，emotion 为 null 时整个标签不渲染 */
 const EMOTION_HUE: Record<string, number> = {

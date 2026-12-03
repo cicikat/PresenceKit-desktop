@@ -39,7 +39,7 @@ export function enableCharLayer(model: THREE.Object3D): void {
 }
 
 // Character/scene asset reload effects extracted from useRoomScene.ts (Phase 3).
-import { loadScreenDriver } from './screenDriver';
+import { loadScreenDriver } from '../../shared/room3d/screenDriver';
 import { useEffect, useRef } from 'react';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getCharacterCfg } from '../../shared/room/roomSettings';
@@ -47,10 +47,10 @@ import { setupCharacter } from './characterSetup';
 import { MotionLibrary, setActiveMotionLibrary, type MotionStatus } from '../../shared/character/motionLibrary';
 import { buildCharacterDiagnostics, publishCharacterDiagnostics } from '../../shared/character/diagnostics';
 import { BindingReport } from '../../shared/character/toonMaterial';
-import { MappingReport } from './morphController';
+import { MappingReport } from '../../shared/room3d/morphController';
 import { loadRoomModel, loadCharacterMaterials, loadCharacterToonTextures, loadSceneMaterials, loadSceneToonTextures, loadCharacterExpressions, loadAvatarMotions, loadMotionFileUrl } from '../../shared/room/roomAssets';
 import { applyToonBindings } from '../../shared/character/toonMaterial';
-import { startIdleClip } from './clipPlayer';
+import { startIdleClip } from '../../shared/room3d/clipPlayer';
 import { disposeModel, estimateVramBytes, addRoomFallback, addCharFallback, collectGlbLights, VRAM_LARGE_SCENE_BYTES } from './roomSceneSetup';
 import { applyView } from './useRoomCamera';
 

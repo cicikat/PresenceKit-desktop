@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import type { BoneMap } from '../../shared/room/roomSettings';
+import type { BoneMap } from '../room/roomSettings';
 import {
   ALL_ROLES, ROLE_CANDIDATES, MIRRORED_ROLE, SEMANTIC_PARENT,
   POSE_GROUPS, POSE_GROUP_LINKS, type BoneRole, type PoseGroup,
-} from '../../shared/character/humanoid';
+} from '../character/humanoid';
 
 // Smooth deterministic 1D pseudo-noise (sum of sines), returns approx -1..1
 export function microNoise(t: number, seed: number): number {

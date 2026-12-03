@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadPetVisualStyle, subscribePetVisualStyle, type PetVisualStyle } from '../../../shared/pet/petVisualStyle';
 import type { PetRendererProps } from '../../../shared/pet/petRenderer';
-import { ParticleCanvas } from './ParticleCanvas';
+import { ParticleCanvas } from '../../../shared/pet/ParticleCanvas';
 import { Live2DStage } from './Live2DStage';
 import { Model3DStage } from './Model3DStage';
 

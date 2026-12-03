@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import Cropper from 'react-easy-crop';
-import { cropImageToBlob } from '../../../shared/images/cropImageToBlob';
+import { cropImageToBlob } from './cropImageToBlob';
 
 export function DreamBackgroundCropper({
   imageSrc,

@@ -1,7 +1,7 @@
 /** CA-07 diagnostics: a desensitised snapshot of what the loaded model can and cannot do. No paths, no asset content. */
 import type { CharacterPerformer } from './performer';
 import type { BindingReport } from './toonMaterial';
-import type { MappingReport } from '../../windows/room/morphController';
+import type { MappingReport } from '../room3d/morphController';
 import { ALL_ROLES, LEG_ROLES, type BoneRole } from './humanoid';
 import type { MotionStatus } from './motionLibrary';
 

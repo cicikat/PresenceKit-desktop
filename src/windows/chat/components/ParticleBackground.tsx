@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ParticleCanvas } from '../../pet/components/ParticleCanvas';
+import { ParticleCanvas } from '../../../shared/pet/ParticleCanvas';
 import { DEFAULT_PET_SNAPSHOT, type PetSnapshot } from '../../../shared/pet/types';
 import type { StateEngine } from '../../../shared/state/store';
 

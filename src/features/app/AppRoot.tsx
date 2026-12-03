@@ -3,13 +3,13 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { wsClient } from "../../shared/api/ws";
 import { getActiveCharacterInfo } from "../../shared/activeCharacter";
-import { showIncomingVideoCall } from "../room/incomingCall";
+import { showIncomingVideoCall } from "../../shared/room/incomingCall";
 import { hangupVideoCallInvite } from "../../shared/api/backend";
 import { ChatWindow } from "./ChatWindow";
 import { LoadingSurface } from "../../shared/window/LoadingSurface";
 
-const ToyWindow = lazy(() => import("../toy").then(module => ({ default: module.ToyWindow })));
-const RoomWindow = lazy(() => import("../room").then(module => ({ default: module.RoomWindow })));
+const ToyWindow = lazy(() => import("../../windows/toy").then(module => ({ default: module.ToyWindow })));
+const RoomWindow = lazy(() => import("../../windows/room").then(module => ({ default: module.RoomWindow })));
 
 export function AppRoot() {
   const [activeWindow, setActiveWindow] = React.useState<"chat" | "toy" | "room">("chat");

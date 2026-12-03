@@ -3,7 +3,7 @@ import { useI18n } from '../../shared/i18n';
 import { saveRoomSettings, type RoomSettings } from '../../shared/room/roomSettings';
 import { BUILTIN_CEL, CEL_CATEGORIES, DEFAULT_CEL, resolveCel, type CelConfig, type CelPalette } from '../../shared/room/celConfig';
 import { supportsRoomToon } from './roomToonValidation';
-import { Row, SliderNum } from './EditorControls';
+import { Row, SliderNum } from '../../shared/room/EditorControls';
 
 const CONTROLS = [
   ['shadowCoverage', 0.2, 0.9, 0.01], ['bandWidth', 0, 0.15, 0.005],

@@ -1,7 +1,7 @@
 /* SubFlow — Live Feed 面板 (Phase 2d.1) */
 
-import { Tag, MicroLabel } from './UIKit';
-import { MOOD_HUE, MOOD_LABEL_EN, FOCUS_LABEL_EN } from './UIKit';
+import { Tag, MicroLabel } from '../../../shared/ui/UIKit';
+import { MOOD_HUE, MOOD_LABEL_EN, FOCUS_LABEL_EN } from '../../../shared/ui/UIKit';
 import { MOOD_TABLE } from '../../../shared/state/store';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { useI18n } from '../../../shared/i18n';

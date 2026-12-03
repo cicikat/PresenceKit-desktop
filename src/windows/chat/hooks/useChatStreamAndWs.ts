@@ -1,7 +1,7 @@
 // Segment timers, scroll pinning and the WS / streaming subscriptions// extracted from ChatPanel.tsx (Phase 2). Receives the panel scope via ctx;// see ChatPanel for the call site. Internal logic is verbatim.
 import { useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { newId, normalizeForDedup, pruneStalePendingSegments, splitReply, MAX_PARKED_REALITY_MESSAGES, MAX_WS_MSG_ID_MAPPINGS, type ChatMsg, type FallbackRecord, type ParkedRealityMessage, type RealityChannelMessage } from '../chatPanelUtils';
-import { MOOD_HUE, MOOD_LABEL_EN } from '../components/UIKit';
+import { MOOD_HUE, MOOD_LABEL_EN } from '../../../shared/ui/UIKit';
 import { normalizeChatArtifacts } from '../../../shared/api/chatArtifacts';
 import { getClientConfig } from '../../../shared/api/config';
 import { wsClient } from '../../../shared/api/ws';

@@ -1,5 +1,5 @@
-import { normalizeChatDisplayText } from '../../chat/chatDisplay';
-import { renderInlineStyled } from '../../chat/inlineStyle';
+import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 
 interface DreamSceneBlockProps {
   text: string;

@@ -12,9 +12,9 @@ import {
   applySegmentsToTurn,
   checkWatchdog,
   effectiveParts,
-} from './turnIngest';
-import type { AssistantTurn } from './turnIngest';
-import { setCallPerform, clearCallPerform } from './callDirectiveLayers';
+} from '../../shared/room/turnIngest';
+import type { AssistantTurn } from '../../shared/room/turnIngest';
+import { setCallPerform, clearCallPerform } from '../../shared/room3d/callDirectiveLayers';
 
 // ── constants (see cc-tasks/06-room-vn-bubble-stream-reveal.md) ────────────────
 

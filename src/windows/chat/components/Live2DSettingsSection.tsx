@@ -9,7 +9,7 @@ import {
 import { listLive2DModels } from '../../../shared/live2d/live2dAssets';
 import type { Live2DModelAsset } from '../../../shared/live2d/live2dAssets';
 import { backgroundUrl, useLive2DBackgrounds } from '../../../shared/live2d/backgroundAssets';
-import { Row, SliderNum, Divider } from '../../room/EditorControls';
+import { Row, SliderNum, Divider } from '../../../shared/room/EditorControls';
 import { prefSelectStyle as selectStyle } from './preferences/PrefAtoms';
 import { useI18n } from '../../../shared/i18n';
 

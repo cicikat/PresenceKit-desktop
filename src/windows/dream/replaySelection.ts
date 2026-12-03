@@ -1,5 +1,5 @@
 import type { DreamArchiveMessage, DreamMessage } from '../../shared/api/dream-types';
-import { mapCanonicalDreamMessage } from './dreamMessage';
+import { mapCanonicalDreamMessage } from '../../shared/dream/dreamMessage';
 
 export function isCurrentReplayRequest(
   requestId: number,

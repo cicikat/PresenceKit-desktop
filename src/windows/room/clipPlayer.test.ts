@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { selectIdleClip, isMorphOnlyClip, filterClipTracks, collectExcludedBoneNames, startIdleClip } from './clipPlayer';
+import { selectIdleClip, isMorphOnlyClip, filterClipTracks, collectExcludedBoneNames, startIdleClip } from '../../shared/room3d/clipPlayer';
 
 /** A clip whose only tracks are morph weights — what Blender emits per shape-keyed mesh. */
 function morphClip(name: string, nodes: string[] = ['Head_Face_Neck']): THREE.AnimationClip {

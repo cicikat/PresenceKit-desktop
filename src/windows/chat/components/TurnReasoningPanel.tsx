@@ -3,8 +3,8 @@ import { useI18n } from '../../../shared/i18n';
 import { getActiveCharacterName, subscribeActiveCharacter } from '../../../shared/activeCharacter';
 import { reasoningErrorKey, type TurnReasoning, type TurnReasoningCache } from '../../../shared/api/turnReasoningState';
 import { reasoningNarrationText } from '../reasoningNarration';
-import { normalizeChatDisplayText } from '../chatDisplay';
-import { renderInlineStyled } from '../inlineStyle';
+import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 import './TurnReasoningPanel.css';
 
 export function TurnReasoningPanel({ turnId, cache, pending = false }: { turnId?: string; cache: TurnReasoningCache; pending?: boolean }) {

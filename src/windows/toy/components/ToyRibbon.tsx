@@ -3,7 +3,7 @@
  * ============================================================ */
 
 import { useState } from 'react';
-import { Icon } from '../../chat/components/UIKit';
+import { Icon } from '../../../shared/ui/UIKit';
 
 function RBtn({ icon, label, active, onClick, customIcon }: {
   icon?: string;

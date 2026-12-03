@@ -11,7 +11,7 @@ import { proxyColorCss } from './extraLights';
 import type { ThreeCallStageHandle } from './ThreeCallStage';
 import type { RoomSettings, ExtraLightCfg, ExtraLightType } from '../../shared/room/roomSettings';
 import { saveRoomSettings, EXTRA_LIGHT_TYPES, MAX_EXTRA_LIGHTS } from '../../shared/room/roomSettings';
-import { Row, SliderNum, Divider } from './EditorControls';
+import { Row, SliderNum, Divider } from '../../shared/room/EditorControls';
 import { GradeSection } from './GradeSection';
 import { MaterialSection } from './MaterialSection';
 import { MotionPreview } from './MotionPreview';

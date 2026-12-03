@@ -1,8 +1,8 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { dreamSeedApi } from '../../../shared/api/activity-api';
 import { useI18n } from '../../../shared/i18n';
-import { normalizeChatDisplayText } from '../../chat/chatDisplay';
-import { renderInlineStyled } from '../../chat/inlineStyle';
+import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 import './DreamSeedPanel.css';
 
 interface DreamSeedMessage {
