@@ -139,7 +139,7 @@ impl Executor {
         let _ = self.control(Control::Stop);
     }
 
-    fn stop_matching(&self, session_id: &str, reason: &'static str) {
+    pub(super) fn stop_matching(&self, session_id: &str, reason: &'static str) {
         if let Ok(mut guard) = self.session() {
             if let Some(session) = guard
                 .as_mut()
@@ -207,7 +207,7 @@ impl Executor {
     }
 
     #[cfg(test)]
-    fn finish(&self, session_id: &str, task_id: &str) {
+    pub(super) fn finish(&self, session_id: &str, task_id: &str) {
         if let Ok(mut guard) = self.session() {
             if let Some(session) = guard.as_mut().filter(|s| s.id == session_id) {
                 if session.task.as_ref().is_some_and(|task| task.id == task_id) {
