@@ -270,9 +270,9 @@ pub async fn preview_chat_artifact(session_id: String, connection_key: String, a
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ChatAttachment {
-    file_path: Option<String>,
-    filename: Option<String>,
-    data_b64: Option<String>,
+    pub(crate) file_path: Option<String>,
+    pub(crate) filename: Option<String>,
+    pub(crate) data_b64: Option<String>,
 }
 
 pub fn read_chat_attachment(item: ChatAttachment) -> Result<(String, Vec<u8>), String> {
