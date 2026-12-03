@@ -37,11 +37,9 @@ use crate::sensor::runner::{spawn_sensor_runner, SensorRunnerConfig, SensorRunne
 use crate::sensor::visual::{spawn_visual_runner, VisualPerceptionConfig, VisualRunnerConfig, VisualRunnerHandle, VisualRuntime};
 use tauri::{Emitter, Manager};
 
-pub(crate) use crate::character_package::*;
 pub(crate) use crate::http_client::*;
 pub(crate) use crate::mod_resources::*;
 pub(crate) use crate::room_assets::*;
-pub(crate) use crate::commands::session::normalize_sensor_realtime_value;
 use crate::commands::activity::{ActivitySessionPayload, ChessMovePayload, DreamSeedChatPayload, GomokuChatPayload, GomokuMovePayload, ReadingCategorizeBookPayload, ReadingDeleteBookPayload, ReadingPagePayload, ReadingRenameBookPayload, ReadingStartFromLibraryPayload, ReadingTurnPagePayload};
 
 struct VoiceHotkeyState {

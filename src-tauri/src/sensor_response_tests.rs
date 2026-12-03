@@ -1,4 +1,5 @@
 use super::*;
+use crate::commands::session::normalize_sensor_realtime_value;
 
 #[test]
 fn null_filled_legacy_snapshot_becomes_no_data() {
