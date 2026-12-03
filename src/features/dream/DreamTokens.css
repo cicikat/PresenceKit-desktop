@@ -539,11 +539,6 @@
   transform: translateY(-1px);
 }
 
-.dream-theme__sidebar--placeholder {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
 
 .dream-side-placeholder__head {
   display: flex;
@@ -578,17 +573,6 @@
   padding: 2px 4px;
 }
 
-.dream-side-placeholder__body {
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: var(--dt-surface-deep);
-  border: 1px solid var(--dt-border-soft);
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--dt-ink-2);
-}
 
 .dream-hud {
   display: flex;
@@ -1926,7 +1910,6 @@
 .dream-theme__enter { font-size: calc(12px * var(--dream-theme-font-scale, 1)); }
 .dream-side-placeholder__title { font-size: calc(20px * var(--dream-theme-font-scale, 1)); }
 .dream-side-placeholder__kicker { font-size: calc(10px * var(--dream-theme-font-scale, 1)); }
-.dream-side-placeholder__body { font-size: calc(14px * var(--dream-theme-font-scale, 1)); }
 .dream-modal__title { font-size: calc(18px * var(--dream-theme-font-scale, 1)); }
 .dream-modal__kicker,
 .dream-modal__save-state,
