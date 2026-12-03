@@ -1,3 +1,9 @@
+mod protocol;
+use protocol::{
+    apply_successes, batch_entries, bind_diary_character, pending_entries, valid_date_filename,
+    DiaryBatchResponse, DiarySyncEntry, ScannedEntry, MAX_BATCH_ENTRIES,
+};
+
 use crate::client_config::{
     backend_url, load_client_config, read_json, target_config_path, ClientConfig,
     DiaryManifestEntry, DiarySyncConfig,
@@ -11,8 +17,6 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const MAX_ENTRY_BYTES: u64 = 256 * 1024;
-const MAX_BATCH_ENTRIES: usize = 100;
-const MAX_BATCH_BYTES: usize = 2 * 1024 * 1024;
 const MAX_SCAN_ENTRIES: usize = 2000;
 
 #[derive(Debug, Clone, Serialize)]
@@ -37,36 +41,6 @@ pub struct DiarySyncSummary {
     pub stale_entries: usize,
     pub conflicts: usize,
     pub tracked_entries: usize,
-}
-
-#[derive(Debug, Clone, Serialize)]
-struct DiarySyncEntry {
-    logical_date: String,
-    content: String,
-    sha256: String,
-    mtime: i64,
-    revision: i64,
-    deleted: bool,
-}
-
-#[derive(Debug, Deserialize)]
-struct DiarySyncResult {
-    logical_date: String,
-    status: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct DiaryBatchResponse {
-    entries: Vec<DiarySyncResult>,
-}
-
-#[derive(Debug, Clone)]
-struct ScannedEntry {
-    logical_date: String,
-    content: Option<String>,
-    sha256: String,
-    mtime: i64,
-    revision: i64,
 }
 
 fn now_millis() -> i64 {
@@ -98,35 +72,6 @@ fn sha256_file(path: &Path) -> Result<String, String> {
         hasher.update(&buffer[..read]);
     }
     Ok(format!("{:x}", hasher.finalize()))
-}
-
-fn valid_date_filename(name: &str) -> Option<String> {
-    if name.len() != 13 || !name.ends_with(".md") {
-        return None;
-    }
-    let bytes = name.as_bytes();
-    if bytes[4] != b'-' || bytes[7] != b'-' {
-        return None;
-    }
-    for index in [0, 1, 2, 3, 5, 6, 8, 9] {
-        if !bytes[index].is_ascii_digit() {
-            return None;
-        }
-    }
-    let year = name[0..4].parse::<u32>().ok()?;
-    let month = name[5..7].parse::<u32>().ok()?;
-    let day = name[8..10].parse::<u32>().ok()?;
-    let max_day = match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 if year % 400 == 0 || (year % 4 == 0 && year % 100 != 0) => 29,
-        2 => 28,
-        _ => 0,
-    };
-    if year == 0 || month == 0 || day == 0 || day > max_day {
-        return None;
-    }
-    Some(name[0..10].to_string())
 }
 
 fn modified_millis(metadata: &fs::Metadata) -> i64 {
@@ -219,80 +164,6 @@ fn scan_directory_inner(
     Ok(())
 }
 
-fn pending_entries(
-    cfg: &ClientConfig,
-    current: &BTreeMap<String, ScannedEntry>,
-) -> Vec<DiarySyncEntry> {
-    let mut pending = BTreeMap::new();
-    for (logical_date, current_entry) in current {
-        let unchanged = cfg
-            .diary_sync
-            .manifest
-            .get(logical_date)
-            .map(|previous| !previous.deleted && previous.sha256 == current_entry.sha256)
-            .unwrap_or(false);
-        if unchanged {
-            continue;
-        }
-        let Some(content) = current_entry.content.as_ref() else {
-            continue;
-        };
-        pending.insert(
-            logical_date.clone(),
-            DiarySyncEntry {
-                logical_date: current_entry.logical_date.clone(),
-                content: content.clone(),
-                sha256: current_entry.sha256.clone(),
-                mtime: current_entry.mtime,
-                revision: current_entry.revision,
-                deleted: false,
-            },
-        );
-    }
-    let deletion_revision = now_millis();
-    for (logical_date, previous) in &cfg.diary_sync.manifest {
-        if previous.deleted || current.contains_key(logical_date) {
-            continue;
-        }
-        pending.insert(
-            logical_date.clone(),
-            DiarySyncEntry {
-                logical_date: logical_date.clone(),
-                content: String::new(),
-                sha256: previous.sha256.clone(),
-                mtime: deletion_revision,
-                revision: deletion_revision,
-                deleted: true,
-            },
-        );
-    }
-    pending.into_values().collect()
-}
-
-fn batch_entries(entries: Vec<DiarySyncEntry>) -> Vec<Vec<DiarySyncEntry>> {
-    let mut batches = Vec::new();
-    let mut current = Vec::new();
-    let mut current_bytes = 0usize;
-    for entry in entries {
-        let entry_bytes = serde_json::to_vec(&entry)
-            .map(|value| value.len())
-            .unwrap_or(MAX_BATCH_BYTES);
-        if !current.is_empty()
-            && (current.len() >= MAX_BATCH_ENTRIES || current_bytes + entry_bytes > MAX_BATCH_BYTES)
-        {
-            batches.push(current);
-            current = Vec::new();
-            current_bytes = 0;
-        }
-        current_bytes += entry_bytes;
-        current.push(entry);
-    }
-    if !current.is_empty() {
-        batches.push(current);
-    }
-    batches
-}
-
 fn persist_diary_config<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     diary_sync: &DiarySyncConfig,
@@ -334,49 +205,6 @@ fn configured_directory(cfg: &ClientConfig) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-fn apply_successes(
-    manifest: &mut BTreeMap<String, DiaryManifestEntry>,
-    sent: &[DiarySyncEntry],
-    response: DiaryBatchResponse,
-) -> Result<(usize, usize, usize, usize), String> {
-    if response.entries.len() != sent.len() {
-        return Err("diary sync response was incomplete".to_string());
-    }
-    let mut uploaded = 0;
-    let mut tombstones = 0;
-    let mut stale = 0;
-    let mut conflicts = 0;
-    for result in response.entries {
-        let Some(entry) = sent
-            .iter()
-            .find(|entry| entry.logical_date == result.logical_date)
-        else {
-            return Err("diary sync response contained an unknown date".to_string());
-        };
-        match result.status.as_str() {
-            "applied" | "idempotent" => {
-                manifest.insert(
-                    entry.logical_date.clone(),
-                    DiaryManifestEntry {
-                        sha256: entry.sha256.clone(),
-                        revision: entry.revision,
-                        mtime: entry.mtime,
-                        deleted: entry.deleted,
-                    },
-                );
-                uploaded += 1;
-                if entry.deleted {
-                    tombstones += 1;
-                }
-            }
-            "stale_revision" => stale += 1,
-            "conflict" => conflicts += 1,
-            _ => return Err("diary sync returned an unknown entry status".to_string()),
-        }
-    }
-    Ok((uploaded, tombstones, stale, conflicts))
-}
-
 async fn post_batch(
     cfg: &ClientConfig,
     generation: &str,
@@ -389,7 +217,13 @@ async fn post_batch(
         .map_err(|_| "could not create backend connection".to_string())?;
     let response = client
         .post(backend_url(cfg, "/integrations/diary/sync"))
-        .query(&[("char_id", cfg.diary_sync.char_id.as_deref().ok_or("diary character is not configured; select the directory again")?)])
+        .query(&[(
+            "char_id",
+            cfg.diary_sync
+                .char_id
+                .as_deref()
+                .ok_or("diary character is not configured; select the directory again")?,
+        )])
         .bearer_auth(&cfg.admin_token)
         .json(&serde_json::json!({ "generation": generation, "entries": batch }))
         .send()
@@ -422,20 +256,12 @@ pub fn get_diary_sync_status(app: tauri::AppHandle) -> DiarySyncStatus {
 
 // The backend owns character syntax and existence. Preserve registry-issued IDs
 // here; this bound only protects the local IPC payload and prevents trimming.
-fn bind_diary_character(cfg: &mut DiarySyncConfig, char_id: String) -> Result<(), String> {
-    if char_id.is_empty() || char_id.trim() != char_id || char_id.len() > 128 {
-        return Err("invalid diary character".to_string());
-    }
-    if cfg.char_id.as_deref() != Some(&char_id) {
-        cfg.manifest.clear();
-        cfg.last_sync_at = None;
-    }
-    cfg.char_id = Some(char_id);
-    Ok(())
-}
-
 #[tauri::command]
-pub fn set_diary_directory(app: tauri::AppHandle, path: String, char_id: String) -> Result<DiarySyncStatus, String> {
+pub fn set_diary_directory(
+    app: tauri::AppHandle,
+    path: String,
+    char_id: String,
+) -> Result<DiarySyncStatus, String> {
     let candidate = PathBuf::from(path.trim());
     if !candidate.is_absolute() || !candidate.is_dir() {
         return Err("selected diary directory is unavailable".to_string());
@@ -546,10 +372,23 @@ mod tests {
             let saved = serde_json::to_string(&cfg).unwrap();
             let loaded: DiarySyncConfig = serde_json::from_str(&saved).unwrap();
             assert_eq!(loaded.char_id.as_deref(), Some(id));
-            let request = reqwest::Client::builder().no_proxy().build().unwrap()
+            let request = reqwest::Client::builder()
+                .no_proxy()
+                .build()
+                .unwrap()
                 .get("http://127.0.0.1/diary/sync")
-                .query(&[("char_id", id)]).build().unwrap();
-            assert_eq!(request.url().query_pairs().find(|(key, _)| key == "char_id").unwrap().1, id);
+                .query(&[("char_id", id)])
+                .build()
+                .unwrap();
+            assert_eq!(
+                request
+                    .url()
+                    .query_pairs()
+                    .find(|(key, _)| key == "char_id")
+                    .unwrap()
+                    .1,
+                id
+            );
         }
         let before = cfg.char_id.clone();
         assert!(bind_diary_character(&mut cfg, " 角色测试".to_string()).is_err());
@@ -616,5 +455,69 @@ mod tests {
         assert_eq!(batches.len(), 2);
         assert_eq!(batches[0].len(), MAX_BATCH_ENTRIES);
         assert_eq!(batches[1].len(), 1);
+    }
+    #[test]
+    fn protocol_response_applies_only_success_and_reports_conflict_and_stale() {
+        let sent = vec![
+            DiarySyncEntry {
+                logical_date: "2026-08-10".to_string(),
+                content: "today".to_string(),
+                sha256: sha256("today"),
+                mtime: 10,
+                revision: 10,
+                deleted: false,
+            },
+            DiarySyncEntry {
+                logical_date: "2026-08-11".to_string(),
+                content: String::new(),
+                sha256: "old".to_string(),
+                mtime: 11,
+                revision: 11,
+                deleted: true,
+            },
+            DiarySyncEntry {
+                logical_date: "2026-08-12".to_string(),
+                content: "later".to_string(),
+                sha256: sha256("later"),
+                mtime: 12,
+                revision: 12,
+                deleted: false,
+            },
+        ];
+        let response: DiaryBatchResponse = serde_json::from_str(
+            r#"{"entries":[{"logical_date":"2026-08-10","status":"applied"},{"logical_date":"2026-08-11","status":"stale_revision"},{"logical_date":"2026-08-12","status":"conflict"}]}"#
+        ).unwrap();
+        let mut manifest = BTreeMap::new();
+        let counts = apply_successes(&mut manifest, &sent, response).unwrap();
+        assert_eq!(counts, (1, 0, 1, 1));
+        assert_eq!(manifest.len(), 1);
+        assert_eq!(manifest["2026-08-10"].sha256, sha256("today"));
+    }
+
+    #[test]
+    fn protocol_response_rejects_incomplete_or_unknown_status_without_changing_contract() {
+        let sent = vec![DiarySyncEntry {
+            logical_date: "2026-08-10".to_string(),
+            content: "x".to_string(),
+            sha256: sha256("x"),
+            mtime: 1,
+            revision: 1,
+            deleted: false,
+        }];
+        let mut manifest = BTreeMap::new();
+        let incomplete: DiaryBatchResponse = serde_json::from_str(r#"{"entries":[]}"#).unwrap();
+        assert_eq!(
+            apply_successes(&mut manifest, &sent, incomplete).unwrap_err(),
+            "diary sync response was incomplete"
+        );
+        let unknown: DiaryBatchResponse = serde_json::from_str(
+            r#"{"entries":[{"logical_date":"2026-08-10","status":"mystery"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            apply_successes(&mut manifest, &sent, unknown).unwrap_err(),
+            "diary sync returned an unknown entry status"
+        );
+        assert!(manifest.is_empty());
     }
 }

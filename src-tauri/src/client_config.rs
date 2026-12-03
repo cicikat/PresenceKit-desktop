@@ -2,7 +2,17 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Once;
-use tauri::{Emitter, Manager};
+use tauri::Manager;
+
+mod auth_probe;
+mod persistence;
+mod token_validation;
+use auth_probe::whoami_error_body;
+#[cfg(test)]
+use auth_probe::whoami_error_message;
+pub use persistence::save_visual_perception_config;
+pub(crate) use persistence::target_config_path;
+use token_validation::is_placeholder_token;
 
 // load_client_config 会在几乎每个 tauri command 里被调用（本文件 + lib.rs 共 70+ 处），
 // 但「命中配置文件」「backendBase =」这两条诊断日志只在进程生命周期内需要看一次
@@ -204,9 +214,10 @@ fn apply_partial(cfg: &mut ClientConfig, partial: PartialClientConfig) {
             next.sample_interval_seconds,
         ) {
             Ok(mut validated) => {
-                validated.on_demand_enabled = visual.on_demand_enabled.unwrap_or(next.on_demand_enabled);
+                validated.on_demand_enabled =
+                    visual.on_demand_enabled.unwrap_or(next.on_demand_enabled);
                 cfg.visual_perception_config = validated;
-            },
+            }
             Err(error) => eprintln!("[client_config] 忽略无效 visualPerceptionConfig: {error}"),
         }
     }
@@ -345,6 +356,17 @@ pub fn backend_url(cfg: &ClientConfig, path: &str) -> String {
 }
 
 #[tauri::command]
+pub fn save_client_config(
+    app: tauri::AppHandle,
+    bridge: tauri::State<'_, crate::admin_bridge::AdminBridgeState>,
+    backend_base: String,
+    websocket_base: String,
+    admin_token: Option<String>,
+) -> Result<(), String> {
+    persistence::save_client_config_impl(app, bridge, backend_base, websocket_base, admin_token)
+}
+
+#[tauri::command]
 pub fn load_public_client_config(app: tauri::AppHandle) -> FrontendClientConfig {
     load_client_config(&app).into()
 }
@@ -354,18 +376,6 @@ pub fn load_public_client_config(app: tauri::AppHandle) -> FrontendClientConfig 
 pub struct TokenStatus {
     pub configured: bool,
     pub prefix: String,
-}
-
-// config/client.example.json 的模板占位串（"replace-with-desktop-profile-token (...)"）与内置
-// DEFAULT_ADMIN_TOKEN_PLACEHOLDER("CHANGE_ME")不是同一个字符串；用户直接照抄模板文件时，旧的
-// `token != "CHANGE_ME"` 判定会把这串占位符误判成"已配置"。这里额外判 trim 后为空、内置占位符，
-// 以及 example 模板占位符的公共前缀（cc-tasks/35 §1）。
-fn is_placeholder_token(token: &str) -> bool {
-    let trimmed = token.trim();
-    if trimmed.is_empty() || trimmed == DEFAULT_ADMIN_TOKEN_PLACEHOLDER {
-        return true;
-    }
-    trimmed.to_ascii_lowercase().starts_with("replace-with")
 }
 
 #[tauri::command]
@@ -378,54 +388,6 @@ pub fn get_token_status(app: tauri::AppHandle) -> TokenStatus {
         String::new()
     };
     TokenStatus { configured, prefix }
-}
-
-// 与 lib.rs 的 safe_http_error/safe_http_error_message 同一语义（含 401 hint 透传、"HTTP nnn:"
-// 前缀、429 Retry-After），但独立于已保存的 ClientConfig——这里测的是输入框里尚未保存的候选
-// backend_base/admin_token（首启引导页/梦境就地引导都走这条路径，见 cc-tasks/34 §1, 35 §3）。
-// 前缀统一是为了让前端 classifyHttpError() 能正确识别状态码，不这样做的话 401/429 文案会被
-// 误判成"网络错误"（cc-tasks/35 §1/§2 的验收依赖这个分类）。拆成纯函数 + I/O 外壳两层，
-// 与 lib.rs 的 safe_http_error_message/safe_http_error 一致，方便不发真实 HTTP 请求单测。
-fn whoami_error_message(
-    status: reqwest::StatusCode,
-    unauthorized_hint: Option<&str>,
-    retry_after_secs: Option<u64>,
-) -> String {
-    match status.as_u16() {
-        401 => match unauthorized_hint {
-            Some(hint) => format!("HTTP 401: {hint}"),
-            None => "HTTP 401: token 无效".to_string(),
-        },
-        429 => {
-            let base = "HTTP 429: 认证失败次数过多，来源 IP 已被临时限制，稍后重试".to_string();
-            match retry_after_secs {
-                Some(secs) => format!("{base}|retry_after={secs}"),
-                None => base,
-            }
-        }
-        other => format!("HTTP {other}"),
-    }
-}
-
-async fn whoami_error_body(response: reqwest::Response) -> String {
-    let status = response.status();
-    let retry_after_secs = response
-        .headers()
-        .get(reqwest::header::RETRY_AFTER)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse::<u64>().ok());
-
-    let hint = if status.as_u16() == 401 {
-        response
-            .json::<serde_json::Value>()
-            .await
-            .ok()
-            .and_then(|body| body.get("detail")?.get("hint")?.as_str().map(|s| s.to_string()))
-    } else {
-        None
-    };
-
-    whoami_error_message(status, hint.as_deref(), retry_after_secs)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -460,108 +422,6 @@ pub async fn test_backend_auth(
     resp.json::<WhoamiResult>().await.map_err(|e| e.to_string())
 }
 
-fn merge_client_config_json(
-    existing: serde_json::Value,
-    backend_base: &str,
-    websocket_base: &str,
-    admin_token: Option<&str>,
-) -> serde_json::Value {
-    let mut obj = match existing {
-        serde_json::Value::Object(map) => map,
-        _ => serde_json::Map::new(),
-    };
-    obj.insert(
-        "backendBase".to_string(),
-        serde_json::Value::String(backend_base.to_string()),
-    );
-    obj.insert(
-        "websocketBase".to_string(),
-        serde_json::Value::String(websocket_base.to_string()),
-    );
-    if let Some(token) = admin_token {
-        obj.insert(
-            "adminToken".to_string(),
-            serde_json::Value::String(token.to_string()),
-        );
-    }
-    serde_json::Value::Object(obj)
-}
-
-pub(crate) fn target_config_path<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {
-    let candidates = local_config_candidates(app);
-    if let Some(existing) = candidates.iter().find(|p| p.exists()) {
-        return Ok(existing.clone());
-    }
-    candidates
-        .into_iter()
-        .last()
-        .ok_or_else(|| "无法定位配置目录".to_string())
-}
-
-#[tauri::command]
-pub fn save_client_config(
-    app: tauri::AppHandle,
-    bridge: tauri::State<'_, crate::admin_bridge::AdminBridgeState>,
-    backend_base: String,
-    websocket_base: String,
-    admin_token: Option<String>,
-) -> Result<(), String> {
-    crate::admin_bridge::stop_bridge(&bridge);
-    let path = target_config_path(&app)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("无法创建配置目录: {e}"))?;
-    }
-
-    let existing = read_json(&path)
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
-    let merged = merge_client_config_json(
-        existing,
-        &backend_base,
-        &resolve_websocket_base(&backend_base, &websocket_base),
-        admin_token.as_deref(),
-    );
-    let serialized = serde_json::to_string_pretty(&merged).map_err(|e| e.to_string())?;
-
-    let mut tmp_os = path.clone().into_os_string();
-    tmp_os.push(".tmp");
-    let tmp_path = PathBuf::from(tmp_os);
-    std::fs::write(&tmp_path, &serialized).map_err(|e| format!("写入失败: {e}"))?;
-    std::fs::rename(&tmp_path, &path).map_err(|e| format!("写入失败: {e}"))?;
-    app.emit("client-config-changed", ()).map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-pub fn save_visual_perception_config(
-    app: &tauri::AppHandle,
-    visual: &crate::sensor::visual::VisualPerceptionConfig,
-) -> Result<(), String> {
-    let path = target_config_path(app)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("无法创建配置目录: {e}"))?;
-    }
-    let existing = read_json(&path)
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
-    let mut root = existing.as_object().cloned().unwrap_or_default();
-    root.insert(
-        "visualPerceptionConfig".into(),
-        serde_json::json!({
-            "enabled": visual.enabled,
-            "onDemandEnabled": visual.on_demand_enabled,
-            "sampleIntervalSeconds": visual.sample_interval_seconds,
-        }),
-    );
-    let serialized = serde_json::to_string_pretty(&serde_json::Value::Object(root))
-        .map_err(|e| e.to_string())?;
-    let mut tmp_os = path.clone().into_os_string();
-    tmp_os.push(".tmp");
-    let tmp_path = PathBuf::from(tmp_os);
-    std::fs::write(&tmp_path, &serialized).map_err(|e| format!("写入失败: {e}"))?;
-    std::fs::rename(&tmp_path, &path).map_err(|e| format!("写入失败: {e}"))?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod save_config_tests {
     use super::*;
@@ -587,74 +447,41 @@ mod save_config_tests {
     #[test]
     fn explicit_websocket_endpoint_is_preserved() {
         let custom = "wss://push.example/custom?client=desktop";
-        assert_eq!(resolve_websocket_base("https://backend.example", custom), custom);
+        assert_eq!(
+            resolve_websocket_base("https://backend.example", custom),
+            custom
+        );
     }
 
     #[test]
     fn derived_websocket_does_not_copy_http_credentials_or_query() {
         assert_eq!(
-            resolve_websocket_base("https://name:password@backend.example/api?token=secret#part", ""),
+            resolve_websocket_base(
+                "https://name:password@backend.example/api?token=secret#part",
+                ""
+            ),
             "wss://backend.example/api/ws/desktop"
         );
     }
 
     #[test]
-    fn merge_preserves_unknown_keys_and_overwrites_known_ones() {
-        let existing = serde_json::json!({
-            "backendBase": "http://old:8080",
-            "websocketBase": "ws://old:8080/ws",
-            "adminToken": "old-token",
-            "sensorConfig": { "enabled": true },
-            "customUserKey": "keep-me",
-        });
-        let merged = merge_client_config_json(
-            existing,
-            "http://new:9090",
-            "ws://new:9090/ws",
-            Some("new-token"),
-        );
-        assert_eq!(merged["backendBase"], "http://new:9090");
-        assert_eq!(merged["websocketBase"], "ws://new:9090/ws");
-        assert_eq!(merged["adminToken"], "new-token");
-        assert_eq!(merged["customUserKey"], "keep-me");
-        assert_eq!(merged["sensorConfig"]["enabled"], true);
-    }
-
-    #[test]
-    fn merge_without_token_keeps_existing_token_untouched() {
-        let existing = serde_json::json!({ "adminToken": "keep-this-secret" });
-        let merged = merge_client_config_json(existing, "http://a", "ws://b", None);
-        assert_eq!(merged["adminToken"], "keep-this-secret");
-    }
-
-    #[test]
-    fn merge_on_empty_config_only_sets_provided_fields() {
-        let merged = merge_client_config_json(
-            serde_json::Value::Object(serde_json::Map::new()),
-            "http://a",
-            "ws://b",
-            None,
-        );
-        assert_eq!(merged["backendBase"], "http://a");
-        assert_eq!(merged["websocketBase"], "ws://b");
-        assert!(merged.get("adminToken").is_none());
-    }
-
-    #[test]
     fn visual_config_rejects_an_unbounded_sampling_interval() {
         let mut cfg = ClientConfig::default();
-        apply_partial(&mut cfg, PartialClientConfig {
-            backend_base: None,
-            websocket_base: None,
-            admin_token: None,
-            sensor_config: None,
-            visual_perception_config: Some(PartialVisualPerceptionConfig {
-                on_demand_enabled: None,
-                enabled: Some(true),
-                sample_interval_seconds: Some(0),
-            }),
-            diary_sync: None,
-        });
+        apply_partial(
+            &mut cfg,
+            PartialClientConfig {
+                backend_base: None,
+                websocket_base: None,
+                admin_token: None,
+                sensor_config: None,
+                visual_perception_config: Some(PartialVisualPerceptionConfig {
+                    on_demand_enabled: None,
+                    enabled: Some(true),
+                    sample_interval_seconds: Some(0),
+                }),
+                diary_sync: None,
+            },
+        );
         assert!(!cfg.visual_perception_config.enabled);
         assert_eq!(cfg.visual_perception_config.sample_interval_seconds, 300);
     }
@@ -685,11 +512,8 @@ mod save_config_tests {
             "HTTP 401: token 未配置或已失效，请到后端管理面板右下角『打开密钥本』获取对应 token"
         );
 
-        let with_retry_after = whoami_error_message(
-            reqwest::StatusCode::TOO_MANY_REQUESTS,
-            None,
-            Some(45),
-        );
+        let with_retry_after =
+            whoami_error_message(reqwest::StatusCode::TOO_MANY_REQUESTS, None, Some(45));
         assert!(with_retry_after.ends_with("|retry_after=45"));
     }
 

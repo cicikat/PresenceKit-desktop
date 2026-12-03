@@ -2,7 +2,9 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "feature/**"
   pull_request:
     branches: [main]
 
@@ -11,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Checkout frozen backend protocol fixtures
         uses: actions/checkout@v5
@@ -28,8 +32,24 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: ESLint regression gate
+        run: npm run lint:regressions
+        env:
+          ESLINT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+
+      - name: Format changed files
+        run: npm run format:check
+        env:
+          FORMAT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+
       - name: Structure gate
         run: npm run check:structure
+
+      - name: Feature map gate
+        run: npm run check:feature-map
+
+      - name: Naming gate
+        run: npm run check:naming
 
       - name: Type check
         run: npx tsc --noEmit
@@ -80,7 +100,7 @@ jobs:
       - uses: actions/setup-python@v6
         if: runner.os == 'Windows'
         with:
-          python-version: '3.12'
+          python-version: "3.12"
 
       - name: Build packaged browser worker
         if: runner.os == 'Windows'
