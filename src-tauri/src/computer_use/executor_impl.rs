@@ -6,7 +6,7 @@ impl Executor {
         self.session.lock().map_err(|_| "executor_unavailable")
     }
 
-    fn open(
+    pub(super) fn open(
         &self,
         scope: Scope,
         duration_seconds: u64,
@@ -113,7 +113,7 @@ impl Executor {
         })
     }
 
-    fn control(&self, control: Control) -> Result<Status, &'static str> {
+    pub(super) fn control(&self, control: Control) -> Result<Status, &'static str> {
         if let Some(session) = self.session()?.as_mut() {
             session.check();
             match control {
@@ -152,7 +152,7 @@ impl Executor {
         }
     }
 
-    fn sync_peer(
+    pub(super) fn sync_peer(
         &self,
         session_id: &str,
         task_id: Option<String>,
@@ -187,7 +187,7 @@ impl Executor {
     }
 
     #[cfg(windows)]
-    fn cue(&self, session_id: &str) -> Option<Option<Cue>> {
+    pub(super) fn cue(&self, session_id: &str) -> Option<Option<Cue>> {
         let mut guard = self.session().ok()?;
         let session = guard.as_mut().filter(|session| session.id == session_id)?;
         session.check();
