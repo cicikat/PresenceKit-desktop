@@ -105,7 +105,6 @@ pub(crate) struct ReadingTurnPagePayload {
     uid: Option<String>,
 }
 
-#[tauri::command]
 pub async fn activity_reading_start(app: tauri::AppHandle, file_path: String) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
 
@@ -140,12 +139,10 @@ pub async fn activity_reading_start(app: tauri::AppHandle, file_path: String) ->
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
 pub async fn activity_reading_state(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     activity_get(&app, "/activity/reading/state").await
 }
 
-#[tauri::command]
 pub async fn activity_reading_page(app: tauri::AppHandle, payload: ReadingPagePayload) -> Result<serde_json::Value, String> {
     let path = format!(
         "/activity/reading/page?session_id={}&page={}&uid={}",
@@ -156,7 +153,6 @@ pub async fn activity_reading_page(app: tauri::AppHandle, payload: ReadingPagePa
     activity_get(&app, &path).await
 }
 
-#[tauri::command]
 pub async fn activity_reading_turn_page(app: tauri::AppHandle, payload: ReadingTurnPagePayload) -> Result<serde_json::Value, String> {
     activity_post(
         &app,
@@ -170,7 +166,6 @@ pub async fn activity_reading_turn_page(app: tauri::AppHandle, payload: ReadingT
     .await
 }
 
-#[tauri::command]
 pub async fn activity_reading_close(app: tauri::AppHandle, payload: ActivitySessionPayload) -> Result<serde_json::Value, String> {
     activity_llm_post(
         &app,
@@ -180,7 +175,6 @@ pub async fn activity_reading_close(app: tauri::AppHandle, payload: ActivitySess
     .await
 }
 
-#[tauri::command]
 pub async fn activity_gomoku_start(app: tauri::AppHandle, opponent: Option<String>, ai_style: Option<String>, ai_response_mode: Option<String>) -> Result<serde_json::Value, String> {
     println!("[activity] rust command activity_gomoku_start opponent={:?} ai_style={:?} ai_response_mode={:?}", opponent, ai_style, ai_response_mode);
     let actual_opponent = opponent.as_deref().unwrap_or("human");
@@ -195,18 +189,15 @@ pub async fn activity_gomoku_start(app: tauri::AppHandle, opponent: Option<Strin
     activity_post(&app, "/activity/gomoku/start", body).await
 }
 
-#[tauri::command]
 pub async fn activity_gomoku_state(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     activity_get(&app, "/activity/gomoku/state").await
 }
 
-#[tauri::command]
 pub async fn activity_gomoku_move(app: tauri::AppHandle, payload: GomokuMovePayload) -> Result<serde_json::Value, String> {
     println!("[activity] rust command activity_gomoku_move {:?}", payload);
     activity_post(&app, "/activity/gomoku/move", serde_json::json!({ "session_id": payload.session_id, "x": payload.x, "y": payload.y })).await
 }
 
-#[tauri::command]
 pub async fn activity_gomoku_close(app: tauri::AppHandle, payload: ActivitySessionPayload) -> Result<serde_json::Value, String> {
     activity_llm_post(
         &app,
@@ -216,7 +207,6 @@ pub async fn activity_gomoku_close(app: tauri::AppHandle, payload: ActivitySessi
     .await
 }
 
-#[tauri::command]
 pub async fn activity_gomoku_chat(app: tauri::AppHandle, payload: GomokuChatPayload) -> Result<serde_json::Value, String> {
     activity_llm_post(
         &app,
@@ -226,12 +216,10 @@ pub async fn activity_gomoku_chat(app: tauri::AppHandle, payload: GomokuChatPayl
     .await
 }
 
-#[tauri::command]
 pub async fn activity_gomoku_ai_move(app: tauri::AppHandle, payload: ActivitySessionPayload) -> Result<serde_json::Value, String> {
     activity_post(&app, "/activity/gomoku/ai_move", serde_json::json!({ "session_id": payload.session_id })).await
 }
 
-#[tauri::command]
 pub async fn activity_gomoku_comment(app: tauri::AppHandle, payload: ActivitySessionPayload) -> Result<serde_json::Value, String> {
     activity_llm_post(
         &app,
@@ -241,7 +229,6 @@ pub async fn activity_gomoku_comment(app: tauri::AppHandle, payload: ActivitySes
     .await
 }
 
-#[tauri::command]
 pub async fn activity_chess_start(
     app: tauri::AppHandle,
     opponent: Option<String>,
@@ -256,24 +243,20 @@ pub async fn activity_chess_start(
     activity_post(&app, "/activity/chess/start", body).await
 }
 
-#[tauri::command]
 pub async fn activity_chess_state(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     activity_get(&app, "/activity/chess/state").await
 }
 
-#[tauri::command]
 pub async fn activity_chess_move(app: tauri::AppHandle, payload: ChessMovePayload) -> Result<serde_json::Value, String> {
     // backend MoveRequest uses "move" not "uci"
     activity_post(&app, "/activity/chess/move", serde_json::json!({ "session_id": payload.session_id, "move": payload.uci })).await
 }
 
-#[tauri::command]
 pub async fn activity_chess_legal_moves(app: tauri::AppHandle, payload: ActivitySessionPayload) -> Result<serde_json::Value, String> {
     let path = format!("/activity/chess/legal_moves?session_id={}", payload.session_id);
     activity_get(&app, &path).await
 }
 
-#[tauri::command]
 pub async fn activity_chess_close(app: tauri::AppHandle, payload: ActivitySessionPayload) -> Result<serde_json::Value, String> {
     activity_llm_post(
         &app,
@@ -283,7 +266,6 @@ pub async fn activity_chess_close(app: tauri::AppHandle, payload: ActivitySessio
     .await
 }
 
-#[tauri::command]
 pub async fn activity_chess_chat(app: tauri::AppHandle, payload: GomokuChatPayload) -> Result<serde_json::Value, String> {
     activity_llm_post(
         &app,
@@ -293,12 +275,10 @@ pub async fn activity_chess_chat(app: tauri::AppHandle, payload: GomokuChatPaylo
     .await
 }
 
-#[tauri::command]
 pub async fn activity_chess_ai_move(app: tauri::AppHandle, payload: ActivitySessionPayload) -> Result<serde_json::Value, String> {
     activity_post(&app, "/activity/chess/ai_move", serde_json::json!({ "session_id": payload.session_id })).await
 }
 
-#[tauri::command]
 pub async fn activity_chess_comment(app: tauri::AppHandle, payload: ActivitySessionPayload) -> Result<serde_json::Value, String> {
     activity_llm_post(
         &app,
@@ -308,7 +288,6 @@ pub async fn activity_chess_comment(app: tauri::AppHandle, payload: ActivitySess
     .await
 }
 
-#[tauri::command]
 pub async fn activity_reading_chat(app: tauri::AppHandle, payload: GomokuChatPayload) -> Result<serde_json::Value, String> {
     activity_llm_post(
         &app,
@@ -318,12 +297,10 @@ pub async fn activity_reading_chat(app: tauri::AppHandle, payload: GomokuChatPay
     .await
 }
 
-#[tauri::command]
 pub async fn activity_reading_library(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     activity_get(&app, "/activity/reading/library").await
 }
 
-#[tauri::command]
 pub async fn activity_reading_add_book(app: tauri::AppHandle, file_path: String) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
 
@@ -361,7 +338,6 @@ pub(crate) struct ReadingStartFromLibraryPayload {
     start_page: Option<i64>,
 }
 
-#[tauri::command]
 pub async fn activity_reading_start_from_library(app: tauri::AppHandle, payload: ReadingStartFromLibraryPayload) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
     let body = serde_json::json!({
@@ -390,7 +366,6 @@ pub(crate) struct ReadingDeleteBookPayload {
     with_insights: Option<bool>,
 }
 
-#[tauri::command]
 pub async fn activity_reading_delete_book(app: tauri::AppHandle, payload: ReadingDeleteBookPayload) -> Result<serde_json::Value, String> {
     let body = serde_json::json!({
         "book_id": payload.book_id,
@@ -405,7 +380,6 @@ pub(crate) struct ReadingRenameBookPayload {
     title: String,
 }
 
-#[tauri::command]
 pub async fn activity_reading_rename_book(app: tauri::AppHandle, payload: ReadingRenameBookPayload) -> Result<serde_json::Value, String> {
     let body = serde_json::json!({
         "book_id": payload.book_id,
@@ -420,7 +394,6 @@ pub(crate) struct ReadingCategorizeBookPayload {
     category: String,
 }
 
-#[tauri::command]
 pub async fn activity_reading_categorize_book(app: tauri::AppHandle, payload: ReadingCategorizeBookPayload) -> Result<serde_json::Value, String> {
     let body = serde_json::json!({
         "book_id": payload.book_id,
@@ -429,17 +402,14 @@ pub async fn activity_reading_categorize_book(app: tauri::AppHandle, payload: Re
     activity_post(&app, "/activity/reading/library/categorize", body).await
 }
 
-#[tauri::command]
 pub async fn activity_dream_seed_start(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     activity_post(&app, "/activity/dream_seed/start", serde_json::json!({})).await
 }
 
-#[tauri::command]
 pub async fn activity_dream_seed_state(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     activity_get(&app, "/activity/dream_seed/state").await
 }
 
-#[tauri::command]
 pub async fn activity_dream_seed_chat(app: tauri::AppHandle, payload: DreamSeedChatPayload) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
     let client = llm_http_client()?;
@@ -452,7 +422,6 @@ pub async fn activity_dream_seed_chat(app: tauri::AppHandle, payload: DreamSeedC
     resp.json::<serde_json::Value>().await.map_err(|e| e.to_string())
 }
 
-#[tauri::command]
 pub async fn activity_dream_seed_close(app: tauri::AppHandle, payload: ActivitySessionPayload) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
     let client = llm_http_client()?;
