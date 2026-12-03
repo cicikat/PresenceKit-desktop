@@ -30,8 +30,9 @@ const DEFAULT_LIMIT = 700;
 // Ceiling == measured baseline line count; these files may only shrink.
 const FILE_CEILINGS = new Map([
   // Ticket giant files (measured 2026-12-03, HEAD 6e3a9eb)
-  ['src-tauri/src/lib.rs', 4904],
-  ['src-tauri/src/computer_use.rs', 1391],
+  ['src-tauri/src/lib.rs', 617],
+  ['src-tauri/src/computer_use/mod.rs', 400],
+  ['src-tauri/src/computer_use/executor_impl.rs', 539],
   ['src/windows/chat/components/ChatPanel.tsx', 2666],
   ['src/windows/room/useRoomScene.ts', 1695],
   ['src/windows/dream/components/DreamPrefsPane.tsx', 1310],
