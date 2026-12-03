@@ -1,4 +1,5 @@
 use super::*;
+use crate::character_package::{pkg_safe_name, pkg_scan, pkg_target_name};
 use std::io::Write;
 
 fn make_zip(path: &Path, files: &[(&str, &[u8])]) {

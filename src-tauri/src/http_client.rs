@@ -1,6 +1,5 @@
 //! HTTP client construction, session authorization and error mapping
 //! for backend requests (split from lib.rs, Phase 1).
-use crate::*;
 
 pub fn http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
