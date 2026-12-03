@@ -1,4 +1,5 @@
 use super::*;
+use crate::commands::chat::{ChatAttachment, read_chat_attachment};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[test]
