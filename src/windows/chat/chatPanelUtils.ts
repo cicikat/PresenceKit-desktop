@@ -85,6 +85,9 @@ export interface ChatMsg {
   toolActivities?: ToolActivity[];
   narration?: boolean;
   id: string;
+  // Stable React key preserved across live -> history absorption so background
+  // refreshes never remount visible bubbles or replay their entrance animation.
+  renderKey?: string;
   role: 'user' | 'assistant' | 'system' | 'divider' | 'raw_fallback' | 'no_more';
   requestId?: string;
   historyDate?: string;

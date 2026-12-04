@@ -42,7 +42,8 @@ interface Context {
   replyTarget: ReplyQuote;
   chatRequests: ChatRequests;
   receiptPolling: RefObject<ChatReceiptPolling>;
-  replyFallbacks: ChatReplyFallbacks<{ reply: string; msgId?: string; canonicalTurnId?: string; normalizedHash: string; artifacts?: ChatArtifactPayload[]; token: ChatRequestToken; }>;
+  replyFallbacks: ChatReplyFallbacks<{ reply: string; msgId?: string; canonicalTurnId?: string; normalizedHash: string; artifacts?: ChatArtifactPayload[]; token?: ChatRequestToken; requestId?: string; }>;
+  flushPendingSegmentsRef: RefObject<(() => void) | null>;
   setReplyTarget: Dispatch<SetStateAction<ReplyQuote>>;
   setMessages: (update: React.SetStateAction<ChatMsg[]>) => void;
   canonicalRequests: RefObject<Map<string, string>>;
@@ -61,7 +62,7 @@ interface Context {
   setIsDraggingOver: Dispatch<SetStateAction<boolean>>;
 }
 
-export function useChatSending({ setInput, engine, state, receiptScope, mountedRef, input, preparingRef, attachments, replacedRequests, replyTarget, chatRequests, receiptPolling, replyFallbacks, setReplyTarget, setMessages, canonicalRequests, bindHttpReply, recoveryIdentities, queueHttpReply, streamByRequest, updateDelivery, setDraftError, sendRef, t, setAttachments, attachmentsRef, setPreparing, setShowAttachMenu, setIsDraggingOver }: Context) {
+export function useChatSending({ setInput, engine, state, receiptScope, mountedRef, input, preparingRef, attachments, replacedRequests, replyTarget, chatRequests, receiptPolling, replyFallbacks, flushPendingSegmentsRef, setReplyTarget, setMessages, canonicalRequests, bindHttpReply, recoveryIdentities, queueHttpReply, streamByRequest, updateDelivery, setDraftError, sendRef, t, setAttachments, attachmentsRef, setPreparing, setShowAttachMenu, setIsDraggingOver }: Context) {
   const inputTimer = useRef(createLatestTimer());
   const onInputChange = (v: string) => {
     setInput(v);
@@ -98,9 +99,9 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     const replyTo = quote
       ? replyPayload(quote)
       : undefined;
-    if (!retry) { setInput(''); setReplyTarget(null); }
+    if (!retry) { setInput(''); setReplyTarget(null); flushPendingSegmentsRef.current?.(); }
     setMessages(m => retry
-      ? m.map(item => item.id === retry.id ? { ...item, id: userId, delivery: 'sending', replyAvailability: undefined, replyIdentity: undefined } : item)
+      ? m.map(item => item.id === retry.id ? { ...item, id: userId, renderKey: item.renderKey ?? item.id, requestId: userId, delivery: 'sending', replyAvailability: undefined, replyIdentity: undefined } : item)
       : [...m, { id: userId, role: 'user', text: t, time: Date.now(), requestId: userId, delivery: 'sending',
           replyTo: quote ?? undefined, retryDraft: { text: t, attachments: [], quote: quote ?? undefined } }]);
     chatSessionMetrics.recordTurn();
@@ -158,10 +159,11 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     const placeholderText = userMessage
       ? `📎 ${filename}\n${userMessage}`
       : `📎 ${filename}`;
-    setMessages(prev => retry ? prev.map(item => item.id === retry.id ? { ...item, id: userId, delivery: 'sending', replyAvailability: undefined, replyIdentity: undefined } : item) : [...prev, {
+    if (!retry) flushPendingSegmentsRef.current?.();
+    setMessages(prev => retry ? prev.map(item => item.id === retry.id ? { ...item, id: userId, renderKey: item.renderKey ?? item.id, requestId: userId, delivery: 'sending', replyAvailability: undefined, replyIdentity: undefined } : item) : [...prev, {
       retryDraft: { text: userMessage, attachments: submitted, quote: quote ?? undefined },
       delivery: 'sending',
-      id: userId, role: 'user', text: placeholderText, time: Date.now(), replyTo: quote ?? undefined, attachmentPreview: submitted.length === 1 ? submitted[0].preview : undefined,
+      id: userId, requestId: userId, role: 'user', text: placeholderText, time: Date.now(), replyTo: quote ?? undefined, attachmentPreview: submitted.length === 1 ? submitted[0].preview : undefined,
     }]);
     if (!retry) {
       setInput('');

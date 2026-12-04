@@ -69,7 +69,7 @@ export function ChatMessageList(props: any) {
         )}
 
         {messages.filter(m => (!m.isStreaming || m.text.trim()) && (toolActivityVisible || (!m.toolActivities && !m.narration))).map((m: ChatMsg) => (
-          <div key={m.id} className={m.role === 'user' || m.role === 'assistant' ? 'msg-enter' : undefined}>
+          <div key={m.renderKey ?? m.id} className={(m.role === 'user' || m.role === 'assistant') && !m.historyDate ? 'msg-enter' : undefined}>
             {reasoningVisible && reasoningStarts.has(m.id) && <TurnReasoningPanel turnId={m.turnId} pending={Boolean(m.wsMsgId && !m.turnId) || Boolean(m.isStreaming && !m.streamingDone)} cache={reasoningCache} />}
             {m.toolActivities ? <ToolActivityChain items={m.toolActivities} /> : <Bubble
               msg={m}
