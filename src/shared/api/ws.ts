@@ -4,6 +4,7 @@ import type {
   ServerMessage,
   ClientMessage,
   ConnectionState,
+  CredentialRequestPayload,
   DesktopActionPayload,
   DesktopActionType,
   NarrativeSegment,
@@ -36,6 +37,7 @@ type EventMap = {
   group_round_end: { round_id: string; group_id: string; domain?: 'reality' | 'dream' };
   tool_status: ToolStatusPayload;
   video_call_invite: { invite_id: string; char_id: string; expires_in_seconds: number };
+  credential_request: CredentialRequestPayload;
 };
 
 type NativeMessageEvent = { connectionId: number; data: string };
@@ -202,6 +204,11 @@ class WSClient {
         break;
       case 'video_call_invite':
         this.emit('video_call_invite', { invite_id: msg.invite_id, char_id: msg.char_id, expires_in_seconds: msg.expires_in_seconds });
+        break;
+      case 'credential_request':
+        if (msg.credential_request?.credential_request_id) {
+          this.emit('credential_request', msg.credential_request);
+        }
         break;
       case 'ping':
         this._send({ type: 'pong' });

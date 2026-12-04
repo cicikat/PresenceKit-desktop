@@ -5,6 +5,9 @@ import { wsClient } from "../../shared/api/ws";
 import { getActiveCharacterInfo } from "../../shared/activeCharacter";
 import { showIncomingVideoCall } from "../../shared/room/incomingCall";
 import { hangupVideoCallInvite } from "../../shared/api/backend";
+import type { CredentialRequestPayload } from "../../shared/api/types";
+import { isCredentialRequestExpired, isCredentialRequestPending } from "../../shared/api/vaultModel";
+import { CredentialRequestDialog } from "../../windows/chat/components/CredentialRequestDialog";
 import { ChatWindow } from "./ChatWindow";
 import { LoadingSurface } from "../../shared/window/LoadingSurface";
 
@@ -14,6 +17,7 @@ const RoomWindow = lazy(() => import("../../windows/room").then(module => ({ def
 export function AppRoot() {
   const [activeWindow, setActiveWindow] = React.useState<"chat" | "toy" | "room">("chat");
   const [acceptedInviteId, setAcceptedInviteId] = React.useState<string | null>(null);
+  const [credentialRequest, setCredentialRequest] = React.useState<CredentialRequestPayload | null>(null);
   const closeRoom = () => {
     const inviteId = acceptedInviteId;
     setAcceptedInviteId(null);
@@ -34,8 +38,27 @@ export function AppRoot() {
     }).then(stop => { stopAccepted = stop; });
     return () => { stopInvite(); stopAccepted?.(); };
   }, []);
+  React.useEffect(() => {
+    // Same seat as video_call_invite above: WS delivers the event, AppRoot
+    // owns the high-priority surface. Expired or already-resolved requests
+    // never pop up.
+    const stopCredential = wsClient.on('credential_request', request => {
+      if (!isCredentialRequestPending(request)) return;
+      if (isCredentialRequestExpired(request)) return;
+      setCredentialRequest(request);
+      void getCurrentWindow().setFocus().catch(() => {});
+    });
+    return () => { stopCredential(); };
+  }, []);
   return (
     <>
+      {credentialRequest && (
+        <CredentialRequestDialog
+          key={credentialRequest.credential_request_id}
+          request={credentialRequest}
+          onClose={() => setCredentialRequest(null)}
+        />
+      )}
       <ChatWindow
         onToyOpen={() => setActiveWindow("toy")}
         onRoomOpen={() => { setAcceptedInviteId(null); setActiveWindow("room"); }}

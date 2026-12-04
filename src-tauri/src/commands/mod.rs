@@ -10,3 +10,4 @@ pub mod chat_settings;
 pub mod dream;
 pub mod group;
 pub mod session;
+pub mod vault;

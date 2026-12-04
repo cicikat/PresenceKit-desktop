@@ -1,4 +1,4 @@
-import { startupMessages } from '../startupMessages';
+import { startupMessages } from '../startupMessages'; import { vaultMessages } from '../vaultMessages';
 export const zhCN = {
   'chat.control.more': '更早的记录',
   'chat.control.stop': '停止生成',
@@ -15,7 +15,7 @@ export const zhCN = {
   'chat.control.restored': '已恢复',
   'chat.control.restore': '恢复',
   'chat.control.repair': '继续处理',
-  ...startupMessages['zh-CN'],
+  ...startupMessages['zh-CN'], ...vaultMessages['zh-CN'],
   'chat.send.sessionDenied': '当前无法与这个角色聊天，请检查连接设置中的授权。',
   'chat.send.sessionUnavailable': '暂时无法连接当前角色，请稍后重试。',
   'localFiles.title': "本地文件 Agent",

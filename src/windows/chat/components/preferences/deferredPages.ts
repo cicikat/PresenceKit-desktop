@@ -42,6 +42,9 @@ export const DeviceFileAgentSettings = deferredDeviceFileAgentSettings.Component
 const deferredVisualPerceptionSettingsPage = deferredComponent(() => import('../VisualPerceptionSettingsPage').then(m => ({ default: m.VisualPerceptionSettingsPage })));
 const loadVisualPerceptionSettingsPage = deferredVisualPerceptionSettingsPage.preload;
 export const VisualPerceptionSettingsPage = deferredVisualPerceptionSettingsPage.Component;
+const deferredVaultSettingsPage = deferredComponent(() => import('../VaultSettingsPage').then(m => ({ default: m.VaultSettingsPage })));
+const loadVaultSettingsPage = deferredVaultSettingsPage.preload;
+export const VaultSettingsPage = deferredVaultSettingsPage.Component;
 const deferredPeriodDateSettings = deferredComponent(() => import('./PeriodDateSettings').then(m => ({ default: m.PeriodDateSettings })));
 const loadPeriodDateSettings = deferredPeriodDateSettings.preload;
 export const PeriodDateSettings = deferredPeriodDateSettings.Component;
@@ -50,7 +53,7 @@ const loadDesignModSettings = deferredDesignModSettings.preload;
 export const DesignModSettings = deferredDesignModSettings.Component;
 
 const pages = {
-  general: [loadConnectionSettingsPage, loadDiarySyncSettingsPage, loadVisualPerceptionSettingsPage, loadComputerUseSettingsPage, loadDeviceFileAgentSettings],
+  general: [loadConnectionSettingsPage, loadDiarySyncSettingsPage, loadVisualPerceptionSettingsPage, loadComputerUseSettingsPage, loadDeviceFileAgentSettings, loadVaultSettingsPage],
   interface: [loadChatColorPage, loadActivityAppearanceSettings, loadDesignModSettings],
   characterChat: [loadCurrentCharacterAvatar, loadCurrentCharacterStatus, loadReasoningDisplaySettings, loadPeriodDateSettings],
   petInteraction: [loadLive2DSettingsSection, loadDesktopTtsSettingsPage, loadCallSettingsPage, loadCoplaySettingsPage],

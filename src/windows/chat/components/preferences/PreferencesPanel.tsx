@@ -1,4 +1,4 @@
-import { CurrentCharacterAvatar, ReasoningDisplaySettings, CurrentCharacterStatus, ActivityAppearanceSettings, ChatColorPage, CallSettingsPage, Live2DSettingsSection, CoplaySettingsPage, ConnectionSettingsPage, DiarySyncSettingsPage, DesktopTtsSettingsPage, ComputerUseSettingsPage, DeviceFileAgentSettings, VisualPerceptionSettingsPage, PeriodDateSettings, DesignModSettings, preloadPreferenceTab } from './deferredPages';
+import { CurrentCharacterAvatar, ReasoningDisplaySettings, CurrentCharacterStatus, ActivityAppearanceSettings, ChatColorPage, CallSettingsPage, Live2DSettingsSection, CoplaySettingsPage, ConnectionSettingsPage, DiarySyncSettingsPage, DesktopTtsSettingsPage, ComputerUseSettingsPage, DeviceFileAgentSettings, VisualPerceptionSettingsPage, PeriodDateSettings, DesignModSettings, VaultSettingsPage, preloadPreferenceTab } from './deferredPages';
 import { LoadingSurface } from '../../../../shared/window/LoadingSurface';
 import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { invoke } from '@tauri-apps/api/core';
@@ -161,6 +161,8 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                 <ComputerUseSettingsPage />
                 <div style={{ height: 1, background: 'var(--paper-edge)' }} />
                 <DeviceFileAgentSettings />
+                <div style={{ height: 1, background: 'var(--paper-edge)' }} />
+                <VaultSettingsPage />
               </>
             ) : tab === 'interface' ? (
               <>

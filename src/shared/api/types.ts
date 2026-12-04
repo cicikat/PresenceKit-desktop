@@ -70,7 +70,43 @@ export type ServerMessage =
   | { type: 'group_round_start'; round_id: string; group_id: string; domain?: GroupDomain }
   | { type: 'group_round_end'; round_id: string; group_id: string; domain?: GroupDomain }
   | { type: 'video_call_invite'; invite_id: string; char_id: string; expires_in_seconds: number }
+  | { type: 'credential_request'; credential_request: CredentialRequestPayload; ts?: number }
   | ({ type: 'tool_status' } & ToolStatusPayload);
+
+// ── Credential Vault (PR-4 §1.2) ────────────────────────────────────────────
+// Mirrors the public view in Emerald-presence core/credential_vault.py
+// (_request_public / _metadata). Metadata only: a secret never travels in
+// these shapes; plaintext leaves the backend solely via the reveal call.
+export type VaultCredentialKind = 'password' | 'api_key' | 'token' | 'cookie' | 'ssh_key' | 'other';
+
+export interface CredentialRequestPayload {
+  credential_request_id: string;
+  label: string;
+  kind: VaultCredentialKind | string;
+  site_name: string;
+  url: string;
+  username: string;
+  notes: string;
+  sandbox_task_id: string;
+  status: string;
+  created_at?: number | null;
+  expires_at?: number | null;
+}
+
+export interface VaultCredential {
+  credential_id: string;
+  label: string;
+  kind: VaultCredentialKind | string;
+  site_name: string;
+  url: string;
+  username: string;
+  notes: string;
+  enabled: boolean;
+  /** Masked placeholder from the list endpoint (never plaintext). */
+  secret_value?: string;
+  /** Masked preview with a bounded tail, from the list endpoint. */
+  secret_preview?: string;
+}
 
 export type ClientMessage =
   | { type: 'hello'; client: string; version: string }
