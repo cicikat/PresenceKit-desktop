@@ -30,7 +30,7 @@ PresenceKit-desktop 是 `PresenceKit` AI 陪伴系统的新桌面客户端，技
 - 不修改 `Emerald-presence` 仓库（通常与本仓库同级），它是后端和核心数据项目。
 - 不修改 `Emerald-desktop` 仓库（通常与本仓库同级），它是旧桌宠客户端。
 - 不修改 `Emerald-desktopUI` 仓库（通常与本仓库同级），它是 UI 迁移参考原型，只读。
-- 例外：`Emerald-presence/docs/three-repo-interface-catalog.md` 等跨仓总账文档允许同步修改；
+- 例外：后端 `PresenceKit/docs/contracts/three-repo/` 等跨仓契约文档允许同步修改；
   `Emerald-mobile` 仓库可读取检查，涉及同一功能的跨端改动按「三面闭环检查」执行。
 
 ---
@@ -84,19 +84,19 @@ Agent 的 Bash 工具是 Windows 上的 Git Bash（POSIX 语法），不是 Powe
 | 「任务关注点」表定位不到时 | `ARCHITECTURE.md` |
 | 改聊天窗口、Ribbon、Sidebar、样式 | `docs/frontend-structure.md` |
 | 改后端通信、协议、Tauri IPC | `docs/backend-integration.md` |
-| 整理或修改三仓接口、跨端设置/观测、调用链 | `Emerald-presence/docs/three-repo-interface-catalog.md`；本仓细节仍见 `docs/backend-integration.md` |
-| 改记忆 / 潜意识 / hidden state UI | `docs/memory.md` |
-| 改 Dream HUD / 梦境状态展示 | `docs/dream-hud.md` |
-| 改桌宠窗口、模型舞台或鼠标互动 | `docs/pet-window-reference.md` |
-| 创建/修改 Design Mod、Host API、primitive、native surface | `docs/design-mod-authoring.md`；运行时内部同读 `docs/design-mods.md` |
-| 改 Layout Registry / 布局排布 / Theme Mod | `docs/layout-mods.md`（改 Theme Mod 时同读 `docs/ui-mods.md`） |
-| 改系统边界或跨 pipeline 行为 | `docs/design-constraints.md` |
-| 导入 Live2D / Room 模型 | `docs/人类说明书/` 下对应导入指南 |
+| 整理或修改三仓接口、跨端设置/观测、调用链 | 后端 `PresenceKit/docs/contracts/three-repo/`；本仓细节仍见 `docs/backend-integration.md` |
+| 改记忆 / 潜意识 / hidden state UI | `docs/modules/companion/memory.md` |
+| 改 Dream HUD / 梦境状态展示 | `docs/modules/dream/dream-hud.md` |
+| 改桌宠窗口、模型舞台或鼠标互动 | `docs/modules/pet/pet-window-reference.md` |
+| 创建/修改 Design Mod、Host API、primitive、native surface | `docs/modules/design-mod/design-mod-authoring.md`；运行时内部同读 `docs/modules/design-mod/design-mods.md` |
+| 改 Layout Registry / 布局排布 / Theme Mod | `docs/modules/design-mod/layout-mods.md`（改 Theme Mod 时同读 `docs/modules/design-mod/ui-mods.md`） |
+| 改系统边界或跨 pipeline 行为 | `docs/modules/design-mod/design-constraints.md` |
+| 导入 Live2D / Room 模型 | `docs/user-guides/` 下对应导入指南 |
 | 查 bug、技术债、迁移缺口 | `docs/known-issues.md` |
 
 后端系统本身的细节以 `Emerald-presence` 仓库（通常与本仓库同级）的 `AGENTS.md` 和它的 `ARCHITECTURE.md` / `docs/` 为准。
 在 Codex / Claude Code Windows 沙箱中运行 build、pytest、跨仓 git 或浏览器验证时，若遇到 EPERM、
-dubious ownership、代理或端口类环境错误，先阅读 `Emerald-presence` 仓库的 `docs/dev-environment.md`
+dubious ownership、代理或端口类环境错误，先阅读后端 `PresenceKit` 仓库的 `docs/modules/system/dev-environment.md`
 （下方强制规则 10、11 为常见情况速查）。
 
 ---
@@ -106,6 +106,10 @@ dubious ownership、代理或端口类环境错误，先阅读 `Emerald-presence
 ```text
 src/
 ├── main.tsx
+├── features/
+│   ├── app/            # AppRoot 编排壳与 ChatWindow（应用级状态与聊天布局）
+│   ├── dream/          # Dream 视觉 token 库（已停止扩展）
+│   └── onboarding/     # 引导门与 token 初始设置
 ├── windows/
 │   ├── activity/       # 全屏活动空间：阅读、五子棋、国际象棋、梦种
 │   ├── chat/           # 主聊天布局、Ribbon、Sidebar 和聊天面板
@@ -122,7 +126,8 @@ src/
 │   │   └── ws.ts
 │   ├── avatars/store.ts
 │   ├── state/store.ts
-│   └── theme/globals.css
+│   ├── theme/globals.css
+│   └── character/ chat/ computer-use/ design-mod/ diary/ dream/ i18n/ images/ layout/ live2d/ pet/ room/ room3d/ ui/ voice/ window/（按域拆分的共享模块，详见 docs/frontend-structure.md）
 src-tauri/
 ├── src/lib.rs
 ├── tauri.conf.json
@@ -184,7 +189,7 @@ src-tauri/
 
 - 后端当前实际 WS 协议是 v0.1 冻结的 legacy 集合；消息全集、字段、ack/nack 语义和 action allowlist 以 `docs/protocol-v0.md` 为唯一权威，不要依据本入口文件中的简写自行扩展。
 - v1 目标协议文档目前在旧项目：`Emerald-desktop` 仓库（通常与本仓库同级）的 `docs/desktop-client-protocol.md`。
-- `Emerald-presence/docs/` 目前没有 `desktop-client-protocol.md` 和 `desktop-client-plan.md`，不要按旧路径假定存在。
+- 后端 `PresenceKit/docs/contracts/desktop-client-protocol.md` 是后端侧的桌面协议契约篇，正文仍以本仓 `docs/protocol-v0.md` 为唯一权威；`desktop-client-plan.md` 不存在，不要按旧路径假定存在。
 
 ---
 
@@ -228,6 +233,17 @@ Tauri 开发启动通过 `scripts/tauri-dev-server.mjs` 守护 Vite：若 1420 �
 - 发现未修问题，先记到 `docs/known-issues.md`，标明影响、证据和建议修复方向。
 
 
+## 文档规范
+
+文档结构与写法执行 `docs/STRUCTURE.md`（与后端同口径），硬规则：
+
+- 文档按「模块归属 × 生命周期」存放：现行专题进 `docs/modules/<模块>/`，本端契约进 `docs/contracts/`，使用者指南进 `docs/user-guides/`；`docs/` 根只放入口级文档（`backend-integration.md`、`protocol-v0.md`、`frontend-structure.md`、`known-issues.md`、索引与结构说明）。
+- 现行篇禁止头部追加施工/验收记录；过程产物（验收、交付、审计、已完成工单）不进现行文档区，结论沉淀后原文直接删（git 历史可考古）。
+- 同一契约只在一处有权威版：与后端重复的接口契约以后端 `PresenceKit/docs/contracts/` 为唯一权威，本仓只记本端调用点与指针；桌面 wire 协议真值在本仓 `docs/protocol-v0.md`。
+- 搬家必须留指针（写明新路径与日期）；指针是过渡件，合入 main 后下一轮清理可删，删前先清全部引用。
+- `docs/known-issues.md` 只保留可证未解决条目，已完成/已修复直接删。
+- 跨仓引用用 GitHub 绝对链接或「仓库名 + 路径」文本，不用跨仓相对路径。
+
 ## 设置控制面文档
 
 修改模型路由、TTS、scheduler、relay、thinking、tool loop 或高级功能开关时，设置归属与验收口径以现行代码及后端 feature-control 文档为准（原 `docs/settings-control-audit.md` 已随 2026-12-02 删除审计移出当前树，git 历史可查），不得把配置字段存在写成已有 UI。
@@ -240,7 +256,7 @@ Tauri 开发启动通过 `scripts/tauri-dev-server.mjs` 守护 Vite：若 1420 �
 1. 查后端管理面板：功能是否需要设置开关、默认值、effective state、只读观测、审计记录；新增落盘状态、trace、队列或台账时，观测端点必须同单提供。
 2. 查桌面设置面，并回查手机：是否已有对应功能设置、能力检查、权限/降级提示；手机消费同一功能时还要检查 Flutter/Android 设置、后台服务和 relay，不把后端配置字段误当成客户端 UI。
 3. 查原调用链和相邻功能：从触发器/输入 → 后端 router/pipeline → queue/WS → Tauri IPC/React 或 mobile channel → UI/通知，核对鉴权 scope、字段、关联键、去重、ack、TTL、锁、生命周期和 fallback，确认不会让原调用链失效或误伤其他功能。
-4. 为原路径和相邻路径补最小回归测试；未做全的部分按「文档维护约定」记入 `docs/known-issues.md`；涉及跨仓接口时同步 `Emerald-presence/docs/three-repo-interface-catalog.md`，明确 `open`/`roadmap`/`observe`。
+4. 为原路径和相邻路径补最小回归测试；未做全的部分按「文档维护约定」记入 `docs/known-issues.md`；涉及跨仓接口时同步后端 `PresenceKit/docs/contracts/three-repo/` 对应契约篇，明确 `open`/`roadmap`/`observe`。
 
 三仓施工均适用本规则；文档同步按「文档维护约定」执行，协议变更另需更新 `docs/protocol-v0.md`。
 

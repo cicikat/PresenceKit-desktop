@@ -1,5 +1,7 @@
 # PresenceKit-desktop 协议 v0.1
 
+> 状态：**现行、已冻结**（v0.1 legacy 正式协议）。本文件是桌面 wire 协议的唯一权威，后端多篇契约按 `PresenceKit-desktop/docs/protocol-v0.md` 引用本文件；v1 未排期、双端未实现（见文末 roadmap）。协议变更须同步后端契约与本仓 `docs/backend-integration.md`。
+>
 > 【轻修记录 2026-12-02】本篇头部原叠加的施工/验收记录已整段移出，本篇只保留现行正文；移出内容曾归档于 docs/history/protocol-v0-head-records.md，该归档件已随同日删除审计移出当前树，原文可由 git 历史找回。
 
 
@@ -18,7 +20,7 @@ audio_perception_text 继续兼容（客户端仍同时发送最后一段）。s
 
 ## Conversation calendar (2026-09-12)
 
-Current: GET /chat-log/stats/calendar requires memory.read + state.read. All four metrics are scoped to owner + character; period=day/week/month/year with date, or start/end (up to 366 days). Missing history is null, never zero. Coverage and totals_partial disclose incomplete data. See backend docs/conversation-calendar.md.
+Current: GET /chat-log/stats/calendar requires memory.read + state.read. All four metrics are scoped to owner + character; period=day/week/month/year with date, or start/end (up to 366 days). Missing history is null, never zero. Coverage and totals_partial disclose incomplete data. See backend `docs/modules/conversation/conversation-calendar.md`.
 Roadmap: native desktop/mobile heatmap and day detail UI. Observe: real provider streaming usage and independent automation transport coverage. Existing history, WS/poll/ack/TTL remain unchanged.
 
 ## Brief 244：思考读取与消息标识（2026-09-11）
@@ -97,7 +99,7 @@ delta/end 仅按已接收 start 的 msg_id 处理；不修改 wire 字段、ack 
 
 `POST /desktop/chat` 是 v0.1 正式发送路径，不是过渡态。assistant 回复可能先从 HTTP 响应到达，也可能从 WS `channel_message` 到达；同一回复的 HTTP `msg_id` 与 WS `channel_message.msg_id` / `message_segments.msg_id` 对齐。流式传输 ID 可能不同于 canonical `turn_id`，不得互换。
 
-ChatPanel 以 WS 为主路径、HTTP 为延时 fallback；精确去重、早到 segments、TTL 与容量上限见 [chat-correlation.md](chat-correlation.md)。
+ChatPanel 以 WS 为主路径、HTTP 为延时 fallback；精确去重、早到 segments、TTL 与容量上限见 [chat-correlation.md](contracts/chat-correlation.md)。
 
 ## v1 roadmap（post-v0.1，未排期，双端未实现）
 
@@ -116,12 +118,12 @@ origin=chat|autonomy、tool_name、status、ts。status 为 running/success/erro
 无 ack、不进发言/TTS、不携带参数结果；ChatPanel 按角色过滤、按调用去重、同链连接。
 历史 /chat-log 增加可选 entry_kind=narration 和 tool_activity；近期工具回执复用既有 30 条 action_trace，
 与同 event_id 旧旁白对账。设置 chat.toolActivityVisible 仅控制本地展示，默认 true。
-实现、验证及原生/手机 open 边界见 docs/tool-activity-2026-09-12.md（本文在 docs 时为同目录）。
+实现、验证及原生/手机 open 边界原见 docs/tool-activity-2026-09-12.md（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 
 ## 按需截图三端接入（2026-09-12，partial）
 
-详见仓库 `docs/screen-observation-2026-09-12.md`。后端 `observe_user_screen` 通过独立 HTTP poll/result 请求活跃电脑或手机的新截图，UUID/凭据绑定、20 秒 TTL、30 秒设备新鲜度和本地授权均参与门控；图像只在内存中处理。
+原详见仓库 `docs/screen-observation-2026-09-12.md`（已随 2026-12-02 删除审计移出当前树，git 历史可查）。后端 `observe_user_screen` 通过独立 HTTP poll/result 请求活跃电脑或手机的新截图，UUID/凭据绑定、20 秒 TTL、30 秒设备新鲜度和本地授权均参与门控；图像只在内存中处理。
 
 管理面提供全局开关、effective state 与 `/perception/screen/status` 无正文观测；电脑视觉观察页、手机系统配置页各有独立本地授权，默认关闭。全局开启时自主工具继承启用，显式工具禁用优先；角色消息继续走原通知/免打扰链路。桌面 IPC 新增可选 onDemandEnabled；手机使用专用 screen_observation 通道与无障碍 worker，不改 mobile poll/ack/relay。
 

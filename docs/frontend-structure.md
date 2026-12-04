@@ -1,28 +1,6 @@
-「偏好 → 通用」下的本地文件 Agent 由 `DeviceFileAgentSettings` 渲染。原生选择器、权限与快照由 Rust 持有，React 接收档案别名与改动摘要。
-
 # docs/frontend-structure.md — 前端结构指南
 
-第一轮 F2：ChatPanel/VoiceMessageBar 的助手可见正文改用 AssistantMarkdown；
-React Markdown + GFM 不执行 HTML、禁止远程图片自动加载，外链只接受无凭据的显式 HTTP(S)。
-hl/big/sm 经 AST 转为样式，代码块不解析这些标签。流中继续安全纯文本，最终消息再完整解析。
-列表/引用/表格/代码在 HTTP/WS/history 保持一个显示单位，普通文本仍按原规则分气泡。
-复制保留 Markdown 源字符；不改记忆、投递、TTS 合同、贴纸或其他页面业务。
-
-2026-10-27：shared/live2d/drawableVisibility.ts 只执行模型档案指定的原始 drawable 渲染显隐，用于一个 part 内的眼镜/企鹅眼罩分离。舞台清理时恢复 getter；原生眼睛、参数和动作曲线不改，普通表情保留当前配饰选择。现有人工表情预览列表消费标记为装配的本地静态预设，不增加后端情绪或手机 UI/设置。无跨端影响。叶瑄增量恢复/验收与后续 agent 入口见 hlr-recovery-workflow.md。
-
-2026-10-25：Live2D Pet 与 Room 共用 `shared/voice/usePlaybackLevel.ts`，VoiceMessageBar 创建实际音频对象时安装 `playbackLevel.ts` 分析；有效静音不触发备用口型，缺分析时由既有说话状态降级。Pet 复用角色范围行为事件，麦克风仍只供录音/粒子。离线模型库按叶瑄、司岚、路辰、艾因、罗夏归档，客户端单层模型路径不变；无新 UI 或跨端业务合同。见 [播音](live2d-playback.md) 与 [模型恢复](hlr-recovery-workflow.md)。
-
-2026-10-18：TokenSetupForm 与 ConnectionSettingsPage 共用 shared/api/connectionUrls.ts，
-默认 WS 地址随 HTTP 编辑更新（HTTPS→WSS），自定义独立 WS 地址保留。连接设置保存后重读
-有效配置并自动重连；Ribbon 只订阅 wsClient，hello_ack 成功后才隐藏角标。中英文提示明确为
-后端实时推送连接；不新增业务状态或移动端设置。真实云端验收见远程连接工单。
-
-2026-10-11：Room 编辑面板新增 MotionPreview，复用当前窗口 MotionLibrary，关闭恢复自动演出。
-支持五个真实 UAL 动作，截图与边界见 [导入报告](motion-assets/tv-ual-import.md)。头像启动/连接恢复
-流程见 [头像恢复](avatar-startup-recovery.md)。无后端/手机新 UI 或协议。
-
-
-> 【轻修记录 2026-12-02】本篇头部的 dated 施工记录段（原第 24-143 行）已整段移出，本篇只保留现行正文；移出内容曾归档于 docs/history/frontend-structure-head-records.md，该归档件已随同日删除审计移出当前树，原文可由 git 历史找回。
+> 本篇口径（2026-12-04 整理）：只记现行结构——窗口、组件、状态所有权与前端变更规则。头部与尾部的 dated 施工/验收记录已按删除口径移除（原文可由 git 历史找回）；功能与接口细节见 [backend-integration.md](backend-integration.md) 与各模块文档包（docs/modules/）。
 
 ## 入口
 
@@ -31,7 +9,7 @@ hl/big/sm 经 AST 转为样式，代码块不解析这些标签。流中继续�
 1. 引入全局样式 `src/shared/theme/globals.css`。
 2. `await initUIPrefs()`——渲染前必须等待，见下方「uiPreferences」。
 3. 调用 `initTheme()`（不等待）应用当前主题，随后调用 `avatarStore.init()` 读取本地头像配置。
-4. 默认渲染 `<ChatWindow />`；主 view 内按本地状态叠加 Activity / Toy / Room，独立 Webview
+4. 默认渲染 `<ChatWindow />`（`src/features/app/ChatWindow.tsx`，应用编排壳 `src/features/app/AppRoot.tsx` 持有主聊天与 Room/Toy 覆盖页、来电事件与引导门 `src/features/onboarding/`）；主 view 内按本地状态叠加 Activity / Toy / Room，独立 Webview
    则按 query 参数渲染 Pet / PresenceNag / DiaryDetail / DesignSatellite。
 
 入口按 query 参数选择 view：默认渲染聊天窗口，`?window=pet` 渲染独立 `PetWindow`，
@@ -81,13 +59,14 @@ activity / toy / presence-nag）是独立 webview，没有共享的 JS 单例，
 
 ## ChatWindow
 
-文件：`src/windows/chat/ChatWindow.tsx`
+文件：`src/features/app/ChatWindow.tsx`
 
 相关组件：
 
 ```text
+src/features/app/
+└── ChatWindow.tsx                     # 应用级编排状态与聊天布局壳
 src/windows/chat/
-├── ChatWindow.tsx                     # 应用级编排状态与聊天布局壳
 └── components/
     ├── ChatShellAtoms.tsx             # Sidebar 分隔条与视频背景壳组件
     └── preferences/                   # 偏好浮层及其内嵌设置组件
@@ -293,7 +272,7 @@ src/windows/toy/
 - 滚到顶时懒加载更早一天，保持滚动位置不跳。
 - 用户发送时调用 `sendChat()`。
 - `chatReconciliation.ts` 在后台区分执行状态与正文可用性。聊天刷新显示真实历史；completed 缺正文时补读近期历史并保留已加载的早期对话。只有明确未执行且有本地草稿时提供重试。
-- `chatReceiptPolling.ts` 管理 90 秒有界查询、指数退避、独立截止计时及迟到结果失效；`shared/api/backend.ts` 合并在途回执读取，支持时通过 Web Locks 跨 WebView 协调。ChatWindow 在角色/连接配置变化时重挂载 ChatPanel，清除旧查询。详见 [对账契约](chat-correlation.md)。
+- `chatReceiptPolling.ts` 管理 90 秒有界查询、指数退避、独立截止计时及迟到结果失效；`shared/api/backend.ts` 合并在途回执读取，支持时通过 Web Locks 跨 WebView 协调。ChatWindow 在角色/连接配置变化时重挂载 ChatPanel，清除旧查询。详见 [对账契约](contracts/chat-correlation.md)。
 - 订阅 WS `channel_message` / `message_segments`，优先按 assistant `msg_id` 与 HTTP 回复对账；content hash 只作为旧后端或异常路径 fallback。
 - live `channel_message` / HTTP 回包与 `/chat-log/{date}` 历史可带 `artifacts[]`；ChatPanel 经 `chatHistory.ts` 在首条气泡恢复文件卡，兼容纯文件回合；启动和翻页复用该投影。下载/预览经 Tauri Bearer，不新增 WS 帧。
 - `message_segments` 只更新同 `msg_id` 的既有气泡，不单独追加消息；提前到达时暂存，使用 5 分钟 TTL 和 50 条上限。
@@ -808,7 +787,7 @@ scene scheduler over `TransformController`, and DPI-aware page/component edge
   `timeline` owns telemetry. The host keeps the default shell intact for
   builtin-default; the fixture uses separate primitive portals rather than moving
   complete Flow/Garden/Diary panels and now attaches all three Status child ids.
-  See `docs/brief-63-freeform-primitives.md`.
+  原详见 `docs/brief-63-freeform-primitives.md`（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 ## Diary sync settings (Brief 171)
 
@@ -834,10 +813,10 @@ therefore cannot reconstruct, confirm, resume, or run a browser task from stale 
 
 ## 桌面聊天交互修复（2026-09-10，partial）
 
-实现与跨仓边界见 `docs/chat-usability-2026-09-10.md`（本目录中为同名文档）。聊天/上传使用 600 秒总等待与 15 秒连接预算；桌宠创建/销毁采用 async command；子页面懒加载独立 Suspense。
+实现与跨仓边界原见 `docs/chat-usability-2026-09-10.md`（已随 2026-12-02 删除审计移出当前树，git 历史可查）。聊天/上传使用 600 秒总等待与 15 秒连接预算；桌宠创建/销毁采用 async command；子页面懒加载独立 Suspense。
 界面新增不透明度、情绪色条/标签开关；附件先暂存后发送，用户与角色均可引用。真实窗口/慢请求验收及历史引用恢复仍 open；跨仓总账同步待后端仓处理。
 
-聊天区域透明度由 applyChatRegionOpacity 处理 ReactNode；保存隐藏顶部栏时 false/null 区域保持隐藏，不访问 props。启动回归与真实 Tauri 复验见 docs/chat-usability-2026-09-10.md（2026-09-10 修复）。
+聊天区域透明度由 applyChatRegionOpacity 处理 ReactNode；保存隐藏顶部栏时 false/null 区域保持隐藏，不访问 props。启动回归与真实 Tauri 复验原见 docs/chat-usability-2026-09-10.md（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 ## 通话与聊天修复（2026-09-11，partial）
 
 RoomWindow.css 负责视频通话环境光、状态波形、玻璃控件和减少动画偏好；
@@ -846,28 +825,20 @@ CallSettingsPage 将 3D/Live2D 显式分类，Live2DSettingsSection 的 modelOnl
 ChatPanel 流式入口使用单聊范围过滤，首个可见段落到达后关闭加载占位；
 TurnReasoningPanel 不再限制 640px。输入区基于容器宽度换行，隐藏文本滚动条，
 LayoutHost 窄窗侧栏改为浮层，偏好 Grid 从顶部排列。
-验收记录见 `docs/client-fixes-2026-09-11.md`，真实 Tauri/手机验收 open。
+验收记录原见 `docs/client-fixes-2026-09-11.md`（已随 2026-12-02 删除审计移出当前树，git 历史可查），真实 Tauri/手机验收 open。
 
 ## 桌宠与输入栏（2026-09-12）
 桌宠使用 petDialogue 将最终消息按视频通话规则分段排队；聊天输入栏移除快捷键提示。
 输入快捷键不变；真实窗口/语音验收 open，见 pet-window-reference.md。
 
 ## 工具链与动作旁白（2026-09-12，partial）
-新增 tool_activity WS 展示事件；字段为 event_id、chain_id、char_id、source=reality、
-origin=chat|autonomy、tool_name、status、ts。status 为 running/success/error/unknown/pending_confirmation。
-无 ack、不进发言/TTS、不携带参数结果；ChatPanel 按角色过滤、按调用去重、同链连接。
-历史 /chat-log 增加可选 entry_kind=narration 和 tool_activity；近期工具回执复用既有 30 条 action_trace，
-与同 event_id 旧旁白对账。设置 chat.toolActivityVisible 仅控制本地展示，默认 true。
-实现、验证及原生/手机 open 边界见 docs/tool-activity-2026-09-12.md（本文在 docs 时为同目录）。
+
+内容与 [backend-integration.md](backend-integration.md) 同名节重复，本节已于 2026-12-04 整理删除，正文以该篇为准。
 
 
 ## 按需截图三端接入（2026-09-12，partial）
 
-详见仓库 `docs/screen-observation-2026-09-12.md`。后端 `observe_user_screen` 通过独立 HTTP poll/result 请求活跃电脑或手机的新截图，UUID/凭据绑定、20 秒 TTL、30 秒设备新鲜度和本地授权均参与门控；图像只在内存中处理。
-
-管理面提供全局开关、effective state 与 `/perception/screen/status` 无正文观测；电脑视觉观察页、手机系统配置页各有独立本地授权，默认关闭。全局开启时自主工具继承启用，显式工具禁用优先；角色消息继续走原通知/免打扰链路。桌面 IPC 新增可选 onDemandEnabled；手机使用专用 screen_observation 通道与无障碍 worker，不改 mobile poll/ack/relay。
-
-实现及构建/定向测试通过，真实双设备、锁屏、OEM 后台及 VLM/消息联合验收保持 open。管理面既有国际化测试 3 项失败保持 open，详见施工记录，不能将静态检查作为真实设备验收。
+内容与 [backend-integration.md](backend-integration.md) 同名节重复，本节已于 2026-12-04 整理删除，正文以该篇为准。
 
 ## 截图设置位置与样式修正（2026-09-12，partial）
 
@@ -880,7 +851,7 @@ origin=chat|autonomy、tool_name、status、ts。status 为 running/success/erro
 ChatPanel 的发送/附件/wake 共用 queueHttpReply、ChatReplyFallbacks、ChatRequests 和 httpReplyIdentity。
 每条本地请求独立等待；loading 从 pending 与空流等待派生。不改变 HTTP/WS/IPC 字段或后端权限。
 UI 仍按段显示多个气泡，每条完整回复一个思考入口。历史 hash 退役与完整 reconciler 仍 open。
-实施细节见 chat-correlation.md，验证与待办见 ../cc-tasks/2026-09-17-audit-work-orders.md。
+实施细节见 [contracts/chat-correlation.md](contracts/chat-correlation.md)，验证与待办原见 ../cc-tasks/2026-09-17-audit-work-orders.md（已随删除审计移出当前树，git 历史可查）。
 
 ## Room TV screen expressions (2026-10-10)
 
@@ -898,7 +869,7 @@ Room then runs Idle Mixer -> external motion Mixer -> performer -> matrices -> s
 Head axes are calibrated from the loaded pose; speech amplitude is smoothed;
 breath/shoulder offsets remain bounded. Idle models retain the authored pose.
 P1/P2 now adds a Pet Idle Mixer and independent PNG driver; see the update below. GLB remains unchanged.
-See `cc-tasks/2026-10-10-tv-idle-motion-audit.md` (relative to repository root).
+原审计单 `cc-tasks/2026-10-10-tv-idle-motion-audit.md` 已随删除审计移出当前树，git 历史可查。
 
 ### GLB 聊天行为与屏幕
 
@@ -924,7 +895,7 @@ Room 通过临时 URL roomToon=1 和 TV v02/v03 白名单进入独立 RoomToonVa
 选择性 UnrealBloomPass、unlit 渐变背景及假接触阴影。默认仍用 GradeRenderer。
 无跨端影响，不新增落盘设置或通信合同。真实 v03 浏览器对比已保存；
 真实 Tauri、v02、动态动作、复杂地面和 GPU 性能验收 open。
-详见 docs/room-toon-validation.md（docs 内对应 room-toon-validation.md）。
+原验证记录 docs/room-toon-validation.md 已随 2026-12-02 删除审计移出当前树，git 历史可查。
 
 ## Room TV 赛璐璐与预设（2026-10-12，partial）
 
@@ -939,7 +910,7 @@ main capability 仅新增标题栏需要的 start-dragging、minimize、toggle-m
 标题栏支持拖动与双击最大化，resize 同步还原图标；内容容器约束 fixed overlay，Room/Toy/Dream/引导和错误页面在标题栏下方。
 独立 Pet/日记/来电/satellite 保留原窗口装饰；无 REST/WS、后端或手机设置变更，无跨端影响。
 真实 Windows 置顶遮挡、拖动/双击、边缘缩放、Win+方向键贴靠与发行包验收仍 open；自绘最大化按钮未实现原生悬停 Snap Layout 菜单。
-工单见 window-pin-2026-10-13.md。
+原工单 window-pin-2026-10-13.md 已随 2026-12-02 删除审计移出当前树，git 历史可查。
 
 ## Live2D 原生表情与动作预览（2026-10-17）
 
@@ -953,7 +924,7 @@ Live2D 编辑模式除调色外，增加 `Live2DPerformancePanel`，复用现有
 
 背景扫描/读取由 live2d_backgrounds.rs 提供有界本地 IPC，backgroundAssets.ts 只提供数据；设置页复用已有 Row/SliderNum/PrefAtoms，背景两个下拉同宽对齐，无刷新按钮，进入/打开下拉自动扫描。Live2DLayoutPanel 复用 Room 控件，未新增背景选择组件。背景纹理由实例独占，布局变化不重复读取图片。
 
-无 REST/WS、后端管理或手机契约变更，无跨端影响；详见 cc-tasks/2026-10-24-live2d-clarity.md。真实 Windows 双窗口/多显示器、设备 GPU 与发行包验收仍 open。
+无 REST/WS、后端管理或手机契约变更，无跨端影响；原详单 cc-tasks/2026-10-24-live2d-clarity.md 已随删除审计移出当前树，git 历史可查。真实 Windows 双窗口/多显示器、设备 GPU 与发行包验收仍 open。
 
 ## 桌宠侧边气泡与逐段口型（2026-10-27）
 
@@ -985,12 +956,7 @@ PetTextPresentation 仅在 PetStage 子树提供当前段的文本租约；Chara
 
 ## 2026-11-27：单轮删除与服务端停止
 
-Reality 聊天新增 Session-scoped `/conversation/state`、精确 turn delete 与 execution/request stop；WS `conversation_changed` 只做无正文 revision 提示。前台 2s state 补校准独立于原 ACK/seq/history_index，删除按 canonical turn_id 屏蔽迟到 history/WS/HTTP，恢复重读已加载旧日页。停止只保留安全已见前缀为显示记录，不写普通记忆，不保证上游停止计费或撤回已完成工具动作。
-
-桌面 `shared/api/conversation.ts` → allowlisted Tauri `conversation_request`；右键确认删除，输入区停止与独立删除记录列表/详情/恢复/repair。`chat.recovery` 为 desktop profile 专用，手机 profile 不含。手机 `ConversationControl` → BackendClient，长按确认删除、输入区停止，仍 final-only WS，无恢复 API/UI。权限、归档、失败与 CAS 状态以后端为真；没有新增本地能力开关。
-
-观测：后端 executions/state/mutations 与 desktop archive。自动化覆盖 scoped 请求、真实取消、迟到/重连过滤、长按菜单；desktop 隔离组件浏览器验收不等于 native/双设备/真实模型验收。未安装新包、未生产部署。旧无可靠来源的 facts/identity 不做猜测批量删除，恢复向量待既有 missing-projection 修复，Dossier 源恢复后需重算。
-
+内容与 [backend-integration.md](backend-integration.md) 同名节重复，本节已于 2026-12-04 整理删除，正文以该篇为准。
 
 ## 2026-11-28：右键菜单与删除归档入口修正
 
