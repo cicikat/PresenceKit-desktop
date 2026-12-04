@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from '../../../shared/ui/UIKit';
 import { wsClient } from '../../../shared/api/ws';
 import type { ConnectionState } from '../../../shared/api/types';
-import { DreamEntryButton } from '../../../features/dream';
+import { DreamEntryButton } from '../../../shared/dream/DreamEntryButton';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { getDayNight, subscribe as subscribeTheme, toggleDayNight } from '../../../shared/theme/registry';
 import { useI18n } from '../../../shared/i18n';

@@ -125,6 +125,12 @@ for (const file of files) {
   lines.forEach((line, i) => {
     for (const match of line.matchAll(IMPORT_RE)) {
       const spec = match[1];
+      const resolvedTarget = spec.startsWith('.')
+        ? toPosix(relative(REPO_ROOT, resolve(dirname(file), spec)))
+        : spec;
+      if (resolvedTarget.startsWith('src/features/') || /(?:^|\/)features\//.test(resolvedTarget)) {
+        failures.push(`${rel}:${i + 1}: lower layer imports feature composition '${spec}'; move reusable code to src/shared/`);
+      }
       let targetWindow = null;
       if (spec.startsWith('.')) {
         const resolved = resolve(dirname(file), spec);
@@ -153,6 +159,6 @@ if (failures.length > 0) {
   process.exit(1);
 } else {
   console.log(
-    `check:structure OK — ${files.length} source files within ceilings (default ${DEFAULT_LIMIT} lines), zero cross-window or shared-to-window imports.`,
+    `check:structure OK — ${files.length} source files within ceilings (default ${DEFAULT_LIMIT} lines), zero cross-window, shared-to-window, or lower-layer-to-feature imports.`,
   );
 }
