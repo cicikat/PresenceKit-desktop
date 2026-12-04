@@ -130,6 +130,8 @@ export interface ReplyToPayload {
   text: string;
   ts: number;
   message_id?: string;
+  focus_text?: string;
+  segment_index?: number;
 }
 
 // /chat-log entry 的结构化引用 sidecar（引用回复彻底解法第一步）：后端在
@@ -140,6 +142,8 @@ export interface ChatLogReplyTo {
   text: string;
   ts: number;
   message_id?: string;
+  focus_text?: string;
+  segment_index?: number;
   author?: 'user' | 'assistant';
   verification_status: 'verified' | 'unverified' | 'unavailable';
 }

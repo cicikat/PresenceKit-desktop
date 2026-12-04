@@ -1,3 +1,4 @@
+import type { ReplyQuote } from '../replyFocus';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 import type { AvatarConfig } from '../../../shared/avatars/store';
 import type { VoiceInputHandle } from '../../../shared/voice/useVoiceInput';
@@ -95,11 +96,11 @@ interface Context {
   pasteAttachments: (files: File[]) => Promise<void>;
   rawSetMessages: Dispatch<SetStateAction<ChatMsg[]>>;
   refreshHistory: RefObject<() => void>;
-  replyTarget: { text: string; time: number; messageId?: string; };
+  replyTarget: ReplyQuote;
   retireStoppedRequest: (requestId: string) => void;
   setAttachments: Dispatch<SetStateAction<DraftAttachment[]>>;
   setDraftError: Dispatch<SetStateAction<string>>;
-  setReplyTarget: Dispatch<SetStateAction<{ text: string; time: number; messageId?: string; }>>;
+  setReplyTarget: Dispatch<SetStateAction<ReplyQuote>>;
   setShowAttachMenu: Dispatch<SetStateAction<boolean>>;
   setStopButtonMount: Dispatch<SetStateAction<HTMLSpanElement>>;
   showAttachMenu: boolean;

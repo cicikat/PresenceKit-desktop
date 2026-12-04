@@ -1,6 +1,6 @@
 // Single-message bubble (extracted from ChatPanel.tsx, Phase 2).
 import { GeneratedImage } from './GeneratedImage';
-import { memo } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { Tag, Icon } from '../../../shared/ui/UIKit';
 import { VoiceMessageBar } from '../../../shared/voice/VoiceMessageBar';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
@@ -12,7 +12,27 @@ import { BreathingAvatar, ChatAvatar } from './ChatAvatar';
 import { renderStreamingContent } from './renderStreamingContent';
 import { iconForFilename, truncateForPreview } from '../chatPanelUtils';
 
+function useBubbleLongPress(msg: any, onOpen: any) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const cancel = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
+  useEffect(() => cancel, []);
+  return {
+    onPointerDown: (event: any) => {
+      if (!['touch', 'pen'].includes(event.pointerType)) return;
+      cancel();
+      start.current = { x: event.clientX, y: event.clientY };
+      timer.current = setTimeout(() => onOpen?.(msg, event.clientX, event.clientY), 500);
+    },
+    onPointerMove: (event: any) => {
+      if (start.current && Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > 8) cancel();
+    },
+    onPointerUp: cancel, onPointerCancel: cancel, onPointerLeave: cancel,
+  };
+}
+
 export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDataUrl, youVisible, assistantFontSize, userFontSize, ttsEnabled, showEmotionAccent, showEmotionLabel, chatOpacity = 1, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact }: any) {
+  const longPress = useBubbleLongPress(msg, onBubbleContextMenu);
   const { t } = useI18n();
   const fromUser = msg.role === 'user';
   const hue = msg.moodHue ?? currentHue;
@@ -54,12 +74,12 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
     const attachNote = isAttachment ? (attachmentMatch![2] ?? '') : '';
 
     return (
-      <div onContextMenu={e => { e.preventDefault(); onBubbleContextMenu?.(msg, e.clientX, e.clientY); }} style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: youVisible ? 8 : 0, padding: '8px 0' }}>
+      <div {...longPress} onContextMenu={e => { e.preventDefault(); onBubbleContextMenu?.(msg, e.clientX, e.clientY); }} style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: youVisible ? 8 : 0, padding: '8px 0' }}>
         <div style={{ maxWidth: '78%' }}>
           <div className="mono" style={{ fontSize: chatThemeFontSize(9.5), letterSpacing: 1.4, color: 'var(--ink-3)', textAlign: 'right', marginBottom: 4 }}>
             YOU · {time}
           </div>
-          {msg.replyTo && <div className="chat-sent-quote">{truncateForPreview(msg.replyTo.text, 200)}</div>}
+          {msg.replyTo && <div className="chat-sent-quote">{truncateForPreview((msg.replyTo.focusText ?? msg.replyTo.text), 200)}</div>}
           <div style={{
             padding: '10px 14px',
             background: `color-mix(in srgb, var(--ink) ${chatOpacity * 100}%, transparent)`, color: 'var(--paper)',
@@ -99,7 +119,7 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
   }
 
   return (
-    <div style={{ display: 'flex', gap: 10, padding: '8px 0', alignItems: 'flex-start' }}>
+    <div {...longPress} onContextMenu={e => { if (!e.defaultPrevented) { e.preventDefault(); onBubbleContextMenu?.(msg, e.clientX, e.clientY); } }} style={{ display: 'flex', gap: 10, padding: '8px 0', alignItems: 'flex-start' }}>
       <div style={{ paddingTop: 14, flexShrink: 0 }}>
         {herDataUrl ? (
           <img src={herDataUrl} style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover' }} />
