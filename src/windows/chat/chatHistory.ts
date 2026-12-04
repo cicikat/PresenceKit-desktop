@@ -1,3 +1,4 @@
+import type { ReplyQuote } from './replyFocus';
 import type { ChatArtifactPayload, ChatLogEntry } from '../../shared/api/types';
 import { normalizeChatArtifacts } from '../../shared/api/chatArtifacts';
 import { splitReplyParagraphs } from './replyParagraphs';
@@ -14,11 +15,11 @@ export function historyAssistantParts(entry: ChatLogEntry): { text: string; arti
 // shape used by the sent-quote UI ({ text, time(ms), messageId? }). The entry
 // body (`user`) is already clean text; quotes are never parsed out of it.
 // Entries without a sidecar (older history) yield undefined.
-export function historyReplyTo(entry: ChatLogEntry): { text: string; time: number; messageId?: string } | undefined {
+export function historyReplyTo(entry: ChatLogEntry): ReplyQuote | undefined {
   const replyTo = entry.reply_to;
   if (!replyTo || typeof replyTo.text !== 'string' || !replyTo.text) return undefined;
   const time = typeof replyTo.ts === 'number' && Number.isFinite(replyTo.ts) ? replyTo.ts * 1000 : 0;
-  return { text: replyTo.text, time, ...(replyTo.message_id ? { messageId: replyTo.message_id } : {}) };
+  return { text: replyTo.focus_text || replyTo.text, time, ...(replyTo.message_id ? { messageId: replyTo.message_id } : {}), ...(replyTo.focus_text ? { focusText: replyTo.focus_text } : {}), ...(replyTo.segment_index !== undefined ? { segmentIndex: replyTo.segment_index } : {}) };
 }
 
 // Legacy servers may include a writer footer on an unanswered history row.

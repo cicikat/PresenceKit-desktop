@@ -48,7 +48,7 @@ export function ChatComposerBar(props: any) {
               fontSize: chatThemeFontSize(11.5), color: 'var(--ink-3)',
               overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
             }}>
-              {truncateForPreview(replyTarget.text)}
+              {truncateForPreview((replyTarget.focusText ?? replyTarget.text))}
             </div>
             <button onClick={() => setReplyTarget(null)} title={t('chat.replyPreview.cancel')} aria-label={t('chat.replyPreview.cancel')} style={{
               background: 'transparent', border: 'none', cursor: 'pointer',

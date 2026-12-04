@@ -1,5 +1,6 @@
 
 
+import { replyFromBubble, type ReplyQuote } from '../replyFocus';
 import { type ChatMsg } from '../chatPanelUtils';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -18,17 +19,18 @@ import { type DraftAttachment } from '../draftAttachments';
 
 interface Context {
   t: ReturnType<typeof useI18n>['t'];
+  messages: ChatMsg[];
 }
 
-export function useChatDraftState({ t }: Context) {
-  const [ctxMenu, setCtxMenu] = useState<{ msg: ChatMsg; x: number; y: number } | null>(null);
+export function useChatDraftState({ t, messages }: Context) {
+  const [ctxMenu, setCtxMenu] = useState<{ msg: ChatMsg; x: number; y: number; quote?: ReplyQuote } | null>(null);
   const [attachments, setAttachments] = useState<DraftAttachment[]>([]);
   const attachmentsRef = useRef(attachments);
   attachmentsRef.current = attachments;
   const [draftError, setDraftError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const preparingRef = useRef(false);
-  const [replyTarget, setReplyTarget] = useState<{ text: string; time: number; messageId?: string } | null>(null);
+  const [replyTarget, setReplyTarget] = useState<ReplyQuote | null>(null);
   const [artifactPreview, setArtifactPreview] = useState<{ filename: string; html: string } | null>(null);
   const [artifactNotice, setArtifactNotice] = useState<string | null>(null);
 
@@ -52,14 +54,13 @@ export function useChatDraftState({ t }: Context) {
   }, [artifactPreview]);
 
   const onBubbleContextMenu = useCallback((msg: ChatMsg, x: number, y: number) => {
-    setCtxMenu({ msg, x, y });
-  }, []);
+    setCtxMenu({ msg, x, y, quote: replyFromBubble(msg, messages) });
+  }, [messages]);
 
   const onReplyToMsg = useCallback((msg: ChatMsg) => {
-    const text = msg.segmentedContent ?? msg.text;
-    setReplyTarget({ text: msg.role === 'assistant' ? text : normalizeChatDisplayText(text), time: msg.time, messageId: msg.turnId && (msg.role === 'user' || msg.role === 'assistant') ? `${msg.turnId}:${msg.role}` : undefined });
+    setReplyTarget(ctxMenu?.msg.id === msg.id && ctxMenu.quote ? ctxMenu.quote : replyFromBubble(msg, messages));
     setCtxMenu(null);
-  }, []);
+  }, [ctxMenu, messages]);
 
   const onCopyMsg = useCallback((msg: ChatMsg) => {
     const raw = msg.segmentedContent ?? msg.text;

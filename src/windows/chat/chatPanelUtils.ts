@@ -1,3 +1,4 @@
+import type { ReplyQuote } from './replyFocus';
 // Pure conversions, message types and small helpers extracted from
 // ChatPanel.tsx (Phase 2). No React / no side effects beyond newId().
 import { type CSSProperties } from 'react';
@@ -92,11 +93,11 @@ export interface ChatMsg {
   quotaExhausted?: boolean;
   replyAvailability?: ReplyAvailability;
   replyIdentity?: ReplyIdentity;
-  retryDraft?: { text: string; attachments: DraftAttachment[]; quote?: { text: string; time: number; messageId?: string } };
+  retryDraft?: { text: string; attachments: DraftAttachment[]; quote?: ReplyQuote };
   text: string;
   time: number;
   speakerId?: string; // char_id; absent = owner (right bubble)
-  replyTo?: { text: string; time: number; messageId?: string };
+  replyTo?: ReplyQuote;
   moodHue?: number;
   moodLabel?: string;
   deleted?: string;

@@ -1,6 +1,7 @@
+import { replyPayload, type ReplyQuote } from '../replyFocus';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 
-import { describeDreamBlockedChat, newId, truncateForReplyTo, MAX_WS_MSG_ID_MAPPINGS, type ChatMsg } from '../chatPanelUtils';
+import { describeDreamBlockedChat, newId, MAX_WS_MSG_ID_MAPPINGS, type ChatMsg } from '../chatPanelUtils';
 
 import { useEffect, useRef } from 'react';
 
@@ -38,11 +39,11 @@ interface Context {
   preparingRef: RefObject<boolean>;
   attachments: DraftAttachment[];
   replacedRequests: RefObject<Map<string, string>>;
-  replyTarget: { text: string; time: number; messageId?: string; };
+  replyTarget: ReplyQuote;
   chatRequests: ChatRequests;
   receiptPolling: RefObject<ChatReceiptPolling>;
   replyFallbacks: ChatReplyFallbacks<{ reply: string; msgId?: string; canonicalTurnId?: string; normalizedHash: string; artifacts?: ChatArtifactPayload[]; token: ChatRequestToken; }>;
-  setReplyTarget: Dispatch<SetStateAction<{ text: string; time: number; messageId?: string; }>>;
+  setReplyTarget: Dispatch<SetStateAction<ReplyQuote>>;
   setMessages: (update: React.SetStateAction<ChatMsg[]>) => void;
   canonicalRequests: RefObject<Map<string, string>>;
   bindHttpReply: (response: { msg_id?: string; turn_id?: string; }) => { msgId?: string; canonicalTurnId?: string; localIds: readonly string[]; supersededLocalIds: readonly string[]; fromHistory: boolean; };
@@ -95,7 +96,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     }
     if (chatRequests.size > 1) replyFallbacks.disableLegacySendMatching();
     const replyTo = quote
-      ? { text: truncateForReplyTo(quote.text), ts: quote.time / 1000, message_id: quote.messageId }
+      ? replyPayload(quote)
       : undefined;
     if (!retry) { setInput(''); setReplyTarget(null); }
     setMessages(m => retry
@@ -174,7 +175,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     try {
       // 引用只走结构化 reply_to（与普通发送同契约），message 保持用户纯净正文。
       const replyTo = quote
-        ? { text: truncateForReplyTo(quote.text), ts: quote.time / 1000, message_id: quote.messageId }
+        ? replyPayload(quote)
         : undefined;
       if (!await rememberPending(userId) || !chatRequests.isCurrent(token)) return;
       const resp = await uploadDocument(submitted.map(({ filePath, filename, dataB64 }) => ({ filePath, filename, dataB64 })), userMessage, userId, replyTo);

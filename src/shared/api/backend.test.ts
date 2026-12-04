@@ -117,7 +117,7 @@ describe('chat transport compatibility', () => {
 
   it('forwards a structured replyTo on upload without splicing it into the message', async () => {
     invokeGated.mockReset(); invokeGated.mockResolvedValue({ reply: 'ok' });
-    const replyTo = { text: 'quoted text', ts: 456, message_id: 'msg-9' };
+    const replyTo = { text: 'quoted text', ts: 456, message_id: 'msg-9', focus_text: 'selected bubble', segment_index: 1 };
     await uploadDocument('photo.png', 'clean caption', 'req-1', replyTo);
     expect(invokeGated).toHaveBeenLastCalledWith('upload_document', {
       filePath: 'photo.png', message: 'clean caption', requestId: 'req-1', replyTo,

@@ -124,7 +124,7 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
 
   // cc-tasks/36：右键引用回复。ctxMenu 是当前打开的气泡右键菜单（全局单例，避免多开）；
   // replyTarget 是待发送的引用态，text 为展示用原文、time 为该消息的整条时间戳（毫秒）。
-  const { preparingRef, attachments, replyTarget, setReplyTarget, setDraftError, setAttachments, attachmentsRef, setPreparing, artifactNotice, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, preparing, artifactPreview, setArtifactPreview, ctxMenu, onReplyToMsg, setCtxMenu, onCopyMsg, draftError } = useChatDraftState({ t });
+  const { preparingRef, attachments, replyTarget, setReplyTarget, setDraftError, setAttachments, attachmentsRef, setPreparing, artifactNotice, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, preparing, artifactPreview, setArtifactPreview, ctxMenu, onReplyToMsg, setCtxMenu, onCopyMsg, draftError } = useChatDraftState({ t, messages });
 
   const { ttsAutoPlayRef, ttsEnabledRef, ttsEnabled, handleMicClick, voice } = useChatVoice({ setInput });
 

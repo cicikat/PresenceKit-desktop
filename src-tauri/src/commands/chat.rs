@@ -4,12 +4,33 @@ use crate::*;
 
 // cc-tasks/36：右键引用回复。与后端 Emerald-presence Brief 98 §2 的 reply_to 契约对齐，
 // ts 为 epoch 秒；旧后端忽略未知字段，不需要单独降级处理。
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, serde::Serialize)]
 pub(crate) struct ReplyToPayload {
     text: String,
     ts: f64,
     #[serde(default)]
     message_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    focus_text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    segment_index: Option<u64>,
+}
+
+#[cfg(test)]
+mod reply_focus_tests {
+    use super::ReplyToPayload;
+
+    #[test]
+    fn ipc_quote_retains_focus_for_json_and_upload_serialization() {
+        let value = serde_json::json!({"text": "preview", "ts": 1.0,
+            "message_id": "turn:assistant", "focus_text": "second", "segment_index": 1});
+        let payload: ReplyToPayload = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(serde_json::json!(payload), value);
+        let old: ReplyToPayload = serde_json::from_value(serde_json::json!({"text":"old", "ts":1.0})).unwrap();
+        let wire = serde_json::json!(old);
+        assert!(wire.get("focus_text").is_none());
+        assert!(wire.get("segment_index").is_none());
+    }
 }
 
 #[tauri::command]
@@ -45,7 +66,7 @@ pub async fn send_chat(session_id: String, connection_key: String,
         body["video_observation_id"] = serde_json::json!(id);
     }
     if let Some(reply_to) = reply_to {
-        body["reply_to"] = serde_json::json!({ "text": reply_to.text, "ts": reply_to.ts, "message_id": reply_to.message_id });
+        body["reply_to"] = serde_json::json!(reply_to);
     }
 
     let request = session_request(&cfg, client.post(backend_url(&cfg, "/desktop/chat")), &session_id, &connection_key)?;
@@ -327,7 +348,7 @@ pub async fn upload_document(session_id: String, connection_key: String,
     // 引用回复彻底解法：引用走结构化 reply_to 表单字段（JSON），不再拼进 message 正文；
     // 与 send_chat 的 JSON body reply_to 同一契约形状 {text, ts, message_id}。
     if let Some(reply_to) = reply_to {
-        let payload = serde_json::json!({ "text": reply_to.text, "ts": reply_to.ts, "message_id": reply_to.message_id });
+        let payload = serde_json::json!(reply_to);
         form = form.text("reply_to", payload.to_string());
     }
     for item in files {
