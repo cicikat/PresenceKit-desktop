@@ -4,11 +4,12 @@
 // /settings/prompt-assets、/debug/user-hidden-state、/hardware/devices|connect、
 // /growth/…、/perception/visual-trace、/spend/…、/group/{id}/arbiter-trace|relations、
 // /memory/digest/{uid}、/debug/recall、
+// /vault/credentials、/vault/credentials/{id}、/vault/credentials/{id}/reveal、/vault/requests/{id}/cancel、
 // /activity/reading/…(5)、/activity/gomoku/…(5)、/activity/chess/…(5)、
 // /group/list|create|{id}|{id}/send|{id}/history|{id}/settings|{id}/roster(7)、
 // /system/meta-mode、/lorebook(4)、/jailbreak-entries(4)、/settings/tool-loop、
 // /settings/thinking、/dream/archive(2)、/chat/artifacts/{id}、/chat/artifacts/{id}/preview，
-// 共 58 个不同路径）均为字面量硬编码。
+// 共 62 个不同路径）均为字面量硬编码。
 // publisher.rs 另有 /sensor/realtime。后端路由变更时需手动同步这两个文件。
 mod actions;
 mod computer_use;
@@ -344,6 +345,7 @@ pub fn run() {
             commands::dream::patch_prompt_assets,
             commands::session::load_hidden_state_debug,
             commands::session::desktop_wake,
+            commands::vault::vault_list_credentials, commands::vault::vault_create_credential, commands::vault::vault_reveal_credential, commands::vault::vault_patch_credential, commands::vault::vault_delete_credential, commands::vault::vault_cancel_request,
             commands::avatar::get_character_avatar,
             commands::avatar::upload_character_avatar,
             commands::avatar::delete_character_avatar,

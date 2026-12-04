@@ -20,7 +20,7 @@ export const CHAT_PREFERENCE_TABS: ReadonlyArray<{
 
 // This documents placement only. Rendering stays explicit in PreferencesPanel.
 export const CHAT_PREFERENCE_SECTION_IDS: Readonly<Record<ChatPreferenceTab, readonly string[]>> = {
-  general: ['language', 'connection', 'adminPanelBridge', 'diarySync', 'visualPerception'],
+  general: ['language', 'connection', 'adminPanelBridge', 'diarySync', 'visualPerception', 'credentialVault'],
   interface: ['themes', 'chatHeader', 'layout', 'font', 'background', 'moodReactive', 'avatars', 'color', 'activityAppearance'],
   characterChat: ['currentCharacterStatus', 'reasoningDisplay', 'periodDate'],
   petInteraction: ['presencePopup', 'petVisualStyle', 'petMouse', 'petRoam', 'petRipple', 'playMode', 'desktopTts', 'call', 'coplay'],

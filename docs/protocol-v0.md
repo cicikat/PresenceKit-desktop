@@ -51,6 +51,7 @@ MCP 调用仍只在后端执行；桌面端只能收到不含远端工具细节�
 | `channel_message` | S→C | `content`、`msg_id`；可选 `source`、`char_id`、`round_id`、`sticker`、`artifacts[]` | 客户端立即回 `ack ok:true` |
 | `message_segments` | S→C | `content`、`segments`、`msg_id`；可选 `source`、`char_id` | 无；只更新已有气泡 |
 | `video_call_invite` | S→C | `invite_id`、`char_id`、`expires_in_seconds=10` | 独立置顶来电窗口；经 scoped HTTP 回传选择，不走 action ack |
+| `credential_request` | S→C | `credential_request`（请求单公开视图：`credential_request_id`、`label`、`kind`、`site_name`、`url`、`username`、`notes`、`sandbox_task_id`、`expires_at`、`status`）、`ts` | 无；主窗口弹高优先填写窗，保存/拒绝经 Tauri 代理走 `/vault/*` REST，不走 action ack |
 | `action` | S→C | `action`、`msg_id` | 执行完成后回 ack/nack |
 | `ack` | C→S | `msg_id`、`ok`；失败可带 `error` | 无 |
 | `ping` / `pong` | S→C / C→S | 无额外字段 | 无 |
@@ -67,6 +68,8 @@ MCP 调用仍只在后端执行；桌面端只能收到不含远端工具细节�
 `segments[]` 为 `{ type, text, perform? }`。`type` 是 `say | do | env | feel | narration`；`perform` 可选包含 `expression`、`intensity`、`head`、`posture`、`gaze`、`energy`，未知或非法字段忽略。
 
 `channel_message` 可额外带 `sticker` 与有界 `artifacts[]`（id/filename/mime/size/download_url，可预览时加 preview_url）。这不是新的消息类型或 desktop action；旧客户端忽略未知字段。正文与本机绝对路径不在 payload 内。下载/预览走 HTTP `GET /chat/artifacts/{id}` 与 `/preview`（chat scope），由 Tauri 带 Bearer，不在 WebView 里裸 GET。
+
+凭证保险箱填写请求（PR-4）：桌面主窗口收到 `credential_request` 后，`AppRoot` 校验请求单仍为 `pending` 且 `expires_at` 未过，才弹高优先填写窗并预填 `label`/`kind`/`site_name`/`url`/`username`/`notes`；载荷只含预填元数据，永不含秘密。用户点「保存并启用」经 Tauri `vault_create_credential` 代理 `POST /vault/credentials`（带 `credential_request_id`、`enabled=true`），点「拒绝」经 `vault_cancel_request` 代理 `POST /vault/requests/{id}/cancel`；失败在窗内显示，不静默。偏好面板「常规」页的密码保险箱分区经 `vault_list_credentials` / `vault_reveal_credential` / `vault_patch_credential` / `vault_delete_credential` 管理条目：列表默认掩码，明文只经 reveal 按需取回、只存组件状态，不落任何持久存储或日志。
 
 工单 266 来电：桌面主窗口收到 `video_call_invite` 后仅在固定会话角色匹配时创建独立置顶窗口。接通/拒绝经 Tauri 代理 `POST /video-call/invite/respond`（chat scope）；后端 10 秒超时返回 `unanswered`，迟到或重复回执为 409。接通进入原视频通话页，不自动开启摄像头/麦克风。主人点击挂断，经 `POST /video-call/invite/hangup` 回传一次，后端产生单次主动候选。手机端不处理此事件。
 

@@ -1,4 +1,4 @@
-import { startupMessages } from '../startupMessages';
+import { startupMessages } from '../startupMessages'; import { vaultMessages } from '../vaultMessages';
 import type { MessageKey } from './zh-CN';
 
 
@@ -18,7 +18,7 @@ export const enUS: Record<MessageKey, string> = {
   'chat.control.restored': 'Restored',
   'chat.control.restore': 'Restore',
   'chat.control.repair': 'Resume cleanup',
-  ...startupMessages['en-US'],
+  ...startupMessages['en-US'], ...vaultMessages['en-US'],
   'chat.send.sessionDenied': 'Chat permission is unavailable. Check connection authorization.',
   'chat.send.sessionUnavailable': 'Could not connect to this character. Please try again shortly.',
   'localFiles.title': "Local File Agent",
