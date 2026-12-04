@@ -16,6 +16,7 @@ import { mergeToolActivity, type ToolActivity } from '../../shared/api/toolActiv
 
 export interface MergeableMessage {
   id: string;
+  renderKey?: string;
   role: string;
   text?: string;
   time?: number;
@@ -27,6 +28,7 @@ export interface MergeableMessage {
   // unanswered turn's user bubble with its tool chains.
   userTurnId?: string;
   requestId?: string;
+  wsMsgId?: string;
   delivery?: string;
   replyIdentity?: { turn_id?: string };
   toolActivities?: ToolActivity[];
@@ -113,25 +115,50 @@ export interface HistoryMergeInput<T extends MergeableMessage> {
   // pending user bubble (whose local id is its request id) recognise that
   // history already absorbed its turn under a turn_id.
   knownRequestTurns?: ReadonlyMap<string, { turn_id?: string } | undefined>;
+  // ws msg_id -> canonical turn_id known from WS/HTTP aliases; lets live
+  // assistant bubbles without an attached turnId yet match history on refresh.
+  knownMsgTurns?: ReadonlyMap<string, string>;
 }
 
 export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryMergeInput<T>): T[] {
   const { previous, history } = input;
   const knownRequestTurns = input.knownRequestTurns ?? new Map<string, { turn_id?: string } | undefined>();
+  const knownMsgTurns = input.knownMsgTurns ?? new Map<string, string>();
   const result: T[] = [...history];
 
   const historyAssistantTurns = new Set<string>();
   const historyUserTurns = new Set<string>();
   const historyUserRequests = new Set<string>();
+  const historyUserIndexByRequest = new Map<string, number>();
+  const historyUserIndexByTurn = new Map<string, number>();
+  const historyAssistantIndicesByTurn = new Map<string, number[]>();
   let latestHistoryTime = 0;
-  for (const item of history) {
+  history.forEach((item, index) => {
     if (item.turnId) {
-      if (item.role === 'assistant') historyAssistantTurns.add(item.turnId);
-      if (item.role === 'user') historyUserTurns.add(item.turnId);
+      if (item.role === 'assistant') {
+        historyAssistantTurns.add(item.turnId);
+        const indices = historyAssistantIndicesByTurn.get(item.turnId) ?? [];
+        indices.push(index);
+        historyAssistantIndicesByTurn.set(item.turnId, indices);
+      }
+      if (item.role === 'user') {
+        historyUserTurns.add(item.turnId);
+        if (!historyUserIndexByTurn.has(item.turnId)) historyUserIndexByTurn.set(item.turnId, index);
+      }
     }
-    if (item.role === 'user' && item.requestId) historyUserRequests.add(item.requestId);
+    if (item.role === 'user' && item.requestId) {
+      historyUserRequests.add(item.requestId);
+      if (!historyUserIndexByRequest.has(item.requestId)) historyUserIndexByRequest.set(item.requestId, index);
+    }
     if (typeof item.time === 'number' && item.time > latestHistoryTime) latestHistoryTime = item.time;
-  }
+  });
+
+  const adoptRenderKey = (resultIndex: number | undefined, live: T) => {
+    if (resultIndex === undefined) return;
+    const target = result[resultIndex];
+    const key = live.renderKey ?? live.id;
+    if (!target.renderKey && key) result[resultIndex] = { ...target, renderKey: key };
+  };
 
   const historyIndexById = new Map<string, number>();
   result.forEach((item, index) => { if (!historyIndexById.has(item.id)) historyIndexById.set(item.id, index); });
@@ -168,16 +195,24 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
     placed.add(item.id);
   };
 
+  const adoptedAssistantCursor = new Map<string, number>();
+
   previous.forEach((pending, previousIndex) => {
     const existingIndex = historyIndexById.get(pending.id);
     if (existingIndex !== undefined) {
       // Same stable id already in history: fold any locally known tool
-      // activity into the authoritative copy instead of duplicating it.
+      // activity into the authoritative copy instead of duplicating it, and
+      // preserve any live renderKey across repeated background refreshes.
       const saved = result[existingIndex];
+      let next = saved;
+      if (pending.renderKey && !next.renderKey) {
+        next = { ...next, renderKey: pending.renderKey };
+      }
       if (pending.toolActivities?.length && saved !== pending) {
         const activities = pending.toolActivities.reduce(mergeToolActivity, saved.toolActivities ?? []);
-        result[existingIndex] = { ...saved, toolActivities: activities };
+        next = { ...next, toolActivities: activities };
       }
+      if (next !== saved) result[existingIndex] = next;
       return;
     }
 
@@ -205,19 +240,34 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
       return;
     }
 
-    if (pending.role === 'user' && pending.delivery && PENDING_DELIVERIES.has(pending.delivery)) {
-      const absorbed = historyUserRequests.has(pending.id)
-        || (pending.turnId !== undefined && historyUserTurns.has(pending.turnId))
-        || historyUserTurns.has(knownRequestTurns.get(pending.id)?.turn_id ?? pending.replyIdentity?.turn_id ?? '');
-      if (absorbed) return;
-      insertInCausalOrder(pending, previousIndex);
+    if (pending.role === 'user' && !pending.historyDate) {
+      const requestKey = pending.requestId ?? pending.id;
+      const resolvedTurn = pending.turnId ?? knownRequestTurns.get(pending.id)?.turn_id ?? pending.replyIdentity?.turn_id ?? '';
+      const absorbedIndex = historyUserIndexByRequest.get(requestKey)
+        ?? (pending.turnId !== undefined ? historyUserIndexByTurn.get(pending.turnId) : undefined)
+        ?? (resolvedTurn ? historyUserIndexByTurn.get(resolvedTurn) : undefined);
+      if (absorbedIndex !== undefined) {
+        adoptRenderKey(absorbedIndex, pending);
+        return;
+      }
+      if (pending.delivery && PENDING_DELIVERIES.has(pending.delivery)) {
+        insertInCausalOrder(pending, previousIndex);
+      }
       return;
     }
 
     if (pending.role === 'assistant' && !pending.historyDate) {
       // Live reply not yet absorbed by history. Replies whose turn history
-      // already carries are dropped to avoid duplicates.
-      if (pending.turnId && historyAssistantTurns.has(pending.turnId)) return;
+      // already carries are dropped to avoid duplicates, transferring their
+      // renderKey so absorbed bubbles do not remount.
+      const resolvedTurn = pending.turnId ?? (pending.wsMsgId ? knownMsgTurns.get(pending.wsMsgId) : undefined);
+      if (resolvedTurn && historyAssistantTurns.has(resolvedTurn)) {
+        const partIdx = adoptedAssistantCursor.get(resolvedTurn) ?? 0;
+        adoptedAssistantCursor.set(resolvedTurn, partIdx + 1);
+        const targetIndices = historyAssistantIndicesByTurn.get(resolvedTurn);
+        adoptRenderKey(targetIndices?.[partIdx], pending);
+        return;
+      }
       insertInCausalOrder(pending, previousIndex);
     }
     // Anything else (dividers, markers, settled bubbles) is history's job.

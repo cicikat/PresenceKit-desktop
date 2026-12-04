@@ -98,13 +98,14 @@ const init = useCallback(async (refreshOnly = false) => {
     const historyAssistantCount = msgs.filter(m => m.role === 'assistant').length;
     console.log('[chat] appendSource: history-replay | phase: init | assistantBubbles:', historyAssistantCount, '| totalMsgs:', msgs.length);
     const knownRequestTurns: ReadonlyMap<string, { turn_id?: string }> = new Map(ctx.recoveryIdentities.current);
+    const knownMsgTurns: ReadonlyMap<string, string> = new Map(ctx.canonicalTurnsRef.current);
     ctx.setMessages(previous => {
       const earlier = previous.filter(item => item.historyDate && retainedDates.has(item.historyDate));
       const history = earlier.length ? [...earlier, recentDivider, ...msgs] : [...msgs];
       if (noMore) history.unshift(previous.find(item => item.role === 'no_more') ?? topMarker);
       // 原位对账（Phase C.2）：未落盘气泡/工具/实时回复按因果序插回，
       // 已被历史覆盖的轮次不再尾部重推。规则见 chatHistoryMerge.ts。
-      return mergeHistoryMessages({ previous, history, knownRequestTurns });
+      return mergeHistoryMessages({ previous, history, knownRequestTurns, knownMsgTurns });
     });
 
     // Register canonical turn IDs and hashes for WS cross-path dedup.

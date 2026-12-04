@@ -174,4 +174,32 @@ describe('mergeHistoryMessages (absorption)', () => {
     const merged = mergeHistoryMessages({ previous: [asst('live-dup', { turnId: 't-1' })], history });
     expect(ids(merged)).toEqual(ids(history));
   });
+
+  it('preserves live renderKey across multiple refreshes for absorbed user and multi-part assistant bubbles', () => {
+    const liveUser = user('dc-req-1', { requestId: 'dc-req-1', delivery: 'completed', replyIdentity: { turn_id: 't-1' } });
+    const liveAsst0 = asst('m-live-0', { turnId: 't-1' });
+    const liveAsst1 = asst('m-live-1', { wsMsgId: 'ws-1' });
+
+    const history = [
+      user('hist:2026-12-04:turn:t-1:user:0', { turnId: 't-1', requestId: 'dc-req-1', historyDate: '2026-12-04' }),
+      asst('hist:2026-12-04:turn:t-1:assistant:0', { turnId: 't-1', historyDate: '2026-12-04' }),
+      asst('hist:2026-12-04:turn:t-1:assistant:1', { turnId: 't-1', historyDate: '2026-12-04' }),
+    ];
+
+    const firstRefresh = mergeHistoryMessages({
+      previous: [liveUser, liveAsst0, liveAsst1],
+      history,
+      knownMsgTurns: new Map([['ws-1', 't-1']]),
+    });
+    expect(ids(firstRefresh)).toEqual(ids(history));
+    expect(firstRefresh.map(m => m.renderKey)).toEqual(['dc-req-1', 'm-live-0', 'm-live-1']);
+
+    // Second refresh with fresh history entries must retain the adopted renderKey values.
+    const secondRefresh = mergeHistoryMessages({
+      previous: firstRefresh,
+      history: history.map(item => ({ ...item })),
+    });
+    expect(ids(secondRefresh)).toEqual(ids(history));
+    expect(secondRefresh.map(m => m.renderKey)).toEqual(['dc-req-1', 'm-live-0', 'm-live-1']);
+  });
 });

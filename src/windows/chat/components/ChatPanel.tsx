@@ -46,6 +46,7 @@ import { ChatReplyFallbacks } from '../chatReplyFallbacks';
 import { ChatRequests, type ChatRequestToken } from '../chatRequests';
 import { advanceChatRecovery, isTerminalDelivery, rememberChatRequest, type ChatDelivery, type ReplyAvailability, type ReplyIdentity } from '../chatReconciliation';
 import { ChatReceiptPolling } from '../chatReceiptPolling';
+import { insertLiveMessage } from '../liveMessageOrdering';
 
 // ── 历史加载状态 ─────────────────────────────────────────────────────────────
 
@@ -95,7 +96,9 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
       const id = `tool:${activity.chain_id}`;
       const chain = previous.find(item => item.id === id);
       if (chain) return previous.map(item => item.id === id ? { ...item, toolActivities: mergeToolActivity(item.toolActivities ?? [], activity) } : item);
-      return [...previous, { id, role: 'system', text: '', time: activity.ts * 1000, toolActivities: [activity] }];
+      return insertLiveMessage(previous, {
+        id, role: 'system', text: '', time: activity.ts * 1000, requestId: activity.request_id, toolActivities: [activity],
+      }, { requestId: activity.request_id, isToolChain: true });
     });
   }), [updateDelivery]);
   useEffect(() => {
@@ -154,7 +157,8 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
   // earlier so it can be reused by both the mount effect and the WS reconnect effect.
   // Route through a ref (kept in sync on every render, below) instead of a direct closure
   // reference to avoid a TDZ error in init's useCallback dependency array.
-  const scheduleAssistantSegmentsRef = useRef<((fullText: string, wsMsgId?: string, preGeneratedIds?: string[], sticker?: StickerPayload, canonicalTurnId?: string, artifacts?: ChatArtifactPayload[]) => void) | null>(null);
+  const scheduleAssistantSegmentsRef = useRef<((fullText: string, wsMsgId?: string, preGeneratedIds?: string[], sticker?: StickerPayload, canonicalTurnId?: string, artifacts?: ChatArtifactPayload[], requestId?: string) => void) | null>(null);
+  const flushPendingSegmentsRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (historyStatus.kind === 'loading') return;
@@ -233,9 +237,20 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
       for (const id of binding.supersededLocalIds) retiredLocalIdsRef.current.add(id);
     }
     if (binding.canonicalTurnId && binding.localIds.length) {
-      setMessages(previous => attachCanonicalTurn(
-        previous.filter(item => !binding.supersededLocalIds.includes(item.id)),
-        binding.localIds, binding.canonicalTurnId));
+      setMessages(previous => {
+        const superseded = binding.fromHistory
+          ? previous.filter(item => binding.supersededLocalIds.includes(item.id))
+          : [];
+        const filtered = previous.filter(item => !binding.supersededLocalIds.includes(item.id));
+        const attached = attachCanonicalTurn(filtered, binding.localIds, binding.canonicalTurnId);
+        if (!superseded.length) return attached;
+        return attached.map(item => {
+          const idx = binding.localIds.indexOf(item.id);
+          if (idx === -1 || item.renderKey) return item;
+          const donor = superseded[idx];
+          return donor ? { ...item, renderKey: donor.renderKey ?? donor.id } : item;
+        });
+      });
     }
     return binding;
   }, []);
@@ -261,7 +276,7 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
   const [replyFallbacks] = useState(() => new ChatReplyFallbacks<{
     reply: string; msgId?: string; canonicalTurnId?: string;
     normalizedHash: string; artifacts?: ChatArtifactPayload[];
-    token: ChatRequestToken;
+    token?: ChatRequestToken; requestId?: string;
   }>());
   const replaceStreamRef = useRef<((msgId: string, content: string, normalizedHash: string, artifacts?: ChatArtifactPayload[]) => void) | null>(null);
 
@@ -307,6 +322,7 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
 
   const { init, loadMore, onScroll } = useChatHistorySync({
     availableDatesRef,
+    canonicalTurnsRef,
     chatRequests,
     controlRereadDates,
     historyLocalIdsByTurnRef,
@@ -355,6 +371,7 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
     dreamActive,
     dreamActiveRef,
     engine,
+    flushPendingSegmentsRef,
     historyLocalIdsByTurnRef,
     historyStatusRef,
     init,
@@ -396,7 +413,7 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
   });
   // ── 输入处理 ──────────────────────────────────────────────────────────────
 
-  const { send, onClickAttach, onClickImage, onInputChange, pasteAttachments } = useChatSending({ setInput, engine, state, receiptScope, mountedRef, input, preparingRef, attachments, replacedRequests, replyTarget, chatRequests, receiptPolling, replyFallbacks, setReplyTarget, setMessages, canonicalRequests, bindHttpReply, recoveryIdentities, queueHttpReply, streamByRequest, updateDelivery, setDraftError, sendRef, t, setAttachments, attachmentsRef, setPreparing, setShowAttachMenu, setIsDraggingOver });
+  const { send, onClickAttach, onClickImage, onInputChange, pasteAttachments } = useChatSending({ setInput, engine, state, receiptScope, mountedRef, input, preparingRef, attachments, replacedRequests, replyTarget, chatRequests, receiptPolling, replyFallbacks, flushPendingSegmentsRef, setReplyTarget, setMessages, canonicalRequests, bindHttpReply, recoveryIdentities, queueHttpReply, streamByRequest, updateDelivery, setDraftError, sendRef, t, setAttachments, attachmentsRef, setPreparing, setShowAttachMenu, setIsDraggingOver });
 
   return <ChatPanelView {...{ state, characterAvatarDataUrl, avatars, chatFontSize, compactLayout, mainLayout, hidden, rootRef, headerVisible, engine, language, onOpenPrefs, messages, historyStatus, artifactNotice, chatOpacity, chatRequests, historyRetryCountdown, init, isLoadingMore, loadMore, loadMoreError, loading, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, artifactPreview, setArtifactPreview, ctxMenu, onReplyToMsg, setDeleteTurn, setCtxMenu, onCopyMsg, archiveRequest, attachments, controlRereadDates, deleteTurn, deletedLocalIds, draftError, handleMicClick, hiddenTurns, input, onClickAttach, onClickImage, onInputChange, onOpenRoom, pasteAttachments, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, setAttachments, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, stopButtonMount, voice, isDraggingOver }} />;
 }

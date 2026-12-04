@@ -29,7 +29,7 @@ interface Context {
   retireStoppedRequest: (requestId: string) => void;
   refreshHistory: RefObject<() => void>;
   updateDelivery: (id: string, delivery: ChatDelivery, availability?: ReplyAvailability, identity?: ReplyIdentity, quotaExhausted?: boolean) => void;
-  replyFallbacks: ChatReplyFallbacks<{ reply: string; msgId?: string; canonicalTurnId?: string; normalizedHash: string; artifacts?: ChatArtifactPayload[]; token: ChatRequestToken; }>;
+  replyFallbacks: ChatReplyFallbacks<{ reply: string; msgId?: string; canonicalTurnId?: string; normalizedHash: string; artifacts?: ChatArtifactPayload[]; token?: ChatRequestToken; requestId?: string; }>;
   recoveryIdentities: RefObject<Map<string, ReplyIdentity>>;
   setWakeLoading: Dispatch<SetStateAction<boolean>>;
   wsMsgIdToLocalIdsRef: RefObject<Map<string, string[]>>;
@@ -39,7 +39,7 @@ interface Context {
   streamingLocalIdRef: RefObject<Map<string, string[]>>;
   replaceStreamRef: RefObject<(msgId: string, content: string, normalizedHash: string, artifacts?: ChatArtifactPayload[]) => void>;
   recentFallbacksRef: RefObject<FallbackRecord[]>;
-  scheduleAssistantSegmentsRef: RefObject<(fullText: string, wsMsgId?: string, preGeneratedIds?: string[], sticker?: StickerPayload, canonicalTurnId?: string, artifacts?: ChatArtifactPayload[]) => void>;
+  scheduleAssistantSegmentsRef: RefObject<(fullText: string, wsMsgId?: string, preGeneratedIds?: string[], sticker?: StickerPayload, canonicalTurnId?: string, artifacts?: ChatArtifactPayload[], requestId?: string) => void>;
   receiptScope: RefObject<{ backend: string; journal: string; charId: string; }>;
   canonicalRequests: RefObject<Map<string, string>>;
   streamByRequest: RefObject<Map<string, string>>;
@@ -95,10 +95,10 @@ export function useChatReplyRecovery({ chatRequests, bindHttpReply, retireStoppe
       return;
     }
     replyFallbacks.defer(source, { msgId, normalizedHash, allowLegacyHash }, {
-      reply: response.reply, msgId, canonicalTurnId, normalizedHash, artifacts, token,
+      reply: response.reply, msgId, canonicalTurnId, normalizedHash, artifacts, token, requestId,
     }, source === 'wake' ? 5000 : 3000, (pending, sourceKind) => {
       if (!mountedRef.current) return;
-      const { reply, msgId, canonicalTurnId, normalizedHash, artifacts, token } = pending;
+      const { reply, msgId, canonicalTurnId, normalizedHash, artifacts, token, requestId: pendingRequestId } = pending;
       const clearWaiting = () => {
         if (sourceKind === 'wake') setWakeLoading(false);
         else if (token) chatRequests.settle(token);
@@ -123,7 +123,7 @@ export function useChatReplyRecovery({ chatRequests, bindHttpReply, retireStoppe
       ];
       if (msgId) setBoundedMapEntry(wsMsgIdToLocalIdsRef.current, msgId, fallbackIds, MAX_WS_MSG_ID_MAPPINGS);
       clearWaiting();
-      scheduleAssistantSegmentsRef.current?.(reply, undefined, fallbackIds, undefined, canonicalTurnId, artifacts);
+      scheduleAssistantSegmentsRef.current?.(reply, undefined, fallbackIds, undefined, canonicalTurnId, artifacts, pendingRequestId);
       markRendered();
       console.log('[chat] appendSource: fallback | loadingSource:', sourceKind, '| msg_id:', msgId ?? '(none)');
     }, token?.id ?? response.request_id);

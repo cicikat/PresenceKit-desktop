@@ -13,21 +13,30 @@ import { ChatArtifactPayload, StickerPayload } from '../../../shared/api/types';
 import { findRenderedFallback, hasRegisteredMessage, pruneRenderedFallbacks, setBoundedMapEntry } from '../correlation';
 import { matchesHistoryReplay } from '../httpReplyIdentity';
 import { pendingChatIds, requestForCanonicalReply, safeChatPrefix } from '../chatReconciliation';
+import { insertLiveMessage, SegmentRenderQueue } from '../liveMessageOrdering';
 
 export function useChatStreamAndWs(ctx: any) {
 // ── 分段消息 timers ───────────────────────────────────────────────────────
 
-const pendingSegmentTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+const segmentQueueRef = useRef(new SegmentRenderQueue());
+const pendingSegmentTimersRef = useRef({
+  get length() { return segmentQueueRef.current.length; },
+});
+
+const flushPendingSegments = useCallback(() => {
+  segmentQueueRef.current.flushPending();
+  if (!segmentQueueRef.current.length) ctx.retiredLocalIdsRef.current.clear();
+}, []);
+ctx.flushPendingSegmentsRef.current = flushPendingSegments;
 
 useEffect(() => {
   return () => {
-    pendingSegmentTimersRef.current.forEach(clearTimeout);
-    pendingSegmentTimersRef.current = [];
+    segmentQueueRef.current.clear();
     ctx.retiredLocalIdsRef.current.clear();
   };
 }, []);
 
-const scheduleAssistantSegments = useCallback((fullText: string, wsMsgId?: string, preGeneratedIds?: string[], sticker?: StickerPayload, canonicalTurnId?: string, artifacts?: ChatArtifactPayload[]) => {
+const scheduleAssistantSegments = useCallback((fullText: string, wsMsgId?: string, preGeneratedIds?: string[], sticker?: StickerPayload, canonicalTurnId?: string, artifacts?: ChatArtifactPayload[], requestId?: string) => {
   const textParts = splitReply(fullText);
   if (textParts.length === 0 && !sticker && !artifacts?.length) return;
   const parts = textParts.length > 0 ? textParts : [''];
@@ -81,13 +90,15 @@ const scheduleAssistantSegments = useCallback((fullText: string, wsMsgId?: strin
       ? strippedParts[idx]
       : undefined;
     console.log('[chat] pushSeg-append | appendSource:', appendSource, '| msg_id:', wsMsgId ?? '(none)', '| idx:', idx, '| id:', localIds[idx], '| partsTotal:', textParts.length, '| timestamp:', Date.now());
-    ctx.setMessages(prev => [...prev, {
+    const afterIds = localIds.slice(0, idx);
+    ctx.setMessages(prev => insertLiveMessage(prev, {
       id: localIds[idx],
       role: 'assistant' as const,
       text,
       moodHue,
       moodLabel,
       time: Date.now(),
+      requestId,
       reasoningPending: idx === 0 && (wsMsgId ? ctx.chatRequests.owns(wsMsgId) : ctx.chatRequests.has()),
       wsMsgId: wsMsgId && idx === 0 ? wsMsgId : undefined,
       turnId: canonicalTurnId ?? (wsMsgId ? ctx.canonicalTurnsRef.current.get(wsMsgId) : undefined),
@@ -96,22 +107,13 @@ const scheduleAssistantSegments = useCallback((fullText: string, wsMsgId?: strin
       sticker: idx === 0 ? sticker : undefined,
       artifacts: idx === 0 ? artifacts : undefined,
       autoPlayTts: ctx.ttsEnabledRef.current && ctx.ttsAutoPlayRef.current.chat,
-    }]);
+    }, { afterIds, requestId }));
   };
 
-  pushSeg(0);
-
-  let cumDelay = 0;
-  for (let i = 1; i < parts.length; i++) {
-    cumDelay += 100 + Math.random() * 900;
-    const segIdx = i;
-    const timer = setTimeout(() => {
-      pushSeg(segIdx);
-      pendingSegmentTimersRef.current = pendingSegmentTimersRef.current.filter(t => t !== timer);
-      if (!pendingSegmentTimersRef.current.length) ctx.retiredLocalIdsRef.current.clear();
-    }, cumDelay);
-    pendingSegmentTimersRef.current.push(timer);
-  }
+  segmentQueueRef.current.schedule(parts.length, segIdx => {
+    pushSeg(segIdx);
+    if (segIdx > 0 && !segmentQueueRef.current.length) ctx.retiredLocalIdsRef.current.clear();
+  }, { flushExisting: !requestId });
 }, [ctx.engine]);
 ctx.scheduleAssistantSegmentsRef.current = scheduleAssistantSegments;
 
@@ -347,7 +349,7 @@ useEffect(() => {
       return;
     }
 
-    scheduleAssistantSegments(content, msg_id, undefined, sticker, wsTurnId, artifacts);
+    scheduleAssistantSegments(content, msg_id, undefined, sticker, wsTurnId, artifacts, requestId);
     if (wsTurnId) {
       const ids = ctx.wsMsgIdToLocalIdsRef.current.get(msg_id);
       if (ids?.length) setBoundedMapEntry(ctx.historyLocalIdsByTurnRef.current, wsTurnId, [...ids], MAX_WS_MSG_ID_MAPPINGS);
@@ -443,19 +445,21 @@ useEffect(() => {
     const firstId = newId();
     ctx.streamingLocalIdRef.current.set(msg_id, [firstId]);
     ctx.streamingTextRef.current.set(msg_id, '');
+    if (!message.request_id) flushPendingSegments();
     const m = ctx.engine.get();
-    ctx.setMessages(prev => [...prev, {
+    ctx.setMessages(prev => insertLiveMessage(prev, {
       id: firstId,
       role: 'assistant' as const,
       text: '',
       moodHue: MOOD_HUE[m.mood],
       moodLabel: MOOD_LABEL_EN[m.mood],
       time: Date.now(),
+      requestId: message.request_id,
       wsMsgId: msg_id,
       reasoningPending: ctx.chatRequests.owns(msg_id) || ctx.chatRequests.has(),
       isStreaming: true,
       streamingDone: false,
-    }]);
+    }, { requestId: message.request_id }));
     console.log('[chat] stream-start | msg_id:', msg_id, '| localId:', firstId);
   });
 
