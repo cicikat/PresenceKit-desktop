@@ -27,7 +27,7 @@ import {
   saveDreamAppearance,
   type DreamAppearance,
 } from '../../shared/dreamAppearance';
-import '../../features/dream/DreamTokens.css';
+import '../../shared/dream/DreamTokens.css';
 import { useI18n } from '../../shared/i18n';
 import { shouldAutoCloseDream, type ObservedDreamStatus } from './dreamCloseTransition';
 import { isConfirmedDreamClose, isDreamResumeSuccess } from './dreamWakeTransition';
