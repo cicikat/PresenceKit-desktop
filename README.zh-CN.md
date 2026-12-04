@@ -21,7 +21,7 @@
 - **Edge 浏览器可能会直接拦截下载**，下载栏里点「保留」也不一定生效。遇到这种情况，建议改用 Chrome 下载；或按微软官方步骤手动保留被拦截的下载（[管理不安全网站警告](https://support.microsoft.com/zh-cn/topic/e0aae59d-a67c-2b90-8006-b3f2b8f232ed)）。
 - 首次运行 Windows SmartScreen 会提示"未识别的应用"——点击**更多信息 → 仍要运行**即可，这是未签名安装包的预期提示，不代表安装包有问题。
 - 如果有多块盘，**建议安装/解压到非系统盘**（如 `D:\`），放在 `C:\` 下可能会遇到额外的权限提示和杀毒软件扫描开销。
-- GitHub Releases 同时提供 **macOS Universal** `.dmg`。该包是 experimental：未签名、未公证，不含桌面感知采集，仍需真实 Mac 冒烟。Gatekeeper 说明见 docs/release-v0.1.md。
+- GitHub Releases 同时提供 **macOS Universal** `.dmg`。该包是 experimental：未签名、未公证，不含桌面感知采集，仍需真实 Mac 冒烟。Gatekeeper 说明原见 docs/release-v0.1.md（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 ---
 
@@ -67,7 +67,7 @@
 
 ### Design Mod、主题、布局
 
-受信任的 Design Mod 可以重排窗口内壳（附带示例：苔庭）。布局 Mod 重排 Ribbon / 侧栏 / 主区域。主题 Mod 在 `public/themes/`。写作说明见 [docs/design-mod-authoring.md](docs/design-mod-authoring.md)、[docs/layout-mods.md](docs/layout-mods.md)、[docs/ui-mods.md](docs/ui-mods.md)。
+受信任的 Design Mod 可以重排窗口内壳（附带示例：苔庭）。布局 Mod 重排 Ribbon / 侧栏 / 主区域。主题 Mod 在 `public/themes/`。写作说明见 [docs/modules/design-mod/design-mod-authoring.md](docs/modules/design-mod/design-mod-authoring.md)、[docs/modules/design-mod/layout-mods.md](docs/modules/design-mod/layout-mods.md)、[docs/modules/design-mod/ui-mods.md](docs/modules/design-mod/ui-mods.md)。
 
 ### 仅桌面端的感知
 
@@ -97,7 +97,7 @@ npm run tauri build   # 生产构建
 
 Windows 上可用仓库根目录的 `start-dev.bat` 启动 Tauri 开发循环。
 
-导入 Live2D 模型或房间 GLB 见 [docs/人类说明书/](docs/人类说明书/)。Cubism Core（`live2dcubismcore.min.js`）是专有许可文件，**不进 git**。
+导入 Live2D 模型或房间 GLB 见 [docs/user-guides/](docs/user-guides/)。Cubism Core（`live2dcubismcore.min.js`）是专有许可文件，**不进 git**。
 
 ---
 
@@ -109,10 +109,11 @@ Windows 上可用仓库根目录的 `start-dev.bat` 启动 Tauri 开发循环。
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 当前架构总览 |
 | [docs/backend-integration.md](docs/backend-integration.md) | 后端 HTTP、WebSocket、Tauri IPC 细节 |
 | [docs/frontend-structure.md](docs/frontend-structure.md) | React 窗口/组件/状态结构指南 |
-| [docs/testing.md](docs/testing.md) | 自动化测试、CI 范围与发布冒烟边界 |
-| [docs/design-constraints.md](docs/design-constraints.md) | 跨 pipeline 与传输约束 |
-| [docs/pet-window-reference.md](docs/pet-window-reference.md) | 桌宠窗口行为 |
+| [docs/modules/quality/testing.md](docs/modules/quality/testing.md) | 自动化测试、CI 范围与发布冒烟边界 |
+| [docs/modules/design-mod/design-constraints.md](docs/modules/design-mod/design-constraints.md) | 跨 pipeline 与传输约束 |
+| [docs/modules/pet/pet-window-reference.md](docs/modules/pet/pet-window-reference.md) | 桌宠窗口行为 |
 | [docs/known-issues.md](docs/known-issues.md) | 已知问题与技术债 |
+| [docs/README.md](docs/README.md) | 完整文档索引（模块、契约、使用者指南） |
 
 ---
 

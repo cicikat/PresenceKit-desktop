@@ -1,6 +1,8 @@
 # docs/backend-integration.md — 后端接口与接入现状
 
-> 【轻修记录 2026-12-02】本篇头部原叠加的施工/验收记录已整段移出，本篇只保留现行正文；移出内容曾归档于 docs/history/backend-integration-head-records.md，该归档件已随同日删除审计移出当前树，原文可由 git 历史找回。
+> 本篇口径（2026-12-04 瘦身）：只保留本端接入事实——调用点、Tauri IPC、本地配置、错误与 fallback 语义、本端特有行为。接口契约正文（端点、字段、schema）以后端 `PresenceKit/docs/contracts/`（含 `three-repo/` 三仓契约目录）为唯一权威，本篇不再复制后端接口目录。
+>
+> 本篇头部原叠加的施工/验收记录已整段移出；移出内容曾归档于 docs/history/backend-integration-head-records.md，该归档件已随同日删除审计移出当前树，原文可由 git 历史找回。
 
 
 ## 314 隔离浏览器预览（current / observe）
@@ -20,7 +22,7 @@ Ribbon 左上角状态点由原生 WS 的 `hello_ack` 驱动，不是本机 HTTP
 首启和连接设置页编辑 HTTP 地址时同步默认 WS；非默认的自定义 WS 保留。保存后自动重连，
 只在 hello_ack 后清除状态点；HTTP 认证测试成功仍不等于实时推送成功。
 没有新增 IPC/REST/WS 字段、权限、队列或落盘文件；手机 HTTP poll/relay 无跨端行为变化。
-回归及真实服务器验收状态见 `../cc-tasks/2026-10-18-remote-websocket-status.md`。
+回归及真实服务器验收状态见 docs/known-issues.md「远程后端 WebSocket 状态」条（原工单已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 ## 292-B 远程陪玩设备采集
 
@@ -40,8 +42,8 @@ STT 配置由管理面维护，语调仅是后端印象；不改 WS、通知、a
 后端行为说明（presence 工单组「语音链路·工具泄漏·视频帧差分」，2026-10-02，**client 无代码改动**）：
 `/transcribe` 合同不变（`text` 或 422）。后端现在会把「ASR 把专有名词提示当转写结果复读」的结果当作没听清，
 同样返回 422 `没有识别到语音`（远程路径为「未能听清」），`useVoiceInput` / `useContinuousCallVoice` 已把 422 当正常静音，不必区分。
-转写整段到齐才开始识别（本地与远程皆然），没有流式；要边说边出字需要改录音协议，三仓 open，见 presence
-`docs/three-repo-interface-catalog.md` 开头。本地引擎可在管理面切换 faster-whisper / sherpa-onnx，客户端不感知。
+转写整段到齐才开始识别（本地与远程皆然），没有流式；要边说边出字需要改录音协议，三仓 open，见后端
+`docs/contracts/three-repo/` 契约目录。本地引擎可在管理面切换 faster-whisper / sherpa-onnx，客户端不感知。
 
 ## 工单 264：视频电话摄像头与连续语音
 
@@ -71,7 +73,7 @@ Tauri `get_video_call_state` 通过 chat scope 读取 `/video-call/state`；
 因此现实 ChatPanel 的 stream-start 对带 char_id 的帧要求显式 domain=reality；
 群聊、Dream 和过期角色仍拒绝。普通 owner start 无 char_id，保持兼容。
 canonical message 继续使用原 scope 判断；HTTP fallback、ack 和历史无变更。
-详见 dream-isolation-2026-09-13.md（真实手机联合验收 open）。
+原详见 dream-isolation-2026-09-13.md（已随 2026-12-02 删除审计移出当前树，git 历史可查）；真实手机联合验收 open，见 docs/known-issues.md。
 
 
 ## Brief 242：统一偏好与后端设置职责（2026-09-10，见权威文档）
@@ -79,7 +81,7 @@ canonical message 继续使用原 scope 判断；HTTP fallback、ack 和历史�
 后端设置归属、effective state、管理面入口和跨仓边界统一维护在
 [`PresenceKit/docs/modules/autonomy/feature-control-settings-and-models.md`](https://github.com/cicikat/PresenceKit/blob/main/docs/modules/autonomy/feature-control-settings-and-models.md)。
 本文件只保留 Desktop 调用后端时实际需要的 endpoint、字段、错误和 fallback；Desktop 的
-本地设置归属与验收见 `settings-control-audit.md`。
+本地设置归属口径见 AGENTS.md「设置控制面文档」（原 `settings-control-audit.md` 已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 Brief 242 的 Desktop 当前结论：模型方案、角色模型/资源绑定、对话风格、思考、工具循环、
 段落兜底和后端权限由管理面提供；本地外观、截图同意、语音播放和陪玩现场控制仍由 Desktop
@@ -101,14 +103,14 @@ canonical turn_id 来自 send_chat 成功响应或历史显式字段，msg_id �
 admin-only /observability/llm-reasoning 列表/详情仍属于管理员全局归档，本客户端不调用。
 2026-09-17 只读复核：后端 chat_log._parse_day 已返回可信 assistant 元数据的可选 turn_id，
 且有 test_chat_log_turn_id.py 测试源码；本次未运行后端测试或确认部署，真实重启恢复仍 open。
-用户指定仅修改本仓；后端修复要求见 ../cc-tasks/244-history-turn-id-backend-handoff.md。
+用户指定仅修改本仓；后端修复要求原见 ../cc-tasks/244-history-turn-id-backend-handoff.md（已随删除审计移出当前树，git 历史可查）。
 前端已验证带显式 ID 的历史恢复，不按时间或正文猜测关联。展示为每次回复一个旁白，
-本地显示开关不新增 IPC 或 REST 契约。详情及跨仓总账待同步项见 brief-244-reasoning.md。
+本地显示开关不新增 IPC 或 REST 契约。详情及跨仓总账待同步项原见 brief-244-reasoning.md（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 2026-09-11 展示补充：本机发送中的 WS 首段可先保留思考入口，但只有 HTTP canonical
 turn_id 就绪后才允许 load_turn_reasoning。展开后空记录每 2 秒重读、最多 30 次；关闭
 停止定时器并忽略迟到结果。无新增 HTTP/IPC/WS 字段，不扩大 memory.read scope。
-详情与后端总账待同步项见 ui-refinements-2026-09-11.md。
+详情与后端总账待同步项原见 ui-refinements-2026-09-11.md（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 本文档记录本仓当前和 `PresenceKit` 的连接方式。三仓接口总账见
 `PresenceKit/docs/contracts/three-repo/`（三仓契约目录，原 three-repo-interface-catalog 已拆入此处）；桌面消息细节统一见
@@ -184,13 +186,13 @@ Rust/Tauri HTTP client 统一显式禁用代理并设置超时：普通请求 15
 | `src/shared/state/toolStatusOverlay.ts` | 内存态 `tool_status` 队列；仅覆盖动向 NOW，不写 StateEngine、timeline 或本地偏好 |
 | `src/shared/design-mod/presenters/` | 统一 Sidebar Status/Flow/Garden/Diary presenter；复用 Tauri API、共享 mood/activity poller，不新增后端接口 |
 | `src-tauri/src/ws_bridge.rs` | 原生 WS 连接、Bearer header、URL 清洗与前端事件桥接 |
-| `src-tauri/src/lib.rs` | `send_chat`、`load_garden_state`、`load_diary_list`、`load_diary_entry`、`get_prompt_assets`、`patch_prompt_assets`、头像 / Dream 背景文件 commands、Dream 字体目录扫描、主题 / 布局 Mod manifest 与 CSS 扫描 |
+| `src-tauri/src/lib.rs` + `src-tauri/src/commands/` | `send_chat`、`load_garden_state`、`load_diary_list`、`load_diary_entry`、`get_prompt_assets`、`patch_prompt_assets`、头像 / Dream 背景文件 commands、Dream 字体目录扫描、主题 / 布局 Mod manifest 与 CSS 扫描（command 注册在 lib.rs，实现已按域拆分到 commands/ 与各子系统模块） |
 | `src/windows/chat/components/ChatPanel.tsx` | 启动历史、发送消息、订阅 WS 主动消息 |
 | `src/windows/chat/components/Ribbon.tsx` | 读取 WS 连接状态 |
 | `src/windows/chat/components/SubGarden.tsx` | 消费 `GardenPresenter` 展示花园状态 |
 | `src/windows/chat/components/SubDiary.tsx` | 消费 `DiaryPresenter` 展示日记列表并调用独立详情窗口 |
 | `src/windows/chat/components/SubStatus.tsx` / `SubFlow.tsx` | 消费 `StatusPresenter` / `FlowPresenter`；不自行建立 HTTP、WS 或 sensor 轮询 |
-| `src/windows/chat/ChatWindow.tsx` | Chat 偏好「世界」页读取并保存 Reality Prompt Assets |
+| `src/features/app/ChatWindow.tsx` | Chat 偏好「世界」页读取并保存 Reality Prompt Assets |
 | `src/shared/api/connectionSettings.ts` | `getTokenStatus()`、`testBackendAuth()`、`saveClientConfig()`，由偏好面板「系统设置」tab 的 `ConnectionSettingsPage` 调用 |
 | `src-tauri/src/client_config.rs` | `get_token_status`、`test_backend_auth`、`save_client_config` |
 
@@ -260,18 +262,7 @@ PromptAssetsSettings 用户修改
 
 GET 响应：
 
-```json
-{
-  "characters": [{"id": "yexuan", "label": "叶瑄"}],
-  "lorebooks": [{"id": "base", "label": "base", "kind": "reality_lorebook"}],
-  "jailbreaks": [{"id": "base", "label": "base", "kind": "reality_jailbreak"}],
-  "active": {
-    "active_character": "yexuan",
-    "enabled_lorebooks": ["base"],
-    "enabled_jailbreaks": ["base"]
-  }
-}
-```
+响应字段：`characters` / `lorebooks` / `jailbreaks`（各项为 `{id, label, kind}`）与 `active`（`active_character`、`enabled_lorebooks`、`enabled_jailbreaks`）；字段契约以后端 feature-control 文档为准（见 Brief 242 节链接）。
 
 客户端兼容旧版字符串数组与新版 `{ id, label, kind }` 数组；UI 展示 `label`，保存时仅提交 GET 返回列表中存在的角色卡 `id`、世界书 `id` 和破限 `id`，不展示后端文件路径。GET / PATCH 均由 Rust 读取 admin token，并使用 `reqwest.no_proxy()`。
 
@@ -299,7 +290,7 @@ ChatPanel.send()
 
 HTTP 中断后在后台只读查询，查询失败保留内部未知状态。completed 与正文可用性分离：缺 result 时保留 canonical ID 并自动补读近期历史，按显式 turn_id 去重。完整 canonical 回复到达后结算请求。failed、interrupted_unknown、unknown 和 not_executed 都保留手动重发入口，需本地仍有草稿，按钮点击后使用新 ID。后台对账始终只读。
 
-running/连接中断的未知请求由 ChatReceiptPolling 有界退避跟踪：1 秒起、最多 15 秒间隔并带 jitter，观察最多 90 秒且请求年龄不超过 12 分钟；独立截止计时覆盖挂起 GET。终态或完整 WS 回复停止自动查询，迟到 HTTP 不降级已呈现状态。卸载、角色及连接配置切换使旧查询失效；API 合并同 scope/request_id 在途 GET，并在支持 Web Locks 时协调多个 WebView。完整规则及降级边界见 [聊天恢复契约](chat-correlation.md)。
+running/连接中断的未知请求由 ChatReceiptPolling 有界退避跟踪：1 秒起、最多 15 秒间隔并带 jitter，观察最多 90 秒且请求年龄不超过 12 分钟；独立截止计时覆盖挂起 GET。终态或完整 WS 回复停止自动查询，迟到 HTTP 不降级已呈现状态。卸载、角色及连接配置切换使旧查询失效；API 合并同 scope/request_id 在途 GET，并在支持 Web Locks 时协调多个 WebView。完整规则及降级边界见 [聊天恢复契约](contracts/chat-correlation.md)。
 
 旧客户端的无请求头调用及手机合同保持兼容，无新增设置、scope、IPC 或持久服务端状态。先部署后端 WS 所有权修复，再更新桌面端；旧桌面仍使用原恢复提示及手动查询。真实 Windows/Tauri 断网、快速重启及 OrangeVPS 联调仍 open；Gmail 生产验收不在 307 范围。
 
@@ -399,27 +390,7 @@ Authorization: Bearer <admin_token>
 
 返回结构：
 
-```json
-{
-  "slots": [
-    {
-      "slot_key": "calm",
-      "flower_id": "daisy",
-      "name": "雏菊",
-      "en_name": "Daisy",
-      "stage": "seed",
-      "growth": 0,
-      "stage_min": 0,
-      "stage_max": 100,
-      "stage_progress": 0,
-      "mood_keys": ["neutral", "gentle"],
-      "last_watered": null
-    }
-  ],
-  "harvest_count": 0,
-  "vase_count": 0
-}
-```
+`slots[]`（每槽含 `slot_key`、`flower_id`、`name`、`en_name`、`stage`、`growth`、`stage_min`、`stage_max`、`stage_progress`、`mood_keys`、`last_watered`）与 `harvest_count`、`vase_count`；字段契约以后端 `admin/routers/garden.py` 实现为准。
 
 客户端目前每 30 秒轮询一次，只读展示：
 
@@ -453,14 +424,7 @@ Sidebar diary tab
 
 返回结构：
 
-```json
-{
-  "entries": [
-    { "date": "2026-05-15", "title": "今天的光不对", "emotion": null }
-  ],
-  "count": 8
-}
-```
+`entries[]`（`date`、`title`、`emotion`）与 `count`；字段契约以后端 `admin/routers/diary.py` 实现为准。
 
 `emotion` 字段当前统一返回 `null`，客户端已预留 UI，等待后端扩展（见 `docs/known-issues.md`）。
 
@@ -481,14 +445,7 @@ SubDiary 点击 entry
 
 返回结构：
 
-```json
-{
-  "date": "2026-05-15",
-  "title": "今天的光不对",
-  "emotion": null,
-  "body": "今天的光不对。\n\n阳台那边……"
-}
-```
+`date`、`title`、`emotion`、`body`；字段契约以后端 `admin/routers/diary.py` 实现为准。
 
 `body` 是 strip 掉首行 `# ` heading 后的剩余正文，保留 `##` 子标题和段落结构，原样 markdown 文本。
 
@@ -514,12 +471,7 @@ ChatPanel mount
 
 返回结构：
 
-```json
-{
-  "dates": ["2026-05-16", "2026-05-15", "2026-05-14"],
-  "count": 3
-}
-```
+`dates[]`（倒序日期字符串）与 `count`；字段契约以后端 `admin/routers/chat_log.py` 实现为准。
 
 ---
 
@@ -539,28 +491,7 @@ ChatPanel 启动或滚顶触发
 
 返回结构：
 
-```json
-{
-  "date": "2026-05-16",
-  "entries": [
-    {
-      "time": "20:19",
-      "user": "叶瑄！",
-      "assistant": "他听到你那声……",
-      "ts": 1778933947.0,
-      "turn_id": "assistant-correlation-id"
-    },
-    {
-      "time": "20:21",
-      "user": "",
-      "assistant": "该休息一下了。",
-      "ts": 1778934062.0,
-      "turn_id": "trigger-correlation-id"
-    }
-  ],
-  "raw_fallback": false
-}
-```
+`date`、`entries[]`（每条含 `time`、`user`、`assistant`、`ts`、`turn_id`，及结构化 `reply_to` sidecar，见「HTTP：用户发送消息」节）、`raw_fallback`；字段契约以后端 `admin/routers/chat_log.py` 实现为准。
 
 `ts` 是秒级 Unix 时间戳，`turn_id` 是该轮 canonical correlation ID。客户端用
 `ts` 推进 `/desktop/wake` 的 `last_seen` 游标，并优先用 `turn_id` 对账历史回放和
@@ -587,15 +518,7 @@ loadMoodState()
 
 返回结构：
 
-```json
-{
-  "current": "neutral",
-  "intensity": 0.42,
-  "previous": "gentle",
-  "updated_at": 1748000000.0,
-  "pending": null
-}
-```
+`current`、`intensity`、`previous`、`updated_at`、`pending`；字段契约以后端实现为准。
 
 前端映射：`src/shared/state/mood-mapping.ts` `backendMoodToFrontend(current)` 将后端 token 转成 7 个中文 Mood 之一。
 
@@ -617,16 +540,7 @@ loadActivityState()
 
 返回结构：
 
-```json
-{
-  "id": null,
-  "text": "在读书",
-  "arc": "evening",
-  "started_at": 1748000000.0,
-  "next_switch_at": 1748002700.0,
-  "thinking_about_eligible": false
-}
-```
+`id`、`text`、`arc`、`started_at`、`next_switch_at`、`thinking_about_eligible`；字段契约以后端实现为准。
 
 注：`id` 字段后端 state 文件中未存储，当前返回 `null`；`text` 是中文活动描述。
 
@@ -648,50 +562,7 @@ loadActivityState()
 Authorization: Bearer <admin_token>
 ```
 
-请求体（嵌套 input / focus 结构，**不要展平**）：
-
-```json
-{
-  "window_seconds": 30,
-  "ts": 1748000000.0,
-  "sensor_version": "1.0.0",
-  "input": {
-    "keystrokes": 142,
-    "mouse_clicks": 8,
-    "mouse_distance_px": 3420,
-    "idle_seconds": 0
-  },
-  "focus": {
-    "app": "Code.exe",
-    "title_hint": "ChatPanel.tsx",
-    "switch_count": 3
-  }
-}
-```
-
-响应：
-
-```json
-{
-  "ok": true,
-  "received_at": 1748000001.23
-}
-```
-
-字段说明：
-
-| 字段 | 类型 | 含义 |
-|---|---|---|
-| `window_seconds` | int (1-300) | 客户端聚合窗口长度，固定推 30，字段保留是为未来调整不破协议 |
-| `ts` | float | 客户端推送时的 unix 秒 |
-| `sensor_version` | str | sensor 模块版本号(Tauri Rust 侧),用于事后排查清洗规则/聚合算法 bug |
-| `input.keystrokes` | int ≥ 0 | 窗口内累计键击数 |
-| `input.mouse_clicks` | int ≥ 0 | 窗口内累计点击数 |
-| `input.mouse_distance_px` | int ≥ 0 | 窗口内累计鼠标移动像素 |
-| `input.idle_seconds` | int ≥ 0 | 窗口末尾连续 idle 秒数，驱动 presence |
-| `focus.app` | str | 进程名，允许空字符串 |
-| `focus.title_hint` | str | 已清洗的窗口标题，允许空字符串，server-side 兜底截断 >80 字符 |
-| `focus.switch_count` | int ≥ 0 | 窗口内焦点切换次数 |
+请求体为嵌套 `input` / `focus` 结构（**不要展平**）：顶层含 `window_seconds`（int 1–300，客户端固定推 30）、`ts`（float，推送时 unix 秒）、`sensor_version`（str，本端取值 `emerald-client-rust-1.0`）；`input` 含 `keystrokes`、`mouse_clicks`、`mouse_distance_px`、`idle_seconds`（均 int ≥ 0）；`focus` 含 `app`（进程名，可空）、`title_hint`（已清洗窗口标题，可空，后端兜底截断 >80 字符）、`switch_count`（int ≥ 0）。响应为 `{ok, received_at}`。字段契约以后端 `admin/routers/sensor.py` 实现为准；本端清洗规则如下。
 
 `title_hint` 清洗规则在 Tauri Rust sensor 模块的 `title_sanitizer` 内实现,后端信任客户端清洗结果。约定:
 
@@ -727,27 +598,7 @@ Authorization: Bearer <admin_token>
 
 有数据时响应：
 
-```json
-{
-  "ts": 1748000000.0,
-  "stale_seconds": 12,
-  "presence": "active",
-  "continuous_at_desk_seconds": 5400,
-  "sensor_version": "1.0.0",
-  "window_seconds": 30,
-  "input": {
-    "keystrokes": 142,
-    "mouse_clicks": 8,
-    "mouse_distance_px": 3420,
-    "idle_seconds": 0
-  },
-  "focus": {
-    "app": "Code.exe",
-    "title_hint": "ChatPanel.tsx",
-    "switch_count": 3
-  }
-}
-```
+有数据时响应含 `ts`、`stale_seconds`、`presence`、`continuous_at_desk_seconds`、`sensor_version`、`window_seconds`、`input{}`、`focus{}`（结构同 POST 请求体），字段契约以后端实现为准；本端消费规则见下文 presence 派生与累积规则。
 
 `presence` 派生规则：
 
@@ -795,42 +646,9 @@ Authorization: Bearer <admin_token>
 - 上传响应为 `{ accepted, processing }`；`processing=false`、锁屏跳过和失败均只更新本地设置页状态/计数，避免把图片或错误细节写入日志。
 - 后端同一 `screen` source 有 5 分钟冷却，客户端不将此冷却当作上传定时器。
 
-## /sensor/realtime（GET）
+### 存储语义与 stale 阈值（GET /sensor/realtime）
 
-读取最新一份 sensor 快照。后端 `PresenceKit` 仓库（通常与本仓库同级）的 `admin\routers\sensor.py:213`。
-
-### 响应 schema
-
-200 OK，返回最新一份合并后的快照：
-- `ts`: float（采集端时间戳）
-- `stale_seconds`: int（服务端附加，`now - received_at`）
-- `presence`: `"active" | "idle" | "away"`
-- `continuous_at_desk_seconds`: int
-- `sensor_version`: string
-- `window_seconds`: int
-- `input`: { keystrokes, mouse_clicks, mouse_distance_px, idle_seconds }
-- `focus`: { app, title_hint, switch_count }
-- `screen`: null 或 { package_name, app_label, window_title, visible_text[], clickable_text[] }
-
-无数据时后端可能返回 200 + null body 或 404，客户端 Rust command 统一映射为 `{ _no_data: true }`。
-
-### sensor_version 已知取值
-
-- PC 端（src-tauri/src/sensor/）：`emerald-client-rust-1.0`
-- 安卓端（accessibility service）：`android_accessibility_1.0`
-
-### 存储语义
-
-- POST /sensor/realtime 是**单字典内存覆盖**，无 source 分桶，最后写入者赢
-- 多个 source 同时写入：GET 拿到的是最后完成写入的那一份
-- 重启后端清零，无持久化
-
-### stale 阈值
-
-- 后端 sensor_aware 触发器（`core/scheduler/sensor_events.py:190`）硬编码 **90 秒**，超过则返回空事件列表
-- 客户端 SubStatus 跟齐：stale_seconds > 90 时切回 mood 派生算法
-
----
+POST /sensor/realtime 是**单字典内存覆盖**，无 source 分桶、最后写入者赢；重启后端清零，无持久化。快照可另含 `screen` 字段（手机端来源）。后端 `sensor_aware` 触发器（`core/scheduler/sensor_events.py`）硬编码 **90 秒** stale 阈值，超过则返回空事件列表；客户端 SubStatus 跟齐：`stale_seconds > 90` 时切回 mood 派生算法。PC 端 `sensor_version` 取值 `emerald-client-rust-1.0`，安卓端为 `android_accessibility_1.0`。
 
 **meta 行格式**：`> emotion:xxx intensity:N turn_id:xxx [trigger:xxx]`（`>` 开头，parser 跳过整行）。`trigger:xxx` 字段仅在 scheduler 触发的回复中存在，语义为触发源名（如 `morning_greeting`、`diary_check`），客户端目前不消费该字段。
 
@@ -840,7 +658,7 @@ Authorization: Bearer <admin_token>
 
 当前正式协议为 v0.1（legacy 冻结版）。WS 消息全集、连接语义、9 类 desktop action allowlist、HTTP `/desktop/chat` 与 WS 回复的对账契约，以及未排期的 v1 roadmap，统一以 [protocol-v0.md](protocol-v0.md) 为权威。
 
-本文件只记录 HTTP/Tauri 接入细节，不再复制协议定义，避免双份文档漂移。ChatPanel 的回复去重、fallback、早到 segments 与 TTL 规则见 [chat-correlation.md](chat-correlation.md)。
+本文件只记录 HTTP/Tauri 接入细节，不再复制协议定义，避免双份文档漂移。ChatPanel 的回复去重、fallback、早到 segments 与 TTL 规则见 [chat-correlation.md](contracts/chat-correlation.md)。
 
 ---
   ## Diary presentation contract
@@ -854,7 +672,7 @@ Authorization: Bearer <admin_token>
 
   ## Tauri IPC Commands
 
-文件：`src-tauri/src/lib.rs`
+注册于 `src-tauri/src/lib.rs`，实现已按域拆分到 `src-tauri/src/commands/` 与各子系统模块（`sensor/`、`computer_use/`、`device_file_agent/` 等）。
 
 | Command | 方向 | 说明 |
 |---|---|---|
@@ -1071,13 +889,7 @@ DreamReplaySidebar / DreamWindow
 
 `GET /dream/state` 现在额外返回：
 
-```json
-{
-  "flow_entries": [{ "ts": "2026-07-06T08:00:00+00:00", "kind": "scene_shift", "summary": "场景转入：..." }],
-  "char_tension": 0.42,
-  "yexuan_tension": 0.42
-}
-```
+`flow_entries: [{ts, kind, summary}]`（上限 10 条）与 `char_tension`、`yexuan_tension`（废弃别名）；字段契约以后端实现为准。
 
 - `flow_entries`：后端规则驱动生成（零额外 LLM 调用），FIFO 上限 10 条，`/dream/enter` 时清空。
   `DreamSidebar.tsx` 的 `getBackendFlowEntries()` 直接消费，展示最近 5 条、最新在上，带相对时间；
@@ -1133,7 +945,7 @@ Dream entry 被后端一次性消费。
 
 ## P0–P2 设置接口（2026-07-13）
 
-新增 persona 接口：GET/PUT /settings/model-routing、GET/POST /settings/tts-desktop、POST /tts/synthesize；均经 Tauri command 调用。管理端另有 /model-presets/bootstrap 和 /settings/feature-flags。完整权限与降级边界见 settings-control-audit.md。
+新增 persona 接口：GET/PUT /settings/model-routing、GET/POST /settings/tts-desktop、POST /tts/synthesize；均经 Tauri command 调用。管理端另有 /model-presets/bootstrap 和 /settings/feature-flags。完整权限与降级边界以后端 feature-control 文档为准（见上文 Brief 242 节链接）；原 settings-control-audit.md 已随 2026-12-02 删除审计移出当前树。
 ## Brief 171: local Obsidian diary sync
 
 The desktop client keeps the selected diary directory and its local manifest in
@@ -1218,7 +1030,7 @@ Backend mobile HTTP/poll add optional display_text for hl/big/sm, referencing th
 
 ## 桌面聊天交互修复（2026-09-10，partial）
 
-实现与跨仓边界见 `docs/chat-usability-2026-09-10.md`（本目录中为同名文档）。聊天/上传使用 600 秒总等待与 15 秒连接预算；桌宠创建/销毁采用 async command；子页面懒加载独立 Suspense。
+实现与跨仓边界原见 `docs/chat-usability-2026-09-10.md`（已随 2026-12-02 删除审计移出当前树，git 历史可查）。聊天/上传使用 600 秒总等待与 15 秒连接预算；桌宠创建/销毁采用 async command；子页面懒加载独立 Suspense。
 界面新增不透明度、情绪色条/标签开关；附件先暂存后发送，用户与角色均可引用。真实窗口/慢请求验收及历史引用恢复仍 open；跨仓总账同步待后端仓处理。
 
 ### 附件草稿 IPC（2026-09-10）
@@ -1235,7 +1047,7 @@ Backend mobile HTTP/poll add optional display_text for hl/big/sm, referencing th
 no_proxy 桥接不变。成功后失效 prompt-assets 缓存并发送 activeCharacter avatar revision，
 驱动 Chat/Dream 既有头像刷新。角色切换取消未提交裁剪；已经发出的上传始终写入原目标
 charId。界面页 HER/YOU 后备头像仍使用本地 avatarStore，不混用后端角色头像。
-浏览器以 IPC mock 验证，真实后端与手机设备同步为 open，见 `ui-polish-2026-09-11.md`。
+浏览器以 IPC mock 验证，真实后端与手机设备同步为 open（原记录见 git 历史中的 `ui-polish-2026-09-11.md`）。
 
 
 ## Proactive history and inline display (2026-09-11)
@@ -1247,13 +1059,13 @@ Validation: 48 related regressions plus 3 focused persistence/reload tests passe
 
 ## Character thinking voice (2026-09-11)
 
-The backend adds character_voice and voice_preview to /settings/thinking (persona), managed in the admin panel. Existing /chat/turns/{turn_id}/reasoning, parts and canonical ID semantics are unchanged. Desktop still renders original provider-returned reasoning; no post-processing narration or new IPC/WS payload. The prompt requests first-person character voice with stable mood variants; provider compliance is observe. See backend docs/thinking-voice.md.
+The backend adds character_voice and voice_preview to /settings/thinking (persona), managed in the admin panel. Existing /chat/turns/{turn_id}/reasoning, parts and canonical ID semantics are unchanged. Desktop still renders original provider-returned reasoning; no post-processing narration or new IPC/WS payload. The prompt requests first-person character voice with stable mood variants; provider compliance is observe. See backend `docs/modules/companion/thinking-voice.md`.
 # 单聊订阅隔离（2026-09-11）
 
 普通聊天与视频通话在消费 WS 前过滤 round_id、非 reality source/domain、非当前 char_id。
 stream_start 保留后端既有 source；后续 delta/end 按已接受 msg_id 更新。
 未标元数据的 legacy 单聊仍兼容，群聊订阅与原有 ack 不变。验收边界见
-`docs/client-fixes-2026-09-11.md`（partial）。
+原 `docs/client-fixes-2026-09-11.md`（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 ## 工具链与动作旁白（2026-09-12，partial）
 新增 tool_activity WS 展示事件；字段为 event_id、chain_id、char_id、source=reality、
@@ -1261,12 +1073,12 @@ origin=chat|autonomy、tool_name、status、ts。status 为 running/success/erro
 无 ack、不进发言/TTS、不携带参数结果；ChatPanel 按角色过滤、按调用去重、同链连接。
 历史 /chat-log 增加可选 entry_kind=narration 和 tool_activity；近期工具回执复用既有 30 条 action_trace，
 与同 event_id 旧旁白对账。设置 chat.toolActivityVisible 仅控制本地展示，默认 true。
-实现、验证及原生/手机 open 边界见 docs/tool-activity-2026-09-12.md（本文在 docs 时为同目录）。
+实现、验证及原生/手机 open 边界原见 docs/tool-activity-2026-09-12.md（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 
 ## 按需截图三端接入（2026-09-12，partial）
 
-详见仓库 `docs/screen-observation-2026-09-12.md`。后端 `observe_user_screen` 通过独立 HTTP poll/result 请求活跃电脑或手机的新截图，UUID/凭据绑定、20 秒 TTL、30 秒设备新鲜度和本地授权均参与门控；图像只在内存中处理。
+原详见仓库 `docs/screen-observation-2026-09-12.md`（已随 2026-12-02 删除审计移出当前树，git 历史可查）。后端 `observe_user_screen` 通过独立 HTTP poll/result 请求活跃电脑或手机的新截图，UUID/凭据绑定、20 秒 TTL、30 秒设备新鲜度和本地授权均参与门控；图像只在内存中处理。
 
 管理面提供全局开关、effective state 与 `/perception/screen/status` 无正文观测；电脑视觉观察页、手机系统配置页各有独立本地授权，默认关闭。全局开启时自主工具继承启用，显式工具禁用优先；角色消息继续走原通知/免打扰链路。桌面 IPC 新增可选 onDemandEnabled；手机使用专用 screen_observation 通道与无障碍 worker，不改 mobile poll/ack/relay。
 
@@ -1274,7 +1086,7 @@ origin=chat|autonomy、tool_name、status、ts。status 为 running/success/erro
 
 ## Life records additive contract (2026-09-12)
 
-Backend /life-records/capabilities and /settings/life-records expose recognition_routes by category. Record recognition_description/recognition_format/recognition_route are server-owned optional JSON fields; owner/scope/revision/operation_id and existing channels are unchanged. Desktop edits connections and switches through admin; native records UI remains roadmap. Mobile consumes descriptions separately from user notes. See backend docs/life-records.md for precedence and incomplete device/OCR verification.
+Backend /life-records/capabilities and /settings/life-records expose recognition_routes by category. Record recognition_description/recognition_format/recognition_route are server-owned optional JSON fields; owner/scope/revision/operation_id and existing channels are unchanged. Desktop edits connections and switches through admin; native records UI remains roadmap. Mobile consumes descriptions separately from user notes. See backend `docs/modules/companion/life-records.md` for precedence and incomplete device/OCR verification.
 
 
 ## Chat tool category discovery (2026-09-13)
@@ -1291,13 +1103,13 @@ The existing state.read /observability/runtime-signals endpoint exposes aggregat
 tool_loop_discovery counters and schema counts. No new persistent state.
 Native devices and real model gateway verification remain observe; backend
 mocked regressions do not claim device acceptance. Design and validation:
-backend docs/tool-discovery.md and docs/three-repo-interface-catalog.md.
+backend `docs/modules/tools/tool-discovery.md` and `docs/contracts/three-repo/`.
 
 ## 9.17 本仓 HTTP 关联修正
 
 send_chat、upload_document 与 desktop_wake 返回的显式 turn_id 统一挂接到回复；传输 msg_id
 只用于对账。HTTP/WS/IPC 契约、scope、ack、TTL 与后端生成保持原值，未修改其他仓库。
-固定本机会话角色仍需后端显式作用域，交接见 ../cc-tasks/2026-09-17-session-scope-backend-handoff.md。
+固定本机会话角色仍需后端显式作用域（原交接单已随删除审计移出当前树，git 历史可查）。
 
 ## 本机 Room 模型资源
 
@@ -1360,7 +1172,7 @@ main capability 仅新增标题栏需要的 start-dragging、minimize、toggle-m
 标题栏支持拖动与双击最大化，resize 同步还原图标；内容容器约束 fixed overlay，Room/Toy/Dream/引导和错误页面在标题栏下方。
 独立 Pet/日记/来电/satellite 保留原窗口装饰；无 REST/WS、后端或手机设置变更，无跨端影响。
 真实 Windows 置顶遮挡、拖动/双击、边缘缩放、Win+方向键贴靠与发行包验收仍 open；自绘最大化按钮未实现原生悬停 Snap Layout 菜单。
-工单见 window-pin-2026-10-13.md。
+原工单 window-pin-2026-10-13.md 已随 2026-12-02 删除审计移出当前树，git 历史可查。
 
 ## Live2D 本地背景 IPC（2026-10-24）
 
@@ -1450,27 +1262,3 @@ Reality 聊天新增 Session-scoped `/conversation/state`、精确 turn delete �
 补记（GPT 评审对接）：后端 `/chat-log` 的 `order()` 把工具条目排在整轮合并条目前（[tool, turn] 紧邻），桌面历史渲染不得照接口顺序直出。`entriesToMsgs` 拆分 user/assistant 后走同模块纯函数 `groupToolsIntoTurns`，按 `turn_id`（工具条目取 `tool_activity.turn_id`）把工具链插回同轮 user 之后、assistant 之前；未答轮次以条目级 `user_turn_id` 作只读分组键（保持独立字段、永不升为规范 `turn_id`，评审方案 1）；无归组的 autonomy 工具保持独立位置不动。
 
 观测：后端 executions/state/mutations 与 desktop archive。自动化覆盖 scoped 请求、真实取消、迟到/重连过滤、长按菜单；desktop 隔离组件浏览器验收不等于 native/双设备/真实模型验收。未安装新包、未生产部署。旧无可靠来源的 facts/identity 不做猜测批量删除，恢复向量待既有 missing-projection 修复，Dossier 源恢复后需重算。
-
-
-验收补记：`npm run build`、`cargo check --manifest-path src-tauri/Cargo.toml` 与全套 Vitest 已验证；最终测试数量/SHA见三仓交付记录。隔离合成数据浏览器实点停止、右键删除确认、档案详情与恢复，补验 Escape 关闭/焦点回位和窄屏边距。未启动带真实凭据的生产客户端。新增 withdrawn_requests 同步清理未知本地请求副本，停止/删除回执终止 journal 等待，不自动重发。
-
-
-本批最终验证：全套 Vitest 121 files / 664 tests passed；production build passed（仅 chunk size 提醒）；Rust cargo check passed。单次停止只选择当前 running（其次 stop_requested/queued）一个 execution，不批量撤销之后排队的其他输入；另有无准入 request 的精确停止意图。前端组件最终停止交互已在隔离浏览器复验。
-
-## T4.1 后续验收记录（2026-11-30）
-
-语音作用域修补 #17 已合并；当前桌面 `0eb449f626ab5eb6a95ee907b819f2bf470d3e8e`
-[CI](https://github.com/cicikat/PresenceKit-desktop/actions/runs/46119474942) success。
-与 backend `50fba954c9cd3d3c0d9ae6a898b61b4451db592d`、mobile
-`0585b768fc1fa3d983f63e5e16856a72c804d4fd` 的
-[固定 SHA 合同](https://github.com/cicikat/PresenceKit/actions/runs/46281206869) success，机器 requested/actual 一致。
-
-completed receipt 的独立公共 fixture 样本已完成：真实 A 聊天完成落盘后，A 查询为
-200/completed/有 result；B 持同一请求号仅为 200/unknown，无 result、无 turn_id。
-fixture backend 为 `a4157b8269aea0b1413c1c64ff6e4ecd25a5600b`，模型为合成 HTTP 边界；不是原生 UI 攻击操作。
-
-另从上述当前桌面 SHA 编译独立 identifier/标题/开发端口的原生测试目标，只有公共 loopback
-凭据且 sensor/visual perception 关闭；未修改现用客户端设置。
-Windows 操作返回 `GetCursorPos failed: 拒绝访问 (0x80070005)`，刷新窗口列表无测试窗口。
-真实生成大图/较大附件完整原生 UI 和桌面语音生命周期仍 NOT RUN；构建与单元测试不能替代。
-整体仍 partial/not_verified，独立审查未代签；未生产部署或正式发布。详细逐项状态见后端现有 T4-02 报告。

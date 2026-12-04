@@ -21,7 +21,7 @@ A few things to expect, since the installer isn't code-signed (we don't currentl
 - **Microsoft Edge may block the download outright**, and clicking "Keep" in the download bar doesn't always stick. If that happens, either download with Chrome instead, or follow Microsoft's official steps to keep a blocked download ([Manage warnings about unsafe sites](https://support.microsoft.com/en-us/topic/e0aae59d-a67c-2b90-8006-b3f2b8f232ed)).
 - Windows SmartScreen will show an "unrecognized app" warning on first run — click **More info → Run anyway**. This is expected for an unsigned installer, not a sign of anything wrong.
 - **Install or extract to a non-system drive** (e.g. `D:\`) if you have one. Running from `C:\` can hit extra permission prompts and Windows Defender scan overhead.
-- GitHub Releases also ship a **macOS Universal** `.dmg`. That build is experimental: it is unsigned/unnotarized, has no desktop sensor capture, and still needs a real Mac smoke check. See docs/release-v0.1.md for Gatekeeper notes.
+- GitHub Releases also ship a **macOS Universal** `.dmg`. That build is experimental: it is unsigned/unnotarized, has no desktop sensor capture, and still needs a real Mac smoke check. Gatekeeper notes were in the v0.1 release doc, removed from the tree in the 2026-12-02 deletion audit (see git history).
 
 ---
 
@@ -67,7 +67,7 @@ Model bindings, tool loops, thinking generation, browser-task allowlists, and na
 
 ### Design Mods, themes, layouts
 
-Trusted Design Mods can restyle the in-window shell (bundled example: koke-niwa). Layouts rearrange Ribbon / Sidebar / main pane. Theme mods live under `public/themes/`. Authoring notes: [docs/design-mod-authoring.md](docs/design-mod-authoring.md), [docs/layout-mods.md](docs/layout-mods.md), [docs/ui-mods.md](docs/ui-mods.md).
+Trusted Design Mods can restyle the in-window shell (bundled example: koke-niwa). Layouts rearrange Ribbon / Sidebar / main pane. Theme mods live under `public/themes/`. Authoring notes: [docs/modules/design-mod/design-mod-authoring.md](docs/modules/design-mod/design-mod-authoring.md), [docs/modules/design-mod/layout-mods.md](docs/modules/design-mod/layout-mods.md), [docs/modules/design-mod/ui-mods.md](docs/modules/design-mod/ui-mods.md).
 
 ### Desktop-only sensors
 
@@ -97,7 +97,7 @@ npm run tauri build   # production build
 
 On Windows, `start-dev.bat` wraps the Tauri dev loop from the repo root.
 
-Import a Live2D model or a room GLB with the guides under [docs/人类说明书/](docs/人类说明书/). Cubism Core (`live2dcubismcore.min.js`) is proprietary and is **not** in git.
+Import a Live2D model or a room GLB with the guides under [docs/user-guides/](docs/user-guides/). Cubism Core (`live2dcubismcore.min.js`) is proprietary and is **not** in git.
 
 ---
 
@@ -109,10 +109,11 @@ Import a Live2D model or a room GLB with the guides under [docs/人类说明书/
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Current architecture overview |
 | [docs/backend-integration.md](docs/backend-integration.md) | Backend HTTP, WebSocket, and Tauri IPC details |
 | [docs/frontend-structure.md](docs/frontend-structure.md) | React window/component/state guide |
-| [docs/testing.md](docs/testing.md) | Automated tests, CI scope, and release smoke boundaries |
-| [docs/design-constraints.md](docs/design-constraints.md) | Cross-pipeline and transport constraints |
-| [docs/pet-window-reference.md](docs/pet-window-reference.md) | Desktop pet window behavior |
+| [docs/modules/quality/testing.md](docs/modules/quality/testing.md) | Automated tests, CI scope, and release smoke boundaries |
+| [docs/modules/design-mod/design-constraints.md](docs/modules/design-mod/design-constraints.md) | Cross-pipeline and transport constraints |
+| [docs/modules/pet/pet-window-reference.md](docs/modules/pet/pet-window-reference.md) | Desktop pet window behavior |
 | [docs/known-issues.md](docs/known-issues.md) | Bugs, risks, and technical debt |
+| [docs/README.md](docs/README.md) | Full documentation index (modules, contracts, user guides) |
 
 ---
 
