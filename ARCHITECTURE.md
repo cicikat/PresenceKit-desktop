@@ -147,3 +147,5 @@ self 文件与 Muse 空间编排不是同一存储，不能用 self_create 或 w
 
 创作空间侧栏显隐仅由 ChatWindow 持有，StudioWindow 以 navOpen/onToggleNav 受控接入；
 左轨与内部箭头共用同一切换函数，沿用 studio.navOpen 偏好，不重复缓存。纯 UI 修复，无跨端影响。
+
+对话侧栏的开合与 tab 由 `useChatAppearanceController` 持有，开合沿用按布局保存的本机偏好；页面返回只切换主视图，不展开侧栏或改写偏好。在对话页重复点击对话图标仍切换侧栏，显式状态入口仍打开对应面板。此导航修复无跨端影响。
