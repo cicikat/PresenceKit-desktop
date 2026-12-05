@@ -1282,3 +1282,11 @@ reqwest `no_proxy()` + Bearer）转发，前端 API 层为 `src/shared/api/capab
 | `GET /studio/self-item?path=` | `load_studio_self_item` | memory.read | self 文件正文查看（穿越 403、保留名 404） |
 
 后端未部署到当前环境时，上述界面呈现诚实未接入态（错误 + 重试），不放假数据。
+
+## 私密空间只读记忆与今日事件
+
+src/shared/api/privateSpace.ts 通过 load_private_memories、load_today_moments 两个 Tauri command 调用现有后端记忆只读接口和今日动向投影。路由、scope 与响应权威见 PresenceKit 仓库 docs/contracts/three-repo/desktop-v5-studio-and-capabilities.md。
+
+前端从已取得的 Reality grant 传入 owner_id、char_id；invokeGated 冻结 session/connection，返回前再次核对代际。Rust 复用 no_proxy HTTP client、Bearer 与 session_request；记忆响应只投影摘要、ID 与发生时间，情绪及 raw facts 不跨 IPC。角色、部署切换后的旧响应丢弃，断开/缺路由显示独立空态与重试，不回读旧情绪时间线。
+
+原后端能力与设置归属不变，管理面继续提供既有只读记忆观测；手机尚不消费该桌面 UI。本机封面复用 save_avatar/load_avatar/read_avatars_json/write_avatars_json 的形状，仅新增已知 role 与 JSON 槽 private_cover；无 REST/WS 写入、后台服务或 relay 变动。

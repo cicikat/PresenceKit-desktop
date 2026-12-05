@@ -70,10 +70,9 @@ fn avatar_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn is_known_avatar_role(role: &str) -> bool {
-    matches!(
+fn is_known_avatar_role(role: &str) -> bool { matches!(
         role,
-        "her" | "you" | "dream_background_day" | "dream_background_night" | "chat_background"
+        "her" | "you" | "dream_background_day" | "dream_background_night" | "chat_background" | "private_cover"
     )
 }
 
@@ -346,6 +345,7 @@ pub fn run() {
             commands::session::load_hidden_state_debug,
             commands::session::desktop_wake, commands::studio::load_mcp_capabilities, commands::studio::list_studio_spaces, commands::studio::create_studio_space, commands::studio::get_studio_space, commands::studio::update_studio_space, commands::studio::delete_studio_space, commands::studio::add_studio_item, commands::studio::update_studio_item, commands::studio::delete_studio_item, commands::studio::load_studio_library, commands::studio::load_studio_self_item,
             commands::vault::vault_list_credentials, commands::vault::vault_create_credential, commands::vault::vault_reveal_credential, commands::vault::vault_patch_credential, commands::vault::vault_delete_credential, commands::vault::vault_cancel_request,
+            commands::private_space::load_today_moments, commands::private_space::load_private_memories,
             commands::avatar::get_character_avatar,
             commands::avatar::upload_character_avatar,
             commands::avatar::delete_character_avatar,

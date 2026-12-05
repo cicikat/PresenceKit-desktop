@@ -61,3 +61,11 @@ fn chat_attachment_memory_source_validates_and_decodes() {
         filename: Some("paste.png".into()), file_path: Some("unused.png".into()), data_b64: Some("aGVsbG8=".into()),
     }).unwrap_err().starts_with("HTTP 422"));
 }
+
+#[test]
+fn private_cover_has_an_isolated_storage_role() {
+    assert!(is_known_avatar_role("private_cover"));
+    assert!(!is_known_avatar_role("../private_cover"));
+    assert!(!is_generated_avatar_for_role("chat_background_123.png", "private_cover"));
+    assert!(is_generated_avatar_for_role("private_cover_123.png", "private_cover"));
+}

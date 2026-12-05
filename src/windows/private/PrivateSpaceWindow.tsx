@@ -1,8 +1,9 @@
+import '../../shared/theme/private-space.css';
 /* ============================================================
  * PrivateSpaceWindow — v5「私密空间（Only Us）」（工单 Phase 1）
  * 二级左侧栏 + 视图切换，与左轨联动收起；内容全部接真实 presenter：
- * 日记 /diary/list、花园 GET /garden/state、动向时间线、状态轻提示。
- * 共同记忆只汇总已有数据源；纪念日无接口时诚实空态，严禁假数据。
+ * 日记 /diary/list、花园 GET /garden/state、记忆概括与状态轻提示。
+ * 共同记忆读取正式记忆摘要，封面为独立本机外观；纪念日无接口时留空。
  * ============================================================ */
 
 import { useState } from 'react';
@@ -58,6 +59,7 @@ export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, character
               color: 'var(--ink-2)', cursor: 'pointer', fontSize: 14, lineHeight: 1, fontFamily: 'inherit',
             }}>«</button>
           </div>
+          <div className="private-nav-group" aria-hidden="true">{t('v5.nav.group.ourLife')}</div>
           <nav className="everyday-private-items">
             {SECTIONS.map(({ key, icon, labelKey }) => {
               const active = section === key;
@@ -74,7 +76,7 @@ export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, character
         </aside>
       )}
 
-      <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', background: 'var(--paper)', position: 'relative' }}>
+      <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', background: 'var(--paper)', position: 'relative', display: 'flex', flexDirection: 'column' }}>
         {!navOpen && (
           <button type="button" onClick={onToggleNav} title={t('v5.private.expand')} aria-label={t('v5.private.expand')} style={{
             position: 'absolute', top: 16, left: 16, zIndex: 10,
@@ -84,7 +86,7 @@ export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, character
             boxShadow: '0 4px 14px rgba(53,58,54,0.10)',
           }}>▸</button>
         )}
-        <div style={{ padding: section === 'garden' ? 0 : navOpen ? '24px 28px' : '56px 28px 24px', maxWidth: section === 'garden' ? undefined : 1120, height: section === 'garden' ? '100%' : undefined, width: '100%', margin: '0 auto' }}>
+        <div style={{ padding: section === 'garden' ? 0 : navOpen ? '24px 28px' : '56px 28px 24px', maxWidth: section === 'garden' ? undefined : 1120, height: section === 'garden' ? '100%' : undefined, width: '100%', margin: section === 'memories' ? 'auto' : '0 auto', flexShrink: 0 }}>
           {section === 'memories' && <MemoriesSection presenters={presenters} characterAvatarDataUrl={characterAvatarDataUrl} />}
           {section === 'diary' && <DiarySection presenter={presenters.diary} />}
           {section === 'garden' && <GardenScene presenter={presenters.garden} />}

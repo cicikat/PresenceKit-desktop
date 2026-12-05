@@ -1,8 +1,10 @@
+import { privateSpaceMessages } from './privateSpaceMessages';
 /** v5 Everyday Life (Phase 0/1) semantic strings. Kept out of the locale
  * files because check-structure freezes those files at their baseline line
  * count ("only shrink"); same spread pattern as vaultMessages. */
 export const v5Messages = {
   'zh-CN': {
+    ...privateSpaceMessages['zh-CN'],
     'v5.flow.unavailable': '暂时没能更新动向，稍后会再试。',
     'v5.garden.kicker': 'OUR GARDEN',
     'v5.garden.seed': '等待发芽',
@@ -211,6 +213,7 @@ export const v5Messages = {
     'v5.dream.stage.send': '回应',
   },
   'en-US': {
+    ...privateSpaceMessages['en-US'],
     'v5.flow.unavailable': 'Updates are paused for a moment. We’ll try again shortly.',
     'v5.garden.kicker': 'OUR GARDEN',
     'v5.garden.seed': 'Waiting to sprout',
