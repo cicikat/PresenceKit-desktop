@@ -46,7 +46,7 @@ function DayNightGlyph({ night }: { night: boolean }) {
   );
 }
 
-function RailBtn({ label, active, collapsed, onClick, onIntent, children }: any) {
+function RailBtn({ label, active, onClick, onIntent, children }: any) {
   const [hover, setHover] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [tipPos, setTipPos] = useState({ left: 0, top: 0 });
@@ -76,9 +76,6 @@ function RailBtn({ label, active, collapsed, onClick, onIntent, children }: any)
         {children}
         {active && (
           <span aria-hidden="true" style={{ position: 'absolute', left: -11, top: 11, width: 3, height: 20, borderRadius: '0 3px 3px 0', background: '#d1dcc9' }} />
-        )}
-        {active && collapsed && (
-          <span aria-hidden="true" style={{ position: 'absolute', right: 5, bottom: 5, width: 5, height: 5, borderRadius: '50%', background: 'var(--accent)' }} />
         )}
       </button>
       {hover && typeof document !== 'undefined' && createPortal(
@@ -186,15 +183,15 @@ export function Ribbon({
 
       <div className="chat-ribbon__scroll">
       <RailLabel>{t('v5.nav.group.space')}</RailLabel>
-      <RailBtn label={t('v5.nav.chatToggle')} active={view === 'chat' && !activityActive} collapsed={view === 'chat' && !activityActive && !sidebarOpen} onClick={onChatOpen}>
+      <RailBtn label={t('v5.nav.chatToggle')} active={view === 'chat' && !activityActive} onClick={onChatOpen}>
         <Icon name="chat" size={18} strokeWidth={1.6} />
       </RailBtn>
-      <RailBtn label={t('v5.nav.studioToggle')} active={view === 'studio'} collapsed={view === 'studio' && !studioNavOpen} onClick={onStudioOpen} onIntent={onStudioIntent}>
+      <RailBtn label={t('v5.nav.studioToggle')} active={view === 'studio'} onClick={onStudioOpen} onIntent={onStudioIntent}>
         <StudioGlyph />
       </RailBtn>
 
       <RailLabel>{t('v5.nav.group.ourLife')}</RailLabel>
-      <RailBtn label={t('v5.nav.privateToggle')} active={view === 'private'} collapsed={view === 'private' && !privateNavOpen} onClick={onPrivateOpen}>
+      <RailBtn label={t('v5.nav.privateToggle')} active={view === 'private'} onClick={onPrivateOpen}>
         <HomeGlyph />
       </RailBtn>
 

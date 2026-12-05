@@ -72,9 +72,9 @@ export function ChatComposerBar(props: any) {
           </div>
         )}
         <div className="everyday-composer-tools">
-          <button type="button" onClick={() => void handleMicClick()} aria-pressed={voice.isRecording} aria-label={t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')} title={t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')}><Icon name="mic" size={8} /><span>{t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')}</span></button>
-          <button type="button" onClick={onOpenRoom} aria-label={t('v5.chat.call')} title={t('v5.chat.call')}><Icon name="video" size={8} /><span>{t('v5.chat.call')}</span></button>
-          <button type="button" onClick={() => setShowAttachMenu(s => !s)} aria-expanded={showAttachMenu} aria-label={t('v5.chat.more')} title={t('v5.chat.more')}><Icon name="plus" size={8} /></button>
+          <button type="button" onClick={() => void handleMicClick()} aria-pressed={voice.isRecording} aria-label={t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')} title={t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')}><Icon name="mic" size={12} /><span>{t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')}</span></button>
+          <button type="button" onClick={onOpenRoom} aria-label={t('v5.chat.call')} title={t('v5.chat.call')}><Icon name="video" size={12} /><span>{t('v5.chat.call')}</span></button>
+          <button type="button" onClick={() => setShowAttachMenu(s => !s)} aria-expanded={showAttachMenu} aria-label={t('v5.chat.more')} title={t('v5.chat.more')}><Icon name="plus" size={12} /></button>
         </div>
         <div className={`everyday-composer-row chat-composer-row${compactLayout ? ' chat-composer-row--compact' : ''}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
           <textarea
