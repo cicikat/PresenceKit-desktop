@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableProfile, expressionFor, findNativeMotion, listNativeMotions, protectedParameters, readModelProfile } from './modelProfile';
+import { availableProfile, directiveAction, expressionFor, findNativeMotion, listNativeMotions, protectedParameters, readModelProfile } from './modelProfile';
 
 describe('asset-owned Live2D capabilities', () => {
   it('keeps exact asset overlay IDs while filtering malformed mask entries', () => {
@@ -10,6 +10,19 @@ describe('asset-owned Live2D capabilities', () => {
       defaultHidden: ['glass2'], byExpression: { glasses: ['penguin'], invalid: [] },
     });
     expect(readModelProfile({ version: 1 })?.drawableVisibility).toBeUndefined();
+  });
+  it('keeps speech off the body lane while preserving explicit gesture and posture priority', () => {
+    const profile = readModelProfile({ version: 1, actions: {
+      speaking: { loop: 'talk' }, nod: { enter: 'nod' }, lean: { loop: 'lean' },
+    } });
+    expect(directiveAction(profile, null)).toBeNull();
+    for (const speaking of [true, false]) {
+      expect(directiveAction(profile, { speaking })).toBeNull();
+      expect(directiveAction(profile, { speaking, gesture: 'nod', posture: 'lean' })).toBe('nod');
+      expect(directiveAction(profile, { speaking, gesture: 'missing', posture: 'lean' })).toBe('lean');
+    }
+    expect(directiveAction(null, { speaking: true, gesture: 'nod' })).toBeNull();
+    expect(profile?.actions.speaking).toEqual({ enter: undefined, loop: 'talk', exit: undefined });
   });
   it('addresses empty groups precisely without random selection', () => {
     const motions = listNativeMotions({ '': [{ File: 'nod' }, { File: 'shake' }], Idle: [{ File: 'idle' }] });
