@@ -233,15 +233,14 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     } finally { preparingRef.current = false; setPreparing(false); }
   };
 
-  const pickAttachment = async (image: boolean) => {
+  const pickAttachment = async () => {
     setShowAttachMenu(false);
     try {
-      const picked = await open({ multiple: image, filters: [{ name: t(image ? 'chat.attachments.images' : 'chat.attachments.documents'), extensions: image ? ['png', 'jpg', 'jpeg', 'gif', 'webp'] : UPLOAD_ALLOWED_EXTS.map(ext => ext.slice(1)) }] });
+      const picked = await open({ multiple: true, filters: [{ name: t('v5.chat.attachFiles'), extensions: [...UPLOAD_ALLOWED_EXTS.map(ext => ext.slice(1)), 'png', 'jpg', 'jpeg', 'gif', 'webp'] }] });
       if (picked) await stagePaths(typeof picked === 'string' ? [picked] : picked);
     } catch { setDraftError(t('chat.attachments.readFailed')); }
   };
-  const onClickAttach = () => pickAttachment(false);
-  const onClickImage = () => pickAttachment(true);
+  const onClickAttach = () => pickAttachment();
   const handleDropPaths = (paths: string[]) => { void stagePaths(paths); };
 
   const pasteAttachments = async (files: File[]) => {
@@ -279,5 +278,5 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     return () => { cancelled = true; if (unlistenFn) unlistenFn(); };
   }, []);
 
-  return { send, onClickAttach, onClickImage, onInputChange, pasteAttachments };
+  return { send, onClickAttach, onInputChange, pasteAttachments };
 }

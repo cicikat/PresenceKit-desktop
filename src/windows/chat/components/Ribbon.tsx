@@ -18,7 +18,7 @@ import { getUserEmblem, setUserEmblemImage, setUserEmblemName, emblemInitial } f
 import { onUIPrefChange } from '../../../shared/uiPreferences';
 
 function RailLabel({ children }: { children: string }) {
-  return <div aria-hidden="true" style={{ fontSize: 8, letterSpacing: 1.2, color: '#8fa092', margin: '8px 0 2px', fontFamily: 'var(--font-sans)' }}>{children}</div>;
+  return <div className="rail-group-label" aria-hidden="true" style={{ fontSize: 8, letterSpacing: 1.2, color: '#8fa092', margin: '8px 0 2px', fontFamily: 'var(--font-sans)' }}>{children}</div>;
 }
 
 function StudioGlyph() {
@@ -212,7 +212,7 @@ export function Ribbon({
 
       <div className="rail-conn" role="status" aria-label={connLabel} title={connLabel} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: '#93a695', marginBottom: 4 }}>
         <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: connColor }} />
-        {connLabel}
+        <span className="rail-conn-label">{connLabel}</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         <RailBtn label={petError ? t('pet.retry') : t('v5.nav.pet')} active={petVisible} onClick={petError ? onPetRetry : onPetToggle}>

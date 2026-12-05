@@ -13,12 +13,6 @@ export interface DesignModHostDiagnostic {
   modLayerVisible: boolean;
   attached: DesignComponentId[];
   viewport: Pick<ViewportSnapshot, 'width' | 'height' | 'devicePixelRatio'>;
-  recoveryEntry: {
-    visible: boolean;
-    open: boolean;
-    canOpenPreferences: boolean;
-    canRestoreDefault: boolean;
-  };
 }
 
 export interface DesignModDiagnostics {
@@ -62,12 +56,6 @@ let latestDiagnostics: DesignModDiagnostics = {
     modLayerVisible: false,
     attached: [],
     viewport: { width: 0, height: 0, devicePixelRatio: 1 },
-    recoveryEntry: {
-      visible: true,
-      open: false,
-      canOpenPreferences: true,
-      canRestoreDefault: true,
-    },
   },
 };
 const listeners = new Set<() => void>();

@@ -14,7 +14,6 @@
 mod actions;
 mod computer_use;
 mod device_file_agent;
-mod admin_bridge;
 mod client_config;
 mod diary_sync;
 mod design_satellite;
@@ -117,7 +116,6 @@ pub fn run() {
         .manage(actions::PresenceNagState::default())
         .manage(computer_use::Executor::default())
         .manage(device_file_agent::Executor::default())
-        .manage(admin_bridge::AdminBridgeState::default())
         .manage(window_lifecycle::WindowLifecycleState::default())
         .manage(design_satellite::DesignSatelliteState::default())
         .plugin(tauri_plugin_http::init())
@@ -218,9 +216,6 @@ pub fn run() {
             actions::presence_nag,
             actions::presence_nag_close_all,
             actions::presence_nag_ready,
-            admin_bridge::open_admin_panel,
-            admin_bridge::admin_bridge_status,
-            admin_bridge::stop_admin_bridge,
             window_lifecycle::ensure_pet_window,
             window_lifecycle::destroy_pet_window,
             design_satellite::ensure_design_satellites,
@@ -428,7 +423,6 @@ pub fn run() {
     app.run(|app, event| {
         if matches!(event, tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }) {
             design_satellite::destroy_for_main_close(app);
-            admin_bridge::stop_bridge(&app.state::<admin_bridge::AdminBridgeState>());
         }
     });
 }

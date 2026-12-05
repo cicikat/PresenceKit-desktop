@@ -22,7 +22,7 @@ export const CHAT_PREFERENCE_TABS: ReadonlyArray<{
 
 // This documents placement only. Rendering stays explicit in PreferencesPanel.
 export const CHAT_PREFERENCE_SECTION_IDS: Readonly<Record<ChatPreferenceTab, readonly string[]>> = {
-  // 管理面板入口属于 connection；本机授权页复用原有设置与命令。
+  // 连接配置属于 connection；本机授权页复用原有设置与命令。
   general: ['language', 'connection', 'diarySync'],
   local: ['visualPerception', 'computerUse', 'deviceFileAgent', 'credentialVault'],
   interface: ['themes', 'chatHeader', 'layout', 'font', 'background', 'moodReactive', 'avatars', 'color', 'activityAppearance'],
