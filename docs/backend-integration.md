@@ -1268,7 +1268,7 @@ reqwest `no_proxy()` + Bearer）转发，前端 API 层为 `src/shared/api/capab
 | 端点 | Tauri command | scope | 桌面消费方 |
 | --- | --- | --- | --- |
 | `GET /capabilities/mcp` | `load_mcp_capabilities` | state.read | 「一起做事」首页 McpStatusGrid（只展示 name/display_name/category/connected/tool_count） |
-| `GET/POST /spaces`、`GET/PATCH/DELETE /spaces/{id}` | `list/create/get/update/delete_studio_space` | chat | StudioWindow 空间栏与画布 |
+| `GET /spaces`、`GET/PATCH/DELETE /spaces/{id}` | `list/get/update/delete_studio_space` | chat | StudioWindow 空间栏与画布 |
 | `POST /spaces/{id}/items`、`PATCH/DELETE /spaces/{id}/items/{item_id}` | `add/update/delete_studio_item` | chat | MuseCanvas（note/widget 的 PATCH 强制 `expected_revision`，冲突 409 `revision_conflict`） |
 | `GET /studio/library` | `load_studio_library` | memory.read | ArtifactLibraryView / PickExistingModal |
 | `GET /studio/self-item?path=` | `load_studio_self_item` | memory.read | self 文件正文查看（穿越 403、保留名 404） |
@@ -1290,3 +1290,6 @@ ToyWindow、ToyChatPanel/ToyRibbon/ToySidebar、本地 playMode 开关及自动�
 Tauri 命令一并删除；后端 /hardware 服务及管理面、受控工具不变。legacy toy_invite 仍作为已知
 action 返回成功 ack，仅执行无副作用的兼容确认，不再发布前端事件；梦境邀请等相邻动作不变。
 手机设置、relay 与消息契约没有改动。
+
+桌面不再注册 create_studio_space 或提供 POST /spaces 创建入口。空间创建/发布的产品归属为角色，
+用户保留已有空间的整理修改；后端创建 REST 仍存在，角色工具尚待注册联调，不能把 REST 可用视为角色已可创建。
