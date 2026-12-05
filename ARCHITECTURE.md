@@ -23,7 +23,8 @@ diary-detail、design-satellite。主窗口中 Room/Toy 覆盖 Chat；Activity/�
 | Dream | 单人/群梦、HUD、潜意识只读展示、回放；不写现实 StateEngine | [Dream HUD](docs/modules/dream/dream-hud.md)、[记忆](docs/modules/companion/memory.md) |
 | Activity | 阅读、棋类、梦种等活动；API 集中在 shared/api/activity-api.ts | [前端结构](docs/frontend-structure.md) |
 | Pet / Room | 粒子、3D、Live2D 与交互；Pet 消费主窗口转发，不自建 WS | [桌宠](docs/modules/pet/pet-window-reference.md) |
-| Diary | Sidebar 只读角色日记与独立详情窗；Obsidian 用户日记同步是另一条链路 | [后端接入](docs/backend-integration.md) |
+| Diary | 私密空间（src/windows/private/）只读角色日记与独立详情窗；Obsidian 用户日记同步是另一条链路 | [后端接入](docs/backend-integration.md) |
+| Private Space | v5 私密空间：共同记忆、私人日记、陪伴花园、生活与纪念日；全部消费 SidebarPresenters 的真实投影，无接口处诚实空态 | [前端结构](docs/frontend-structure.md) |
 | Theme / Layout / Design Mod | 主题 token、布局槽位、可信 ESM 合成与 native satellite | [主题](docs/modules/design-mod/ui-mods.md)、[布局](docs/modules/design-mod/layout-mods.md)、[Mod 作者入口](docs/modules/design-mod/design-mod-authoring.md) |
 | Tauri / sensor | HTTP/WS token、窗口、文件、动作及键鼠/视觉采集；截图本地授权默认关闭 | [后端接入](docs/backend-integration.md)、设置边界 |
 
