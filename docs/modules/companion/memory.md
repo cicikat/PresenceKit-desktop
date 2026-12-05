@@ -60,3 +60,12 @@ DreamWindow subconscious tab
 - 不直接修改 JSON。
 
 本轮没有新增写接口。Hidden state raw 数值、source 和 dream snapshot bucket 只显示在 UI 中，不注入 Reality prompt、Dream prompt、memory，也不新增 Phase 7 afterglow soft hint。
+
+## 私密空间的记忆概括与今天动向
+
+- 共同记忆通过 shared/api/privateSpace.ts 读取后端中期摘要及情景记忆概括，仅保留摘要、发生时间及稳定引用。日记 feeling、角色情绪和焦点时间线不再作为记忆条目来源。
+- 正式「今天的动向」读取后端今日事件投影，呈现标题、短描述、时间与日记/作品/空间来源；不读旧 FlowPresenter 的情绪/焦点台账。Design Mod 表面 ID 保留，旧 presenter API 未移除。
+- 两种读取均冻结 Reality grant 的 owner、角色与连接代际；切角色、连接变更、重连及可见性恢复会重读，过期响应不得进入新视图。无数据、未部署和读取失败不退回情绪接口。
+- 一句话便签只摘取真实日记首句，上限 90 字；记忆计数与日记计数各用自己的数据源。
+- 封面为桌面本地外观：点击横幅选择图片，6:1 手动定位/缩放，确认生成 1800×300 PNG；取消不写盘，保存失败保留原图。沿用 avatars 目录与 avatars.json 的独立 private_cover 槽，不改角色头像、聊天背景或 Dream 背景。重启由 AvatarStore 回读，固定渐变遮罩只参与绘制，不烘焙进照片。
+- 后端契约以 PresenceKit 仓库 docs/contracts/three-repo/desktop-v5-studio-and-capabilities.md 为准。手机当前未消费这两块桌面视图，没有新增移动端控制项或权限。

@@ -17,8 +17,10 @@ pub async fn save_avatar(app: tauri::AppHandle, role: String, image_b64: String)
         .decode(&image_b64)
         .map_err(|e| e.to_string())?;
     fs::write(&path, &bytes).map_err(|e| e.to_string())?;
-    if let Err(error) = cleanup_old_generated_avatars(&dir, &role, &path) {
-        eprintln!("[avatar] 无法扫描同用途旧头像: {error}");
+    if role != "private_cover" {
+        if let Err(error) = cleanup_old_generated_avatars(&dir, &role, &path) {
+            eprintln!("[avatar] 无法扫描同用途旧头像: {error}");
+        }
     }
     Ok(path.to_string_lossy().to_string())
 }
@@ -49,7 +51,18 @@ pub async fn write_avatars_json(app: tauri::AppHandle, json: String) -> Result<(
         .map_err(|e| e.to_string())?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let json_path = dir.join("avatars.json");
-    fs::write(&json_path, json).map_err(|e| e.to_string())
+    fs::write(&json_path, &json).map_err(|e| e.to_string())?;
+    // Keep the previous cover intact until the new metadata is committed.
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(&json) {
+        if let Some(path) = value["private_cover"]["path"].as_str() {
+            let keep = Path::new(path);
+            let images = avatar_dir(&app)?;
+            if keep.parent() == Some(images.as_path()) && keep.file_name().and_then(|name| name.to_str()).is_some_and(|name| is_generated_avatar_for_role(name, "private_cover")) {
+                let _ = cleanup_old_generated_avatars(&images, "private_cover", keep);
+            }
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]

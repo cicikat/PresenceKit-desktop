@@ -5,6 +5,7 @@ export interface AvatarConfig {
   you: { path: string | null; dataUrl: string | null; visible: boolean };
   dreamBackgrounds: Record<DreamBackgroundTone, DreamBackgroundAsset>;
   chatBackground: { path: string | null; dataUrl: string | null };
+  privateCover?: DreamBackgroundAsset;
 }
 
 export type DreamBackgroundTone = 'day' | 'night';
@@ -22,6 +23,7 @@ interface AvatarsJson {
   // Compatibility for the original single Dream background. It was designed against night mode.
   dream_background?: { path: string } | null;
   chat_background?: { path: string } | null;
+  private_cover?: { path: string } | null;
 }
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -45,6 +47,7 @@ class AvatarStore {
       night: { path: null, dataUrl: null },
     },
     chatBackground: { path: null, dataUrl: null },
+    privateCover: { path: null, dataUrl: null },
   };
   private listeners = new Set<(c: AvatarConfig) => void>();
 
@@ -66,6 +69,7 @@ class AvatarStore {
         night: { ...this.config.dreamBackgrounds.night },
       },
       chatBackground: { ...this.config.chatBackground },
+      privateCover: { ...this.config.privateCover! },
     };
     this.listeners.forEach(fn => fn(snap));
   }
@@ -85,6 +89,7 @@ class AvatarStore {
       if (you && youPath) this.config.you = { path: youPath, dataUrl: you, visible };
       if (her || you) this.emit();
       void Promise.all([
+        this.loadPrivateCover(data.private_cover?.path),
         this.loadDreamBackground('day', data.dream_background_day?.path),
         this.loadDreamBackground('night', data.dream_background_night?.path ?? data.dream_background?.path),
         this.loadChatBackground(data.chat_background?.path),
@@ -99,6 +104,20 @@ class AvatarStore {
       const dataUrl = await invoke<string>('load_avatar', { path });
       this.config.dreamBackgrounds[tone] = { path, dataUrl };
     } catch {}
+  }
+
+  private async loadPrivateCover(path?: string): Promise<void> {
+    if (!path) return;
+    try { this.config.privateCover = { path, dataUrl: await invoke<string>('load_avatar', { path }) }; } catch {}
+  }
+
+  async setPrivateCover(blob: Blob): Promise<void> {
+    const b64 = await blobToBase64(blob);
+    const path = await invoke<string>('save_avatar', { role: 'private_cover', imageB64: b64 });
+    const previous = this.config.privateCover;
+    this.config.privateCover = { path, dataUrl: 'data:image/png;base64,' + b64 };
+    try { await this.saveJson(); } catch (error) { this.config.privateCover = previous; throw error; }
+    this.emit();
   }
 
   private async loadChatBackground(path?: string): Promise<void> {
@@ -164,6 +183,7 @@ class AvatarStore {
       you: { path: this.config.you.path, visible: this.config.you.visible },
       dream_background_day: this.config.dreamBackgrounds.day.path ? { path: this.config.dreamBackgrounds.day.path } : null,
       dream_background_night: this.config.dreamBackgrounds.night.path ? { path: this.config.dreamBackgrounds.night.path } : null,
+      private_cover: this.config.privateCover?.path ? { path: this.config.privateCover.path } : null,
       chat_background: this.config.chatBackground.path ? { path: this.config.chatBackground.path } : null,
     };
     await invoke('write_avatars_json', { json: JSON.stringify(data) });

@@ -1,71 +1,27 @@
-/* SubFlow — v5「今天的动向」：暖灰时间线 + 一句话摘录（原型 side-feed）。
- * 数据仍来自 FlowPresenter（StateEngine + tool overlay），只换呈现骨架。 */
-
-import { chatThemeFontSize } from '../../../shared/chatAppearance';
+import '../../../shared/theme/private-space.css';
 import { useI18n } from '../../../shared/i18n';
-import { translateLegacyText } from '../../../shared/i18n/legacy';
-import { usePresenterSnapshot } from '../../../shared/design-mod/presenters/react';
+import { loadTodayMoments } from '../../../shared/api/privateSpace';
+import { usePrivateSpaceRead } from '../../../shared/api/usePrivateSpaceRead';
 import type { FlowPresenter } from '../../../shared/design-mod/presenters/types';
 import { DesignAwareRegion } from '../../../shared/design-mod/regions';
 
-function formatTime(timestamp: number): string {
-  const d = new Date(timestamp);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-function toolStatusNarrative(status: NonNullable<ReturnType<FlowPresenter['get']>['toolStatus']>, translate: (key: any) => string): string {
-  const template = status.kind === 'waiting' ? translate('flow.toolStatus.waiting')
-    : status.kind === 'failed' ? translate('flow.toolStatus.failed')
-      : status.kind === 'outcome_unknown' ? translate('flow.toolStatus.outcomeUnknown')
-        : status.kind === 'cancelled' ? translate('flow.toolStatus.cancelled')
-          : status.kind === 'finished' ? translate('flow.toolStatus.finished')
-            : translate('flow.toolStatus.calling');
-  return template.replace('{label}', status.label);
-}
-
-export function SubFlow({ presenter }: { presenter: FlowPresenter }) {
+/** Keeps the Design Mod surface ids; the official feed reads real server events only. */
+export function SubFlow(_props: { presenter: FlowPresenter }) {
   const { language, t } = useI18n();
-  const snapshot = usePresenterSnapshot(presenter, 'official.sidebar.flow');
-  const narrative = snapshot.toolStatus ? toolStatusNarrative(snapshot.toolStatus, t) : snapshot.narrative;
-  const localizedNarrative = language === 'en-US' ? translateLegacyText(narrative) : narrative;
-
-  return (
-    <div className="everyday-flow" data-sidebar-capability="flow" style={{ padding: 16, overflowY: 'auto', height: '100%' }}>
-      {snapshot.error && <div role="status" style={{ color: 'var(--ink-3)', fontSize: chatThemeFontSize(11), marginBottom: 10 }}>{t('v5.flow.unavailable')}</div>}
-      <DesignAwareRegion id="chat.sidebar.flow.now"><div className="everyday-flow-now">
-        <div style={{
-          padding: 12, borderLeft: '2px solid var(--accent-2)',
-          background: 'var(--green-soft)', borderRadius: '0 8px 8px 0', marginBottom: 16,
-        }}>
-          <div className="mono" style={{ fontSize: chatThemeFontSize(9), color: 'var(--ink-3)', letterSpacing: 1.2, marginBottom: 4 }}>{t('v5.flow.nowLabel')}</div>
-          <div className="serif" style={{ fontSize: chatThemeFontSize(12.5), lineHeight: 1.75, color: 'var(--ink-2)', fontStyle: 'italic' }}>
-            {language === 'en-US' ? `“${localizedNarrative}”` : `「${localizedNarrative}」`}
-          </div>
-        </div>
-      </div></DesignAwareRegion>
-
-      <DesignAwareRegion id="chat.sidebar.flow.timeline"><div className="everyday-flow-timeline">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 13 }}>
-          <span className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--ink-3)', letterSpacing: 1.2 }}>{t('v5.flow.recent')}</span>
-          <div style={{ flex: 1, height: 1, background: 'var(--paper-edge)' }} />
-        </div>
-        <div style={{ display: 'grid' }}>
-          {snapshot.timeline.length === 0 && (
-            <div className="serif" style={{ fontSize: chatThemeFontSize(13), color: 'var(--ink-3)', fontStyle: 'italic', padding: '8px 2px' }}>{t('v5.flow.empty')}</div>
-          )}
-          {snapshot.timeline.map((entry, index) => (
-            <div key={entry.id} className="everyday-feed-row">
-              <div className="mono" style={{ fontSize: chatThemeFontSize(10.5), color: 'var(--ink-3)', paddingTop: 2, flexShrink: 0, minWidth: 38 }}>
-                {formatTime(entry.timestamp)}
-              </div>
-              <div className="everyday-feed-copy" style={{ minWidth: 0 }}>
-                <div style={{ fontSize: chatThemeFontSize(11), color: 'var(--ink-2)', fontWeight: index === 0 ? 600 : 500, lineHeight: 1.5 }}>{entry.text}</div>
-                {entry.mood && <div style={{ fontSize: chatThemeFontSize(10.5), color: 'var(--ink-3)', marginTop: 2 }}>{entry.mood}</div>}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div></DesignAwareRegion>
-    </div>
-  );
+  const read = usePrivateSpaceRead(loadTodayMoments, 30_000);
+  const moments = read.data?.moments ?? [];
+  const date = read.data?.date ? new Date(read.data.date + 'T12:00:00').toLocaleDateString(language, { month: 'short', day: '2-digit' }) : '';
+  return <div className="today-moments" data-sidebar-capability="flow">
+    <DesignAwareRegion id="chat.sidebar.flow.timeline"><div className="today-moments-feed">
+      <div className="today-moments-date">{date ? date + ' · ' : ''}{t('private.moments.today')}</div>
+      {read.loading && <p className="private-memory-empty" role="status">{t('private.moments.loading')}</p>}
+      {read.error && <p className="private-memory-empty" role="status">{t('private.moments.failed')} <button type="button" onClick={read.refresh}>{t('common.retry')}</button></p>}
+      {!read.loading && !read.error && !moments.length && <p className="private-memory-empty">{t('private.moments.empty')}</p>}
+      {moments.map((moment, index) => <article className="today-moment" key={moment.kind + ':' + moment.ref + ':' + index}>
+        <time dateTime={new Date(moment.at).toISOString()}>{new Date(moment.at).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}</time>
+        <div className="today-moment-copy"><strong>{moment.title}</strong><p>{moment.summary}</p><small>{t(('private.moments.source.' + moment.kind) as any)}</small></div>
+      </article>)}
+    </div></DesignAwareRegion>
+    <DesignAwareRegion id="chat.sidebar.flow.now">{moments[0]?.summary && <blockquote className="today-moments-quote">{moments[0].summary}</blockquote>}</DesignAwareRegion>
+  </div>;
 }

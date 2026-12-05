@@ -84,7 +84,7 @@ src/windows/chat/
 - 管理 Dream UI v2 preview 的本地状态：Ribbon 入口打开 overlay，Esc / WAKE 关闭并显示 afterglow。
 - 订阅 WS `dream_invite` UI 事件；收到角色邀请时清除 afterglow 并打开 Dream overlay。
 - 布局三列：Ribbon、Sidebar、ChatPanel。
-- Everyday Life 默认界面：Ribbon 为 64px 深森左轨（个人徽标 `src/shared/userEmblem.ts`、SPACE/OUR LIFE/PLAY 分组、再点一次收起侧栏、底部连接状态/桌宠/设置/日夜）；对话副栏默认呈现「今天的动向」，「其他 → 陪伴状态」可打开既有状态面板（Design Mod 的 `SidebarCapability` 四能力契约不变）；主视图新增 `src/windows/private/` 私密空间（共同记忆/私人日记/陪伴花园/生活与纪念日，全部消费既有 presenter，日记与花园仍走真实接口，纪念日无接口时诚实空态），打开期间 ChatPanel 保持挂载（hidden）。原左轨的归档/帮助/群聊/玩耍模式和状态入口统一由 `OtherEntries` 提供，左轨「其他」浮层与偏好「其他」复用，均调用真实原动作。`OtherIcon` 为两处共用的圆框三点图标。
+- Everyday Life 默认界面：Ribbon 为 64px 深森左轨（个人徽标 `src/shared/userEmblem.ts`、SPACE/OUR LIFE/PLAY 分组、再点一次收起侧栏、底部连接状态/桌宠/设置/日夜）；对话副栏默认呈现后端真实今日事件「今天的动向」，「其他 → 陪伴状态」可打开既有状态面板（Design Mod 的 `SidebarCapability` 四能力契约不变）；主视图新增 `src/windows/private/` 私密空间（共同记忆/私人日记/陪伴花园/生活与纪念日，日记与花园消费既有 presenter；记忆概括与今日动向经 scoped 私密空间读取器调用后端现有接口，纪念日无接口时诚实空态），打开期间 ChatPanel 保持挂载（hidden）。原左轨的归档/帮助/群聊/玩耍模式和状态入口统一由 `OtherEntries` 提供，左轨「其他」浮层与偏好「其他」复用，均调用真实原动作。`OtherIcon` 为两处共用的圆框三点图标。
 - ActivityWindow 由 `src/main.tsx` 作为 overlay 覆盖；Activity 打开期间 ChatWindow / ChatPanel 保持挂载，WS 订阅不中断。
 - 负责偏好面板内的头像上传/裁剪入口。
 - 世界页角色卡头像同样复用 `AvatarCropper`，选择 PNG / JPEG / WebP 后先裁剪为 256 × 256 PNG，再通过角色头像后端接口上传。
