@@ -15,9 +15,11 @@ export function ChatMessageList(props: any) {
 <div
         ref={scrollRef}
         data-chat-region="transcript"
+        className="everyday-transcript"
         onScroll={onScroll}
-        style={{ gridArea: 'transcript', minHeight: 0, overflowY: 'auto', padding: '8px 28px 12px', background: avatars.chatBackground?.dataUrl ? 'transparent' : 'var(--paper)', ...(isHud ? { borderLeft: '1px solid var(--paper-edge)' } : {}) }}
+        style={{ gridArea: 'transcript', minHeight: 0, overflowY: 'auto', padding: '24px clamp(20px, 5vw, 70px)', background: avatars.chatBackground?.dataUrl ? 'transparent' : 'var(--paper)', ...(isHud ? { borderLeft: '1px solid var(--paper-edge)' } : {}) }}
       >
+        <div className="everyday-transcript-inner">
         {/* 初始加载中占位 */}
         {historyStatus.kind === 'loading' && messages.length === 0 && (
           <div style={{ textAlign: 'center', padding: '60px 0 20px' }}>
@@ -52,6 +54,10 @@ export function ChatMessageList(props: any) {
           </div>
         )}
 
+        {historyStatus.kind === 'error' && messages.length > 0 && <div role="status" style={{ color: 'var(--ink-3)', fontSize: 11, textAlign: 'center', marginBottom: 16 }}>
+          {t(historyStatus.category === 'network' ? 'chat.history.waiting.network' : historyStatus.category === 'unauthorized' ? 'chat.history.waiting.unauthorized' : 'chat.history.waiting.invalid')}
+          <button type="button" onClick={() => void init()} style={{ marginLeft: 8, border: 0, background: 'transparent', color: 'var(--ink-2)', cursor: 'pointer' }}>{t('common.retry')}</button>
+        </div>}
         {/* 顶部加载中提示 */}
         {isLoadingMore && (
           <div style={{ textAlign: 'center', padding: '10px 0' }}>
@@ -100,10 +106,10 @@ export function ChatMessageList(props: any) {
         {(typing || loading || wakeLoading) && (
           <div style={{ display: 'flex', gap: 10, padding: '8px 0', alignItems: 'flex-start' }}>
             <div style={{ paddingTop: 6 }}>
-              <BreathingAvatar engine={engine} hue={currentHue} size={36} dataUrl={herDataUrl} />
+              <BreathingAvatar engine={engine} hue={currentHue} size={28} dataUrl={herDataUrl} />
             </div>
             <div style={{
-              padding: '12px 16px', borderRadius: '2px 6px 6px 2px',
+              padding: '12px 16px', borderRadius: '13px 13px 13px 4px',
               background: 'var(--paper-2)',
               borderLeft: showEmotionAccent ? `3px solid oklch(0.55 0.13 ${currentHue})` : '1px solid var(--paper-edge)',
               borderTop: '1px solid var(--paper-edge)',
@@ -119,6 +125,7 @@ export function ChatMessageList(props: any) {
             {artifactNotice}
           </div>
         )}
+        </div>
       </div>
   );
 }

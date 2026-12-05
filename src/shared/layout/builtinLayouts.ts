@@ -1,6 +1,6 @@
 import type { LayoutManifest } from './types';
 
-// Mirrors the ChatWindow layout: v5 64px ribbon, a 340px open sidebar,
+// Mirrors the ChatWindow layout: v5 64px ribbon, a 255px open sidebar,
 // and the remaining space reserved for the primary content.
 export const OBSIDIAN_DEFAULT_LAYOUT: LayoutManifest = {
   id: 'obsidian-default',
@@ -10,7 +10,7 @@ export const OBSIDIAN_DEFAULT_LAYOUT: LayoutManifest = {
   direction: 'row',
   slots: {
     ribbon: { order: 0, size: 64 },
-    sidebar: { order: 1, size: 340 },
+    sidebar: { order: 1, size: 255 },
     main: { order: 2 },
   },
 };

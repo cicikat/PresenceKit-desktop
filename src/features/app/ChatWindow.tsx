@@ -1,4 +1,7 @@
-﻿import { deferredComponent } from '../../shared/ui/deferredComponent';
+import '../../shared/theme/everyday-life.css';
+import { OtherPanel } from '../../windows/chat/components/OtherPanel';
+import type { OtherAction } from '../../windows/chat/components/OtherEntries';
+import { deferredComponent } from '../../shared/ui/deferredComponent';
 import { Suspense, useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { StateEngine } from '../../shared/state/store';
@@ -75,6 +78,7 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
   const [mainView, setMainView] = useState<'chat' | 'private' | 'studio'>('chat');
   const [privateNavOpen, setPrivateNavOpen] = useState(() => getUIPref('private.navOpen', true));
   const [studioNavOpen, setStudioNavOpen] = useState(() => getUIPref('studio.navOpen', true));
+  const [otherOpen, setOtherOpen] = useState(false);
   const [archiveRequest, setArchiveRequest] = useState(0);
   const [documentVisible, setDocumentVisible] = useState(() => !document.hidden);
   useEffect(() => {
@@ -146,8 +150,9 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
   }, []);
 
   // Preferences "other" entries: real actions, never placeholders.
-  const handleOtherAction = useCallback((action: 'archive' | 'spec' | 'group' | 'toy') => {
+  const handleOtherAction = useCallback((action: OtherAction) => {
     navigation.setPrefsOpen(false);
+    setOtherOpen(false);
     if (action === 'spec') {
       navigation.setSpecOpen(true);
       return;
@@ -158,13 +163,16 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
     }
     setMainView('chat');
     setActivityOpen(false);
-    if (action === 'group') {
+    if (action === 'status') {
+      navigation.setGroupView(null);
+      appearanceController.onSidebarTab('status');
+    } else if (action === 'group') {
       navigation.setGroupView('list');
     } else {
       navigation.setGroupView(null);
       setArchiveRequest(value => value + 1);
     }
-  }, [navigation, onToyOpen]);
+  }, [navigation, onToyOpen, appearanceController]);
   const [presenceNagEnabled, setPresenceNagEnabledState] = useState(() => isPresenceNagEnabled());
   const [proactiveGapHours, setProactiveGapHours] = useState(0.75);
   const [characterAvatarDataUrl, setCharacterAvatarDataUrl] = useState<string | null>(null);
@@ -281,6 +289,7 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
         } as CSSProperties}
       >
         <DesignModHost
+          presentersCovered={isCovered || activityOpen || mainView === 'studio' || navigation.groupView !== null}
           nativePage={activityOpen || mainView !== 'chat' || navigation.groupView !== null}
           engine={engine}
           presenters={presenters}
@@ -306,6 +315,8 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
           sidebarSize={appearanceController.sidebarWidth}
           slots={{
             ribbon: <DesignAwareRegion id="chat.ribbon"><Ribbon
+              otherOpen={otherOpen}
+              onOtherOpen={() => setOtherOpen(open => !open)}
               view={mainView}
               sidebarOpen={!activityOpen && appearanceController.sidebarOpen}
               onChatOpen={handleChatOpen}
@@ -400,6 +411,7 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
         onClose={navigation.closeDreamAfterglow}
       />
       <PaneHost />
+      {otherOpen && <OtherPanel onClose={() => setOtherOpen(false)} onAction={handleOtherAction} playModeEnabled={petController.playModeEnabled} />}
       <SpecPanel open={navigation.specOpen} onClose={() => navigation.setSpecOpen(false)} />
       <RetainedPreferences
         open={navigation.prefsOpen}

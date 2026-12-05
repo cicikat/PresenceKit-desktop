@@ -36,6 +36,7 @@ import { DesignRuntimeCoordinator } from '../../../shared/design-mod/coordinator
 
 interface DesignModHostProps {
   nativePage?: boolean;
+  presentersCovered?: boolean;
   engine: any;
   presenters: SidebarPresenters;
   toolStatus: any;
@@ -132,7 +133,7 @@ function DesignModRecoveryOverlay({
   );
 }
 
-export function DesignModHost({ nativePage = false, engine, presenters, toolStatus, isCovered, dreamActive, navigation, commands, renderSidebar, renderChat, children }: DesignModHostProps) {
+export function DesignModHost({ nativePage = false, presentersCovered, engine, presenters, toolStatus, isCovered, dreamActive, navigation, commands, renderSidebar, renderChat, children }: DesignModHostProps) {
   const { t } = useI18n();
   const [selectedId, setSelectedId] = useState(getSelectedDesignModId);
   const [diagnostic, setDiagnostic] = useState<DesignModDiagnostic>(formatDiagnostic('idle', 'builtin-default'));
@@ -160,7 +161,6 @@ export function DesignModHost({ nativePage = false, engine, presenters, toolStat
   const satellitePayloadRef = useRef<{ generation: number; modId: string; sequence: number; state: unknown; chat: unknown; navigation: unknown; presenters: { status: unknown; flow: unknown } } | null>(null);
   const runtimePaused = isCovered || dreamActive || document.hidden;
   useViewportSignals(isCovered, runtimePaused);
-
   const hostPhase: DesignModHostPhase = selectedId === 'builtin-default'
     ? 'builtin-default'
     : active
@@ -171,11 +171,11 @@ export function DesignModHost({ nativePage = false, engine, presenters, toolStat
   const hostLayout = getDesignModHostLayoutState(hostPhase, nativePage);
 
   useEffect(() => {
-    presenters.setPaused(runtimePaused);
+    presenters.setPaused((presentersCovered ?? isCovered) || dreamActive || document.hidden);
     edgeObserversRef.current?.setPaused(runtimePaused);
     void satelliteBridgeRef.current?.api.setVisible(!runtimePaused).catch(error => console.warn('[design-satellite] 可见性同步失败:', error));
     return () => presenters.setPaused(true);
-  }, [presenters, runtimePaused]);
+  }, [presenters, runtimePaused, presentersCovered, isCovered, dreamActive]);
 
   useEffect(() => {
     const syncSatelliteVisibility = () => {

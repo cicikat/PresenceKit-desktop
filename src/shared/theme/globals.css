@@ -277,8 +277,8 @@ input, textarea { font-family: inherit; }
 }
 @container chat-layout (max-width: 640px) {
   [data-layout-slot="sidebar"] { position: absolute; top: 0; z-index: 20; width: min(320px, calc(100% - 60px)) !important; box-shadow: 0 12px 32px #0003; }
-  [data-layout-slot="sidebar"][data-sidebar-edge="left"] { left: 52px; }
-  [data-layout-slot="sidebar"][data-sidebar-edge="right"] { right: 52px; }
+  [data-layout-slot="sidebar"][data-sidebar-edge="left"] { left: var(--layout-ribbon-width, 52px); }
+  [data-layout-slot="sidebar"][data-sidebar-edge="right"] { right: var(--layout-ribbon-width, 52px); }
 }
 
 @media (max-width: 760px) {

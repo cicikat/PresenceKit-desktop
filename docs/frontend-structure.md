@@ -70,7 +70,7 @@ src/windows/chat/
 └── components/
     ├── ChatShellAtoms.tsx             # Sidebar 分隔条与视频背景壳组件
     └── preferences/                   # 偏好浮层及其内嵌设置组件
-        ├── PreferencesPanel.tsx       # 八个偏好 tab 的浮层本体
+        ├── PreferencesPanel.tsx       # 五类侧导航偏好浮层，其他内保留角色与高级设置
         ├── PromptAssetsSettings.tsx   # 世界页 Reality Prompt Assets 与条目管理
         ├── ChatSettingsSection.tsx    # 对话模式、风格和分条设置
         └── PrefAtoms.tsx              # 偏好页共用行、开关、滑杆和样式常量
@@ -84,12 +84,12 @@ src/windows/chat/
 - 管理 Dream UI v2 preview 的本地状态：Ribbon 入口打开 overlay，Esc / WAKE 关闭并显示 afterglow。
 - 订阅 WS `dream_invite` UI 事件；收到角色邀请时清除 afterglow 并打开 Dream overlay。
 - 布局三列：Ribbon、Sidebar、ChatPanel。
-- v5 Everyday Life（2026-12-05，Phase 0/1）：Ribbon 为 64px 深森左轨（个人徽标 `src/shared/userEmblem.ts`、SPACE/OUR LIFE/PLAY 分组、再点一次收起侧栏、底部连接状态/桌宠/设置/日夜）；对话副栏只留「今天的动向」（原生壳 `SidebarPanel` 强制 flow，Design Mod 的 `SidebarCapability` 四能力契约不变）；主视图新增 `src/windows/private/` 私密空间（共同记忆/私人日记/陪伴花园/生活与纪念日，全部消费既有 presenter，日记与花园仍走真实接口，纪念日无接口时诚实空态），打开期间 ChatPanel 保持挂载（hidden）。原左轨的归档/帮助/群聊/玩耍模式入口收进偏好设置「其他」Tab（`preferencesInfoArchitecture.ts` 的 `other` 分区），均为真实动作。
+- Everyday Life 默认界面：Ribbon 为 64px 深森左轨（个人徽标 `src/shared/userEmblem.ts`、SPACE/OUR LIFE/PLAY 分组、再点一次收起侧栏、底部连接状态/桌宠/设置/日夜）；对话副栏默认呈现「今天的动向」，「其他 → 陪伴状态」可打开既有状态面板（Design Mod 的 `SidebarCapability` 四能力契约不变）；主视图新增 `src/windows/private/` 私密空间（共同记忆/私人日记/陪伴花园/生活与纪念日，全部消费既有 presenter，日记与花园仍走真实接口，纪念日无接口时诚实空态），打开期间 ChatPanel 保持挂载（hidden）。原左轨的归档/帮助/群聊/玩耍模式和状态入口统一由 `OtherEntries` 提供，左轨「其他」浮层与偏好「其他」复用，均调用真实原动作。`OtherIcon` 为两处共用的圆框三点图标。
 - ActivityWindow 由 `src/main.tsx` 作为 overlay 覆盖；Activity 打开期间 ChatWindow / ChatPanel 保持挂载，WS 订阅不中断。
 - 负责偏好面板内的头像上传/裁剪入口。
 - 世界页角色卡头像同样复用 `AvatarCropper`，选择 PNG / JPEG / WebP 后先裁剪为 256 × 256 PNG，再通过角色头像后端接口上传。
-- Chat 偏好浮层使用顶部横栏分类：常规、模型、能力与权限、界面、角色与对话、桌宠与互动、高级。`OutputSegmentEnforceSettingsPage` 位于模型分类，通过 Tauri IPC 热切换生成后段落兜底，只展示开关和有效阈值，不展示 Prompt 检视数据；`VisualPerceptionSettingsPage` 位于能力与权限，是本地 opt-in 与采样间隔控制面，展示最近结果、推送时间和失败计数。界面提供主题、信息栏、布局预览器、聊天字号、主题字号、动态字体包、背景、颜色和头像设置。角色与对话通过 `PromptAssetsSettings` 读取和保存 Reality Prompt Assets，提供角色卡单选、Reality 世界书多选和 Reality 破限多选；桌宠与互动承载视频通话和 Coplay。
-- `LayoutHost` 读取 `src/shared/layout/registry.ts` 的当前 manifest，排布 `ribbon`、`sidebar`、`main` 三个既有 slot：方向、顺序、Ribbon/Sidebar 宽度与 Sidebar 默认显隐均由声明式布局决定；slot 内组件仍由 ChatWindow 创建。Host 根、default shell、LayoutHost、slot 和 ChatPanel 子项都保持 `height: 100%`、`min-height: 0`、`min-width: 0`，避免异步历史内容触发 flex/grid auto minimum size 把底部控件推出 viewport。V2 `mainLayout` 只重排 ChatPanel 内稳定的标题、消息流、输入框区域（`stack` / `workbench` / `hud`），窄于 760px 自动回退纵向 `stack`，不会重挂载 ChatPanel。磁盘布局由 Tauri `list_layouts` / `read_layout_css` 提供，debug 只读 `public/layouts/`，release 只读 `resource_dir/layouts/`；列表和 CSS 使用同一资源根。ChatPanel 为主题 CSS 暴露只读装饰锚点 `data-chat-region="header|transcript|composer"` 和 `data-main-layout`；它们不能改变区域组件或 Grid 结构。`DesignModHost` 在同一个 Chat 编排根旁提供可信 ESM 的 underlay/components/overlay viewport；ChatPanel 只把三块渲染出口 portal 到 Mod 容器，消息、输入、WS/history/TTS 状态仍是一份。Ribbon 的非关键功能区可滚动，偏好/帮助/日夜切换保留在固定 footer；宿主 system overlay 另保留偏好和管理面板入口，builtin-default 恢复仍在偏好「界面」的 Design Mod 设置中。Sidebar 的 `SidebarCapability` 可同时挂载 flow/garden/diary/status 四个真实能力，默认无 Mod 时仍由 `SidebarPanel` 按当前 tab 呈现。背景层及 Dream、Pane、帮助、偏好、Yandere 等应用级 overlay 不属于 slot，继续由 ChatWindow 顶层管理。
+- Chat 偏好浮层采用五类侧导航：连接与常规、界面与主题、本机授权与感知、语音与桌宠、其他。旧角色与对话、高级设置从「其他」内进入，所有原控件与接口继续复用。`preferencesInfoArchitecture.ts` 登记分类与 section，`deferredPages.ts` 同步按分类预载，切页只挂载当前页。对话顶部由 `ChatHeader` 展示角色名、陪伴短句和原通话动作；状态详情归入其他面板。日夜主题、字体包、字号、透明度、情绪强调和自定义布局仍尊重已保存偏好。`useDialogFocus` 负责两个新模态的焦点约束、Escape 和关闭后焦点归还。DesignModHost 的 `presentersCovered` 与视觉 `isCovered` 独立：私人空间可见时，聊天 Mod、粒子和卫星继续暂停，而日记、花园及状态 presenter 继续供数；Dream、Room/Toy、Studio 与文档隐藏仍按覆盖策略暂停。
+- `LayoutHost` 读取 `src/shared/layout/registry.ts` 的当前 manifest，排布 `ribbon`、`sidebar`、`main` 三个既有 slot：方向、顺序、Ribbon/Sidebar 宽度与 Sidebar 默认显隐均由声明式布局决定；slot 内组件仍由 ChatWindow 创建。Host 根、default shell、LayoutHost、slot 和 ChatPanel 子项都保持 `height: 100%`、`min-height: 0`、`min-width: 0`，避免异步历史内容触发 flex/grid auto minimum size 把底部控件推出 viewport。V2 `mainLayout` 只重排 ChatPanel 内稳定的标题、消息流、输入框区域（`stack` / `workbench` / `hud`），窄于 760px 自动回退纵向 `stack`，不会重挂载 ChatPanel。磁盘布局由 Tauri `list_layouts` / `read_layout_css` 提供，debug 只读 `public/layouts/`，release 只读 `resource_dir/layouts/`；列表和 CSS 使用同一资源根。ChatPanel 为主题 CSS 暴露只读装饰锚点 `data-chat-region="header|transcript|composer"` 和 `data-main-layout`；它们不能改变区域组件或 Grid 结构。`DesignModHost` 在同一个 Chat 编排根旁提供可信 ESM 的 underlay/components/overlay viewport；ChatPanel 只把三块渲染出口 portal 到 Mod 容器，消息、输入、WS/history/TTS 状态仍是一份。Ribbon 的非关键功能区可滚动，桌宠/其他/偏好/日夜切换保留在固定 footer；宿主 system overlay 另保留偏好和管理面板入口，builtin-default 恢复仍在偏好「界面」的 Design Mod 设置中。Sidebar 的 `SidebarCapability` 可同时挂载 flow/garden/diary/status 四个真实能力，默认无 Mod 时仍由 `SidebarPanel` 按当前 tab 呈现。背景层及 Dream、Pane、帮助、偏好、Yandere 等应用级 overlay 不属于 slot，继续由 ChatWindow 顶层管理。
 - v2 Design Mod 可在同一包中声明 native Halo/Island。`DesignSatelliteBridge` 仅由主窗口调用 Rust `DesignSatelliteState` 的 ensure/update/visible/destroy commands；satellite 通过 ready/snapshot/command/ack 事件与主窗口通信，不能建立 WS/HTTP/第二份 StateEngine。卫星路由只读取同包 `mod.json`、surface entry/style，以透明 underlay/components/overlay 运行，并按 generation/sequence 丢弃旧快照。bridge 初始 hidden，ready 后首次 snapshot 与 visible/fps 会进入诊断；隐藏时停止 rAF，显示时幂等恢复。Rust 用物理屏幕 px、主窗口 owner 和 move/resize/scale 事件处理负坐标、多显示器与 DPI。`requires` 经 Rust 平台报告和前端能力矩阵评估，不满足时在选择器和 diagnostics 显示 unavailable/partial reason，不创建部分窗口。
 
 关键状态：
@@ -99,7 +99,7 @@ src/windows/chat/
 | `theme` | 当前主题 id；通过主题注册中心注入 token 并持久化到 `chat.theme` |
 | `petVisible` | 控制独立 Tauri pet 窗口显隐，并同步 engine mode |
 | `sidebarOpen` / `sidebarTab` | 控制左侧副栏；tab 以 `chat.sidebarTab` 持久化，开关以 `chat.sidebarOpen.<layoutId>` 按布局持久化 |
-| `sidebarWidth` | 可拖拽调整，范围 250-540 |
+| `sidebarWidth` | 可拖拽调整，范围 250-540；默认布局首次使用为原型的 255px，已有保存值保持不变 |
 | `chatHeaderVisible` | 控制 ChatPanel 顶部状态栏 |
 | `appearance` | Chat 本地外观设置：聊天字号、主题字号、字体包 |
 | `PromptAssetsSettings.assets` | Chat 世界页局部状态：`characters` / `lorebooks` / `jailbreaks` / `active`；由后端读取，API 层兼容旧字符串数组与新版 `{ id, label, kind }` 选项数组，PATCH 成功后使用后端返回的 `active` 回写 |

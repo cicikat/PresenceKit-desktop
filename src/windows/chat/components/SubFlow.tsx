@@ -30,9 +30,9 @@ export function SubFlow({ presenter }: { presenter: FlowPresenter }) {
   const localizedNarrative = language === 'en-US' ? translateLegacyText(narrative) : narrative;
 
   return (
-    <div data-sidebar-capability="flow" style={{ padding: 16, overflowY: 'auto', height: '100%' }}>
-      {snapshot.error && <div style={{ color: 'var(--ink-3)', fontSize: chatThemeFontSize(11), marginBottom: 10 }}>{snapshot.error}</div>}
-      <DesignAwareRegion id="chat.sidebar.flow.now">
+    <div className="everyday-flow" data-sidebar-capability="flow" style={{ padding: 16, overflowY: 'auto', height: '100%' }}>
+      {snapshot.error && <div role="status" style={{ color: 'var(--ink-3)', fontSize: chatThemeFontSize(11), marginBottom: 10 }}>{t('v5.flow.unavailable')}</div>}
+      <DesignAwareRegion id="chat.sidebar.flow.now"><div className="everyday-flow-now">
         <div style={{
           padding: 12, borderLeft: '2px solid var(--accent-2)',
           background: 'var(--green-soft)', borderRadius: '0 8px 8px 0', marginBottom: 16,
@@ -42,10 +42,10 @@ export function SubFlow({ presenter }: { presenter: FlowPresenter }) {
             {language === 'en-US' ? `“${localizedNarrative}”` : `「${localizedNarrative}」`}
           </div>
         </div>
-      </DesignAwareRegion>
+      </div></DesignAwareRegion>
 
-      <DesignAwareRegion id="chat.sidebar.flow.timeline">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+      <DesignAwareRegion id="chat.sidebar.flow.timeline"><div className="everyday-flow-timeline">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 13 }}>
           <span className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--ink-3)', letterSpacing: 1.2 }}>{t('v5.flow.recent')}</span>
           <div style={{ flex: 1, height: 1, background: 'var(--paper-edge)' }} />
         </div>
@@ -54,21 +54,18 @@ export function SubFlow({ presenter }: { presenter: FlowPresenter }) {
             <div className="serif" style={{ fontSize: chatThemeFontSize(13), color: 'var(--ink-3)', fontStyle: 'italic', padding: '8px 2px' }}>{t('v5.flow.empty')}</div>
           )}
           {snapshot.timeline.map((entry, index) => (
-            <div key={entry.id} style={{
-              display: 'flex', gap: 12, padding: '10px 2px',
-              borderBottom: index < snapshot.timeline.length - 1 ? '1px solid var(--paper-edge)' : 'none',
-            }}>
+            <div key={entry.id} className="everyday-feed-row">
               <div className="mono" style={{ fontSize: chatThemeFontSize(10.5), color: 'var(--ink-3)', paddingTop: 2, flexShrink: 0, minWidth: 38 }}>
                 {formatTime(entry.timestamp)}
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: chatThemeFontSize(13), color: 'var(--ink)', fontWeight: index === 0 ? 600 : 500, lineHeight: 1.5 }}>{entry.text}</div>
+              <div className="everyday-feed-copy" style={{ minWidth: 0 }}>
+                <div style={{ fontSize: chatThemeFontSize(11), color: 'var(--ink-2)', fontWeight: index === 0 ? 600 : 500, lineHeight: 1.5 }}>{entry.text}</div>
                 {entry.mood && <div style={{ fontSize: chatThemeFontSize(10.5), color: 'var(--ink-3)', marginTop: 2 }}>{entry.mood}</div>}
               </div>
             </div>
           ))}
         </div>
-      </DesignAwareRegion>
+      </div></DesignAwareRegion>
     </div>
   );
 }

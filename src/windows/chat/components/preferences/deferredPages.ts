@@ -53,7 +53,8 @@ const loadDesignModSettings = deferredDesignModSettings.preload;
 export const DesignModSettings = deferredDesignModSettings.Component;
 
 const pages = {
-  general: [loadConnectionSettingsPage, loadDiarySyncSettingsPage, loadVisualPerceptionSettingsPage, loadComputerUseSettingsPage, loadDeviceFileAgentSettings, loadVaultSettingsPage],
+  general: [loadConnectionSettingsPage, loadDiarySyncSettingsPage],
+  local: [loadVisualPerceptionSettingsPage, loadComputerUseSettingsPage, loadDeviceFileAgentSettings, loadVaultSettingsPage],
   interface: [loadChatColorPage, loadActivityAppearanceSettings, loadDesignModSettings],
   characterChat: [loadCurrentCharacterAvatar, loadCurrentCharacterStatus, loadReasoningDisplaySettings, loadPeriodDateSettings],
   petInteraction: [loadLive2DSettingsSection, loadDesktopTtsSettingsPage, loadCallSettingsPage, loadCoplaySettingsPage],

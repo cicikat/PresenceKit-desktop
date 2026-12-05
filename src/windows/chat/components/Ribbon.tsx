@@ -1,3 +1,4 @@
+import { OtherIcon } from '../../../shared/ui/OtherIcon';
 /* ============================================================
  * Ribbon — v5 Everyday Life 左轨（原型 PresenceKit_v5_Everyday_Life.html）
  * 64px 深森轨：个人徽标 / SPACE / OUR LIFE / PLAY 分组 / 底部连接·桌宠·设置·日夜。
@@ -134,7 +135,7 @@ function EmblemEditor({ onClose }: { onClose: () => void }) {
 }
 
 export function Ribbon({
-  view, sidebarOpen, onChatOpen, onStudioOpen, studioNavOpen, onStudioIntent,
+  view, sidebarOpen, onChatOpen, onStudioOpen, otherOpen, onOtherOpen, studioNavOpen, onStudioIntent,
   privateNavOpen, onPrivateOpen,
   petVisible, onPetToggle, petBusy, petError, onPetRetry,
   onOpenPrefs, onPrefsIntent,
@@ -183,8 +184,9 @@ export function Ribbon({
       </button>
       {emblemOpen && <EmblemEditor onClose={() => setEmblemOpen(false)} />}
 
+      <div className="chat-ribbon__scroll">
       <RailLabel>{t('v5.nav.group.space')}</RailLabel>
-      <RailBtn label={t('v5.nav.chatToggle')} active={view === 'chat'} collapsed={view === 'chat' && !sidebarOpen} onClick={onChatOpen}>
+      <RailBtn label={t('v5.nav.chatToggle')} active={view === 'chat' && !activityActive} collapsed={view === 'chat' && !activityActive && !sidebarOpen} onClick={onChatOpen}>
         <Icon name="chat" size={18} strokeWidth={1.6} />
       </RailBtn>
       <RailBtn label={t('v5.nav.studioToggle')} active={view === 'studio'} collapsed={view === 'studio' && !studioNavOpen} onClick={onStudioOpen} onIntent={onStudioIntent}>
@@ -204,7 +206,9 @@ export function Ribbon({
         <DreamEntryButton active={dreamWindowOpen} onToggle={onDreamToggle} />
       </div>
 
-      <div style={{ flex: 1 }} />
+      </div>
+
+      <div className="chat-ribbon__footer">
 
       <div className="rail-conn" role="status" aria-label={connLabel} title={connLabel} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: '#93a695', marginBottom: 4 }}>
         <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: connColor }} />
@@ -214,6 +218,7 @@ export function Ribbon({
         <RailBtn label={petError ? t('pet.retry') : t('v5.nav.pet')} active={petVisible} onClick={petError ? onPetRetry : onPetToggle}>
           {petBusy ? <span aria-hidden="true">...</span> : <Icon name="pet" size={18} strokeWidth={1.6} />}
         </RailBtn>
+        <RailBtn label={t('settings.category.other')} active={otherOpen} onClick={onOtherOpen}><OtherIcon /></RailBtn>
         <RailBtn label={t('v5.nav.settings')} active={false} onClick={onOpenPrefs} onIntent={onPrefsIntent}>
           <Icon name="settings" size={18} strokeWidth={1.6} />
         </RailBtn>
@@ -221,6 +226,7 @@ export function Ribbon({
           onClick={() => toggleDayNight().catch(console.warn)}>
           <DayNightGlyph night={dayNightActive === 'night'} />
         </RailBtn>
+      </div>
       </div>
     </div>
   );

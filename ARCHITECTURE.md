@@ -100,8 +100,11 @@ Rust 根据 manifest 和主窗计算 native bounds；公开 updateBounds 兼容�
 花园仍为只读，后续协议设计与未落地能力不得描述为 current。
 历史施工叙述归档于 整理前快照，不作为当前契约。
 
-## v5 第二批（2026-12-05，本地分支未合并）
+## Everyday Life 界面与创作空间
 
+- `src/shared/theme/everyday-life.css` 对齐 Everyday Life 原型：64px 左轨、255px 默认动向副栏、64px 对话标题、圆角消息与独立工具行。默认宽度不覆盖已保存的用户布局。`ChatHeader` 只展示角色、陪伴状态和通话入口，详细观测仍由原 presenter 提供。
+- 左轨与偏好各提供同款 `OtherIcon`。`OtherEntries` 共享群聊、删除归档、陪伴状态、玩耍和帮助入口，统一回到 ChatWindow 的原动作；偏好「其他」另保留角色与对话、高级设置。偏好采用连接、界面、本机授权、语音桌宠、其他五类侧导航。
+- 私密空间复用真实 presenter；花园背景来自原型内嵌装饰素材，花圃选择与生长投影不新增持久状态或协议。以上外观调整无跨端影响。
 - 创作空间 `src/windows/studio/` 接入后端 `/spaces`、`/studio/library`、`/studio/self-item`
   （契约见后端仓 `docs/contracts/three-repo/desktop-v5-studio-and-capabilities.md`）；
   HTML 产物只经既有 preview 通道 + `sandbox=""` iframe 渲染，不进主文档。
