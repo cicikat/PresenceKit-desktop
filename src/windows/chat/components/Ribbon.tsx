@@ -134,7 +134,7 @@ function EmblemEditor({ onClose }: { onClose: () => void }) {
 }
 
 export function Ribbon({
-  view, sidebarOpen, onChatOpen, onStudioOpen,
+  view, sidebarOpen, onChatOpen, onStudioOpen, studioNavOpen, onStudioIntent,
   privateNavOpen, onPrivateOpen,
   petVisible, onPetToggle, petBusy, petError, onPetRetry,
   onOpenPrefs, onPrefsIntent,
@@ -187,7 +187,7 @@ export function Ribbon({
       <RailBtn label={t('v5.nav.chatToggle')} active={view === 'chat'} collapsed={view === 'chat' && !sidebarOpen} onClick={onChatOpen}>
         <Icon name="chat" size={18} strokeWidth={1.6} />
       </RailBtn>
-      <RailBtn label={t('v5.nav.studio')} active={false} onClick={onStudioOpen}>
+      <RailBtn label={t('v5.nav.studioToggle')} active={view === 'studio'} collapsed={view === 'studio' && !studioNavOpen} onClick={onStudioOpen} onIntent={onStudioIntent}>
         <StudioGlyph />
       </RailBtn>
 

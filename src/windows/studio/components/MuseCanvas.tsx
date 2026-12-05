@@ -1,0 +1,248 @@
+/* ============================================================
+ * MuseCanvas — 创作空间画布（工单 Phase 3B）
+ * 卡片类型：便签（可编辑，revision 防覆盖）、共写数据（清单可
+ * 勾选 / 表格 / 原始结构）、HTML 小组件与产物（展开时走现有
+ * preview 通道拿正文，用 sandbox="" 的 iframe 隔离渲染，严禁
+ * dangerouslySetInnerHTML）、self 文件与日记引用（真实接口）。
+ * ============================================================ */
+
+import { useState, type CSSProperties } from 'react';
+import type { StudioItem, StudioLibraryArtifact, StudioSpace } from '../../../shared/api/studio';
+import { previewChatArtifact, previewChatImage } from '../../../shared/api/chatArtifacts';
+import { useI18n } from '../../../shared/i18n';
+import { asChecklist, asTable, itemFallbackTitle, noteText, widgetArtifactId, widgetKind } from '../studioModel';
+
+export interface MuseCanvasProps {
+  space: StudioSpace;
+  artifactById: ReadonlyMap<string, StudioLibraryArtifact>;
+  noteOpen: boolean;
+  onNoteOpenChange: (open: boolean) => void;
+  onAddNote: (text: string) => Promise<boolean>;
+  onRemoveItem: (item: StudioItem) => Promise<void>;
+  onSaveNote: (item: StudioItem, text: string) => Promise<boolean>;
+  onToggleChecklist: (item: StudioItem, index: number) => Promise<boolean>;
+  onViewSelfItem: (path: string) => void;
+  onOpenDiary: (date: string) => void;
+}
+
+const cardStyle: CSSProperties = {
+  background: 'var(--paper)', border: '1px solid var(--paper-edge)', borderRadius: 14,
+  padding: 16, boxShadow: '0 6px 24px rgba(0,0,0,0.04)',
+  display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0,
+};
+
+function TypeTag({ children, background }: { children: string; background: string }) {
+  return (
+    <span style={{ padding: '2px 8px', borderRadius: 999, background, color: 'var(--ink-2)', fontSize: 10, flexShrink: 0 }}>{children}</span>
+  );
+}
+
+type PreviewState =
+  | { kind: 'none' }
+  | { kind: 'loading' }
+  | { kind: 'html'; html: string }
+  | { kind: 'image'; src: string }
+  | { kind: 'error' };
+
+function ItemCard({ item, artifact, onRemoveItem, onSaveNote, onToggleChecklist, onViewSelfItem, onOpenDiary }: {
+  item: StudioItem;
+  artifact: StudioLibraryArtifact | undefined;
+  onRemoveItem: (item: StudioItem) => Promise<void>;
+  onSaveNote: (item: StudioItem, text: string) => Promise<boolean>;
+  onToggleChecklist: (item: StudioItem, index: number) => Promise<boolean>;
+  onViewSelfItem: (path: string) => void;
+  onOpenDiary: (date: string) => void;
+}) {
+  const { t } = useI18n();
+  const [preview, setPreview] = useState<PreviewState>({ kind: 'none' });
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+
+  const title = itemFallbackTitle(item);
+  const kind = widgetKind(item);
+  const checklist = item.type === 'widget' && kind === 'structured' ? asChecklist(item.data?.value) : null;
+  const table = item.type === 'widget' && kind === 'structured' && !checklist ? asTable(item.data?.value) : null;
+  const previewArtifactId = item.type === 'artifact_ref' ? item.ref : widgetArtifactId(item);
+  const previewMime = item.type === 'artifact_ref' ? (artifact?.mime ?? '') : 'text/html';
+  const canPreview = !!previewArtifactId && (previewMime.includes('html') || previewMime.startsWith('image/'));
+
+  const togglePreview = async () => {
+    if (preview.kind !== 'none') { setPreview({ kind: 'none' }); return; }
+    if (!previewArtifactId) return;
+    setPreview({ kind: 'loading' });
+    try {
+      if (previewMime.startsWith('image/')) {
+        setPreview({ kind: 'image', src: await previewChatImage(previewArtifactId) });
+      } else {
+        setPreview({ kind: 'html', html: await previewChatArtifact(previewArtifactId) });
+      }
+    } catch {
+      setPreview({ kind: 'error' });
+    }
+  };
+
+  const smallBtn: CSSProperties = {
+    padding: '4px 9px', borderRadius: 7, border: '1px solid var(--paper-edge)',
+    background: 'var(--paper-2)', color: 'var(--ink-2)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11.5,
+  };
+
+  return (
+    <article style={item.type === 'note' ? { ...cardStyle, background: 'var(--copper-soft)' } : cardStyle}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span className="serif" style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {title || t('v5.studio.widget.structured')}
+        </span>
+        {item.type === 'note' && <TypeTag background="var(--paper)">✎</TypeTag>}
+        {item.type === 'widget' && <TypeTag background="var(--green-soft)">{kind === 'structured' ? t('v5.studio.widget.structured') : 'HTML'}</TypeTag>}
+        {item.type === 'artifact_ref' && <TypeTag background="var(--blue-soft)">{artifact?.mime ?? ''}</TypeTag>}
+        {item.type === 'self_ref' && <TypeTag background="var(--green-soft)">{t('v5.studio.pick.selfItems')}</TypeTag>}
+        {item.type === 'diary_ref' && <TypeTag background="var(--copper-soft)">{item.ref ?? ''}</TypeTag>}
+        <button type="button" aria-label={t('v5.studio.item.remove')} title={t('v5.studio.item.remove')}
+          onClick={() => { if (confirmingRemove) { void onRemoveItem(item); } else { setConfirmingRemove(true); window.setTimeout(() => setConfirmingRemove(false), 2600); } }}
+          style={{ ...smallBtn, color: confirmingRemove ? '#b3402e' : 'var(--ink-3)', borderColor: confirmingRemove ? '#b3402e' : 'var(--paper-edge)' }}>
+          {confirmingRemove ? t('v5.studio.item.confirmRemove') : '×'}
+        </button>
+      </div>
+
+      {item.type === 'note' && !editing && (
+        <>
+          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.85, color: 'var(--ink-2)', whiteSpace: 'pre-wrap', fontStyle: 'italic' }}>{noteText(item)}</p>
+          <div>
+            <button type="button" style={smallBtn} onClick={() => { setDraft(noteText(item)); setEditing(true); }}>{t('v5.studio.note.edit')}</button>
+          </div>
+        </>
+      )}
+      {item.type === 'note' && editing && (
+        <>
+          <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={4} autoFocus style={{
+            width: '100%', padding: '8px 10px', border: '1px solid var(--paper-edge)', borderRadius: 8,
+            background: 'var(--paper)', color: 'var(--ink)', fontFamily: 'inherit', fontSize: 13, lineHeight: 1.7, resize: 'vertical',
+          }} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" style={smallBtn} onClick={async () => { if (await onSaveNote(item, draft)) setEditing(false); }}>{t('v5.studio.note.saveEdit')}</button>
+            <button type="button" style={smallBtn} onClick={() => setEditing(false)}>{t('v5.studio.cancel')}</button>
+          </div>
+        </>
+      )}
+
+      {checklist && (
+        <div>
+          {checklist.map((entry, index) => (
+            <label key={index} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--paper-edge)', fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>
+              <input type="checkbox" checked={entry.done} onChange={() => void onToggleChecklist(item, index)} style={{ accentColor: 'var(--forest)', width: 15, height: 15 }} />
+              <span style={entry.done ? { textDecoration: 'line-through', color: 'var(--ink-3)' } : undefined}>{entry.text}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      {table && (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <thead>
+              <tr>{table.columns.map(col => <th key={col} style={{ textAlign: 'left', padding: '7px 8px', borderBottom: '1px solid var(--paper-edge)', color: 'var(--ink-3)', fontWeight: 500, fontSize: 11 }}>{col}</th>)}</tr>
+            </thead>
+            <tbody>
+              {table.rows.map((row, ri) => (
+                <tr key={ri}>{row.map((cell, ci) => <td key={ci} style={{ padding: '7px 8px', borderBottom: '1px solid var(--paper-edge)', color: 'var(--ink)' }}>{cell}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {item.type === 'widget' && kind === 'structured' && !checklist && !table && (
+        <pre style={{ margin: 0, fontSize: 11.5, lineHeight: 1.7, color: 'var(--ink-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflow: 'auto' }}>
+          {JSON.stringify(item.data?.value ?? null, null, 2)}
+        </pre>
+      )}
+
+      {item.type === 'self_ref' && (
+        <div>
+          <button type="button" style={smallBtn} onClick={() => item.ref && onViewSelfItem(item.ref)}>{t('v5.studio.selfItem.open')}</button>
+        </div>
+      )}
+      {item.type === 'diary_ref' && (
+        <div>
+          <button type="button" style={smallBtn} onClick={() => item.ref && onOpenDiary(item.ref)}>{t('v5.studio.diary.open')}</button>
+        </div>
+      )}
+
+      {canPreview && (
+        <div>
+          <button type="button" style={smallBtn} onClick={() => void togglePreview()}>
+            {preview.kind === 'none' ? t('v5.studio.widget.openPreview') : t('v5.studio.widget.closePreview')}
+          </button>
+        </div>
+      )}
+      {preview.kind === 'loading' && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{t('common.loading')}…</div>}
+      {preview.kind === 'error' && <div style={{ fontSize: 12, color: 'var(--ink-2)' }}>{t('v5.studio.widget.previewUnavailable')}</div>}
+      {preview.kind === 'image' && <img src={preview.src} alt={title} style={{ width: '100%', borderRadius: 9, border: '1px solid var(--paper-edge)' }} />}
+      {preview.kind === 'html' && (
+        <iframe
+          sandbox=""
+          referrerPolicy="no-referrer"
+          title={title}
+          srcDoc={preview.html}
+          style={{ width: '100%', height: 340, border: '1px solid var(--paper-edge)', borderRadius: 9, background: '#fff' }}
+        />
+      )}
+    </article>
+  );
+}
+
+export function MuseCanvas(props: MuseCanvasProps) {
+  const { t } = useI18n();
+  const { space } = props;
+  const [noteDraft, setNoteDraft] = useState('');
+  const items = space.items ?? [];
+  const gridStyle: CSSProperties = space.layout === 'list'
+    ? { display: 'grid', gap: 14, maxWidth: 780, margin: '0 auto' }
+    : { display: 'grid', gap: 16, maxWidth: 1180, margin: '0 auto', alignItems: 'start', gridTemplateColumns: `repeat(auto-fill, minmax(${space.layout === 'grid' ? 250 : 330}px, 1fr))` };
+
+  return (
+    <div style={{
+      flex: 1, minHeight: 0, overflowY: 'auto', padding: '22px 26px 32px',
+      background: 'radial-gradient(circle at 1px 1px, var(--paper-edge) 1px, transparent 0) 0 0/22px 22px, var(--paper-2)',
+    }}>
+      {props.noteOpen && (
+        <div style={{ maxWidth: 1180, margin: '0 auto 16px', background: 'var(--copper-soft)', border: '1px solid var(--paper-edge)', borderRadius: 12, padding: 14 }}>
+          <textarea value={noteDraft} onChange={e => setNoteDraft(e.target.value)} rows={3} autoFocus placeholder={t('v5.studio.note.placeholder')} style={{
+            width: '100%', padding: '8px 10px', border: '1px solid var(--paper-edge)', borderRadius: 8,
+            background: 'var(--paper)', color: 'var(--ink)', fontFamily: 'inherit', fontSize: 13, lineHeight: 1.7, resize: 'vertical',
+          }} />
+          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            <button type="button" disabled={!noteDraft.trim()} onClick={async () => { if (await props.onAddNote(noteDraft.trim())) { setNoteDraft(''); props.onNoteOpenChange(false); } }} style={{
+              padding: '6px 12px', borderRadius: 8, border: 'none', background: 'var(--forest)', color: 'var(--on-forest)',
+              cursor: noteDraft.trim() ? 'pointer' : 'default', fontFamily: 'inherit', fontSize: 12.5, opacity: noteDraft.trim() ? 1 : 0.5,
+            }}>{t('v5.studio.note.save')}</button>
+            <button type="button" onClick={() => props.onNoteOpenChange(false)} style={{
+              padding: '6px 12px', borderRadius: 8, border: '1px solid var(--paper-edge)', background: 'transparent',
+              color: 'var(--ink-2)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5,
+            }}>{t('v5.studio.cancel')}</button>
+          </div>
+        </div>
+      )}
+
+      {items.length === 0 ? (
+        <div className="serif" style={{ maxWidth: 1180, margin: '0 auto', fontSize: 14, color: 'var(--ink-3)', fontStyle: 'italic', padding: '26px 4px' }}>
+          {t('v5.studio.emptyItems')}
+        </div>
+      ) : (
+        <div style={gridStyle}>
+          {items.map(item => (
+            <ItemCard
+              key={item.id}
+              item={item}
+              artifact={item.ref ? props.artifactById.get(item.ref) : undefined}
+              onRemoveItem={props.onRemoveItem}
+              onSaveNote={props.onSaveNote}
+              onToggleChecklist={props.onToggleChecklist}
+              onViewSelfItem={props.onViewSelfItem}
+              onOpenDiary={props.onOpenDiary}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
