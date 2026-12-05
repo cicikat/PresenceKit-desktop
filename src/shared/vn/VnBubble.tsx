@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { normalizeChatDisplayText } from '../../shared/chat/chatDisplay';
-import { renderInlineStyled } from '../../shared/chat/inlineStyle';
+import { normalizeChatDisplayText } from '../chat/chatDisplay';
+import { renderInlineStyled } from '../chat/inlineStyle';
 
 interface VnBubbleProps {
   name: string;

@@ -3,7 +3,7 @@ import { wsClient } from '../../shared/api/ws';
 import { getActiveCharacterInfo, subscribeActiveCharacter } from '../../shared/activeCharacter';
 import { isSingleRealityMessage } from '../../shared/api/realityMessageScope';
 import { VoiceMessageBar } from '../../shared/voice/VoiceMessageBar';
-import { VnBubble } from './VnBubble';
+import { VnBubble } from '../../shared/vn/VnBubble';
 import { claimSpeech } from './callSpeechDedup';
 import { CallSpeechPlan, type SpeechLine } from './callSpeechPlan';
 import { clearCallPerform, setCallPerform } from '../../shared/room3d/callDirectiveLayers';
