@@ -16,7 +16,7 @@ import { emitPetPrefs } from '../../../../shared/pet/bridge';
 import { Icon } from '../../../../shared/ui/UIKit';
 import { MinuteSelect, PrefRange, PrefRow, PrefSwitch, prefActionButtonStyle, prefSelectStyle } from './PrefAtoms';
 import { CHAT_PREFERENCE_TABS, type ChatPreferenceTab } from './preferencesInfoArchitecture';
-export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, chatHeaderVisible, onChatHeaderToggle, appearance, onAppearanceChange, activeLayout, layoutOptions, onLayoutChange, onCharacterAvatarChange, onCharacterSwitched, petMouseSettings, onPetMouseSettingsChange, petVisualStyle, onPetVisualStyleChange, model3dZoom, onModel3dZoomChange, live2dZoom, onLive2dZoomChange, presenceNagEnabled, onPresenceNagToggle, proactiveGapHours, onProactiveGapChange, playModeEnabled, onPlayModeToggle, petRoamEnabled, onPetRoamToggle, petRippleEnabled, onPetRippleToggle, onYandereOpen }: any) {
+export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, chatHeaderVisible, onChatHeaderToggle, appearance, onAppearanceChange, activeLayout, layoutOptions, onLayoutChange, onCharacterAvatarChange, onCharacterSwitched, petMouseSettings, onPetMouseSettingsChange, petVisualStyle, onPetVisualStyleChange, model3dZoom, onModel3dZoomChange, live2dZoom, onLive2dZoomChange, presenceNagEnabled, onPresenceNagToggle, proactiveGapHours, onProactiveGapChange, playModeEnabled, onPlayModeToggle, petRoamEnabled, onPetRoamToggle, petRippleEnabled, onPetRippleToggle, onYandereOpen, onOtherAction }: any) {
   const [petWindowScale, setPetWindowScale] = useState(() => getUIPref('pet.windowScale', 1));
   const { language, setLanguage, t } = useI18n();
   const [avatars, setAvatars] = useState(avatarStore.get());
@@ -543,6 +543,25 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
               <>
                 <PrefRow label="沉浸式挽留模式（废弃版仅保留视觉效果）" hint="5 秒倒计时后触发暗红遮罩与关一弹十小窗；ESC 退出">
                   <button onClick={onYandereOpen} style={prefActionButtonStyle}>启动</button>
+                </PrefRow>
+              </>
+            ) : tab === 'other' ? (
+              <>
+                <div>
+                  <div className="serif" style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>{t('v5.other.title')}</div>
+                  <div style={{ fontSize: 12, color: 'var(--ink-3)', lineHeight: 1.7, marginTop: 4 }}>{t('v5.other.description')}</div>
+                </div>
+                <PrefRow label={t('v5.other.archive')} hint={t('v5.other.archiveHint')}>
+                  <button onClick={() => onOtherAction?.('archive')} style={prefActionButtonStyle}>{t('v5.other.open')}</button>
+                </PrefRow>
+                <PrefRow label={t('v5.other.spec')} hint={t('v5.other.specHint')}>
+                  <button onClick={() => onOtherAction?.('spec')} style={prefActionButtonStyle}>{t('v5.other.open')}</button>
+                </PrefRow>
+                <PrefRow label={t('v5.other.group')} hint={t('v5.other.groupHint')}>
+                  <button onClick={() => onOtherAction?.('group')} style={prefActionButtonStyle}>{t('v5.other.open')}</button>
+                </PrefRow>
+                <PrefRow label={t('v5.other.toy')} hint={playModeEnabled ? t('v5.other.toyHint') : t('v5.other.toyDisabledHint')}>
+                  <button disabled={!playModeEnabled} onClick={() => onOtherAction?.('toy')} style={{ ...prefActionButtonStyle, opacity: playModeEnabled ? 1 : 0.45, cursor: playModeEnabled ? 'pointer' : 'not-allowed' }}>{t('v5.other.open')}</button>
                 </PrefRow>
               </>
             ) : (

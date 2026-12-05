@@ -58,6 +58,7 @@ const pages = {
   characterChat: [loadCurrentCharacterAvatar, loadCurrentCharacterStatus, loadReasoningDisplaySettings, loadPeriodDateSettings],
   petInteraction: [loadLive2DSettingsSection, loadDesktopTtsSettingsPage, loadCallSettingsPage, loadCoplaySettingsPage],
   advanced: [],
+  other: [],
 };
 
 // Preload code only: never mount settings or start their backend effects on hover.
