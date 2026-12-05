@@ -9,22 +9,20 @@
 .everyday-attach-action { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); text-align: left; font: 12px var(--font-sans); cursor: pointer; }
 .everyday-attach-action:hover, .everyday-attach-action:focus-visible { background: var(--paper-3); }
 .everyday-composer-foot { min-height: 0; }
-@container chat-layout (max-width: 760px) {
-  [data-layout-slot="sidebar"] { display: none !important; }
+@container chat-layout (max-width: 640px) {
+  [data-layout-slot="ribbon"] { display: none; }
+  [data-layout-slot="sidebar"] { width: min(320px, calc(100% - 16px)) !important; }
+  [data-layout-slot="sidebar"][data-sidebar-edge="left"] { left: 0; }
+  [data-layout-slot="sidebar"][data-sidebar-edge="right"] { right: 0; }
 }
 @container chat-layout (max-width: 480px) {
-  [data-layout-slot="ribbon"] { flex-basis: 48px !important; width: 48px !important; }
-  .chat-ribbon { width: 100% !important; padding-inline: 3px !important; }
-  .rail-group-label, .rail-conn-label { display: none; }
-  .chat-ribbon__scroll { gap: 4px; }
-  .chat-ribbon__footer { gap: 3px; }
   .everyday-chat-header { padding: 10px 12px !important; }
   [data-chat-region="transcript"] { padding: 16px 12px !important; }
   [data-chat-region="composer"] { padding: 6px 10px 8px !important; }
   .everyday-bubble-row { gap: 7px !important; }
 }
 @container chat-composer (max-width: 620px) {
-  .everyday-composer-tools button { width: 16px; height: 16px; padding: 3px; }
+  .everyday-composer-tools button { width: 22px; height: 22px; padding: 4px; }
   .everyday-composer-tools button span { display: none; }
   .chat-composer-row.everyday-composer-row { flex-wrap: nowrap; gap: 6px !important; }
   .chat-composer-row.everyday-composer-row > textarea { order: 0; flex: 1 1 0 !important; }
