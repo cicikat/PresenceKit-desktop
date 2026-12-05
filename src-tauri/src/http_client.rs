@@ -82,6 +82,39 @@ pub fn safe_http_error_message(
     }
 }
 
+/// Extract whatever structured fields a backend error body actually has
+/// (new envelope `{"error": {...}}` or legacy `{"detail": {...}}`) and render
+/// them as the pipe suffix the frontend parses: `|code=..|retryable=..|message=..`.
+/// Fields are preserved independently — a detail carrying only a code must
+/// not be dropped for lacking a message (E0-05).  Only safe fields cross:
+/// never a token, stack or raw body.
+pub fn structured_error_suffix(body: &serde_json::Value) -> Option<String> {
+    let obj = body
+        .get("error")
+        .filter(|v| v.is_object())
+        .or_else(|| body.get("detail").filter(|v| v.is_object()))?;
+    let code = obj.get("code").and_then(|v| v.as_str());
+    let message = obj
+        .get("message")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.contains('|'));
+    let retryable = obj.get("retryable").and_then(|v| v.as_bool());
+    if code.is_none() && message.is_none() && retryable.is_none() {
+        return None;
+    }
+    let mut out = String::new();
+    if let Some(code) = code {
+        out.push_str(&format!("|code={code}"));
+    }
+    if let Some(retryable) = retryable {
+        out.push_str(&format!("|retryable={retryable}"));
+    }
+    if let Some(message) = message {
+        out.push_str(&format!("|message={message}"));
+    }
+    Some(out)
+}
+
 pub async fn safe_http_error(response: reqwest::Response) -> String {
     let status = response.status();
     let retry_after_secs = response
@@ -104,17 +137,25 @@ pub async fn safe_http_error(response: reqwest::Response) -> String {
                 if let Some(message) = detail.as_str() {
                     return format!("HTTP {}: {}", status.as_u16(), message);
                 }
-                let code = detail.get("code").and_then(|v| v.as_str());
-                let message = detail.get("message").and_then(|v| v.as_str());
-                let retryable = detail.get("retryable").and_then(|v| v.as_bool());
-                if let (Some(code), Some(message), Some(retryable)) = (code, message, retryable) {
-                    return format!("HTTP {}|code={}|retryable={}|message={}", status.as_u16(), code, retryable, message);
-                }
+            }
+            if let Some(suffix) = structured_error_suffix(&body) {
+                return format!("HTTP {}{}", status.as_u16(), suffix);
             }
         }
-    } else if status.as_u16() == 401 || status.as_u16() == 403 {
+    } else if status.as_u16() >= 400 {
+        // E0-05: every other error status (incl. 500) also keeps whatever
+        // structured code/message/retryable the backend supplied, instead of
+        // collapsing to a bare "HTTP 500".
         if let Ok(body) = response.json::<serde_json::Value>().await {
-            if let Some(detail) = body.get("detail") {
+            if status.as_u16() != 401 && status.as_u16() != 403 {
+                if let Some(suffix) = structured_error_suffix(&body) {
+                    let mut rendered = format!("HTTP {}{}", status.as_u16(), suffix);
+                    if let Some(secs) = retry_after_secs {
+                        rendered.push_str(&format!("|retry_after={secs}"));
+                    }
+                    return rendered;
+                }
+            } else if let Some(detail) = body.get("detail") {
                 if let Some(s) = detail.as_str() {
                     scope_detail = Some(s.to_string());
                 } else {
