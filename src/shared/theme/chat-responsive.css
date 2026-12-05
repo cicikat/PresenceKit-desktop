@@ -24,7 +24,7 @@
   .everyday-bubble-row { gap: 7px !important; }
 }
 @container chat-composer (max-width: 620px) {
-  .everyday-composer-tools button { width: 32px; height: 32px; padding: 6px; }
+  .everyday-composer-tools button { width: 16px; height: 16px; padding: 3px; }
   .everyday-composer-tools button span { display: none; }
   .chat-composer-row.everyday-composer-row { flex-wrap: nowrap; gap: 6px !important; }
   .chat-composer-row.everyday-composer-row > textarea { order: 0; flex: 1 1 0 !important; }

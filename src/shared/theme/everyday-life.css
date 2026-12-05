@@ -10,8 +10,8 @@
 .everyday-transcript { container-type: inline-size; }
 .everyday-transcript-inner { max-width: 840px; width: 100%; margin: 0 auto; }
 .everyday-composer-inner { max-width: 930px; margin: 0 auto; }
-.everyday-composer-tools { display: flex; gap: 6px; margin-bottom: 8px; }
-.everyday-composer-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 28px; padding: 4px 8px; background: transparent; color: var(--ink-2); border: 1px solid transparent; border-radius: 6px; font: 11px var(--font-sans); cursor: pointer; }
+.everyday-composer-tools { display: flex; gap: 3px; margin-bottom: 4px; }
+.everyday-composer-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 20px; padding: 2px 4px; background: transparent; color: var(--ink-2); border: 1px solid transparent; border-radius: 6px; font: 11px var(--font-sans); cursor: pointer; }
 .everyday-composer-tools button:hover { background: var(--paper-3); }
 .everyday-composer-tools button[aria-pressed="true"] { color: var(--danger); background: var(--copper-soft); }
 .chat-composer-row.everyday-composer-row { flex-wrap: nowrap; }
