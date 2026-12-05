@@ -15,32 +15,6 @@ pub async fn dream_get_state(app: tauri::AppHandle) -> Result<serde_json::Value,
 }
 
 #[tauri::command]
-pub async fn hardware_get_devices(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
-    let cfg = load_client_config(&app);
-    let client = http_client()?;
-    let resp = authorized_request(&cfg, client.get(backend_url(&cfg, "/hardware/devices")))
-        .send()
-        .await
-        .map_err(|_| "Hardware devices 请求失败".to_string())?;
-    let resp = require_success(resp).await?;
-    resp.json::<serde_json::Value>().await.map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub async fn hardware_connect(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
-    let cfg = load_client_config(&app);
-    // Intiface scan + connect can take a couple seconds; use the longer client.
-    let client = llm_http_client()?;
-    let resp = authorized_request(&cfg, client.post(backend_url(&cfg, "/hardware/connect")))
-        .json(&serde_json::json!({}))
-        .send()
-        .await
-        .map_err(|_| "Hardware connect 请求失败".to_string())?;
-    let resp = require_success(resp).await?;
-    resp.json::<serde_json::Value>().await.map_err(|e| e.to_string())
-}
-
-#[tauri::command]
 pub async fn dream_get_stats(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
     let client = http_client()?;

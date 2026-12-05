@@ -35,11 +35,9 @@
 }
 
 .dream-entry__tooltip {
-  position: absolute;
-  left: 46px;
-  top: 50%;
+  position: fixed;
   transform: translateY(-50%);
-  z-index: 220;
+  z-index: 300;
   white-space: nowrap;
   pointer-events: none;
   padding: 3px 8px;

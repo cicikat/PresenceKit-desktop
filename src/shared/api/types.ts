@@ -126,19 +126,6 @@ export type DesktopActionType =
   | 'presence_nag'
   | 'avatar_directive';
 
-export interface HardwareDevice {
-  index: number;
-  name: string;
-  display_name: string;
-  connected: boolean;
-  can_vibrate: boolean;
-}
-
-export interface HardwareStatus {
-  connected: boolean;
-  devices: HardwareDevice[];
-}
-
 export type DesktopActionPayload = {
   type?: string;
   action_type?: string;

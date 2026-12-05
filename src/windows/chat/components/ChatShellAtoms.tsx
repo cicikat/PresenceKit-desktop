@@ -11,6 +11,7 @@ export function Divider({ onDrag }: any) {
   }, [onDrag]);
   return (
     <div
+      data-sidebar-divider="true"
       onMouseDown={() => { draggingRef.current = true; document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none'; }}
       style={{ width: 5, flexShrink: 0, cursor: 'col-resize', position: 'relative', zIndex: 2 }}>
       <div style={{ position: 'absolute', left: 2, top: 0, bottom: 0, width: 1, background: 'var(--paper-edge)' }} />

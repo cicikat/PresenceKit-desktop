@@ -27,11 +27,11 @@ export const CHAT_PREFERENCE_SECTION_IDS: Readonly<Record<ChatPreferenceTab, rea
   local: ['visualPerception', 'computerUse', 'deviceFileAgent', 'credentialVault'],
   interface: ['themes', 'chatHeader', 'layout', 'font', 'background', 'moodReactive', 'avatars', 'color', 'activityAppearance'],
   characterChat: ['currentCharacterStatus', 'reasoningDisplay', 'periodDate'],
-  petInteraction: ['presencePopup', 'petVisualStyle', 'petMouse', 'petRoam', 'petRipple', 'playMode', 'desktopTts', 'call', 'coplay'],
+  petInteraction: ['presencePopup', 'petVisualStyle', 'petMouse', 'petRoam', 'petRipple', 'desktopTts', 'call', 'coplay'],
   advanced: ['yandereVisual'],
   // v5 左轨无独立位的原有入口（cici 2026-12-05 拍板先全收进「其他」）：
-  // 已删除的对话（原 Ribbon 归档）、帮助（原 Ribbon spec）、群聊、玩耍模式。
-  other: ['archive', 'spec', 'group', 'toy', 'status', 'characterChat', 'advanced'],
+  // 已删除的对话（原 Ribbon 归档）、帮助（原 Ribbon spec）、群聊。
+  other: ['archive', 'spec', 'group', 'status', 'characterChat', 'advanced'],
 };
 
 export const ACTIVITY_PREFERENCE_KEYS = [

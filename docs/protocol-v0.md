@@ -87,7 +87,7 @@ v0.1 只允许以下 9 类：
 | `media_play_pause` | 无 | 播放/暂停媒体 |
 | `play_netease` | `song_id` | 播放网易云歌曲 |
 | `dream_invite` | 无 | 打开 Dream UI |
-| `toy_invite` | 无 | 玩耍模式开启时打开 Toy UI |
+| `toy_invite` | 无 | 已废弃；仅兼容确认，不开窗、不访问硬件 |
 | `presence_nag` | `text`，可选 `avatar` | 偏好开启时显示单实例提醒 |
 | `avatar_directive` | 表情/注视/手势字段 | 由 avatar directive 订阅层消费 |
 

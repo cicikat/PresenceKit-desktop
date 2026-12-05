@@ -34,7 +34,6 @@
 .chat-ribbon__footer { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
 .everyday-flow { display: flex; flex-direction: column; }
 .everyday-flow-timeline { order: 0; flex: 1; }
-.everyday-flow-now { order: 1; margin-top: 20px; }
 .everyday-feed-row { position: relative; display: grid; grid-template-columns: 40px 1fr; gap: 7px; margin-bottom: 17px; }
 .everyday-feed-row::before { content: ''; position: absolute; left: 40px; top: 13px; bottom: -17px; width: 1px; background: var(--paper-edge); }
 .everyday-feed-row:last-child::before { display: none; }

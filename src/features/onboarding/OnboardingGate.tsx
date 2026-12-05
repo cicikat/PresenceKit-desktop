@@ -26,7 +26,7 @@ export function prepareOnboarding(): void {
 // - 启动检测：get_token_status 判空/占位符（Rust 侧已修正，见 client_config.rs）。
 // - 行为兜底：任意经共享请求层（authGate.invokeGated）的调用收到 401，都会把全局
 //   authInvalid 置位——这里订阅它，无论何时触发都退回本页，直到用户重新填写并验证成功。
-// 门禁未通过时整个主窗口（含 Dream/Activity/Toy/Room 等子视图）都不挂载，避免任何未鉴权
+// 门禁未通过时整个主窗口（含 Dream/Activity/Room 等子视图）都不挂载，避免任何未鉴权
 // 请求在后台继续发起。
 export function OnboardingGate({ children }: { children: ReactNode }) {
   const { t } = useI18n();

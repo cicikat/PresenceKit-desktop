@@ -117,8 +117,7 @@ src/
 │   ├── dream/          # 正式 Dream overlay、HUD、潜意识只读面板
 │   ├── pet/            # 透明置顶桌宠、模型/粒子舞台和鼠标互动
 │   ├── presence-nag/   # 单实例存在感提醒透明窗口
-│   ├── room/           # 视频通话场景：3D/Live2D 舞台与 VN 对话呈现
-│   └── toy/            # 玩耍模式：硬件状态和独立聊天界面
+│   └── room/           # 视频通话场景：3D/Live2D 舞台与 VN 对话呈现
 ├── shared/
 │   ├── api/
 │   │   ├── backend.ts

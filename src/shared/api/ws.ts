@@ -29,7 +29,6 @@ type EventMap = {
   message_segments: { content: string; segments: NarrativeSegment[]; msg_id: string; source?: string; domain?: 'reality' | 'dream'; char_id?: string; round_id?: string };
   action: DesktopActionPayload;
   dream_invite: Record<string, never>;
-  toy_invite: Record<string, never>;
   message_stream_start: { msg_id: string; request_id?: string; source?: string; domain?: 'reality' | 'dream'; char_id?: string; round_id?: string };
   message_stream_delta: { msg_id: string; delta: string; domain?: 'reality' | 'dream'; char_id?: string; round_id?: string };
   message_stream_end: { msg_id: string; domain?: 'reality' | 'dream'; char_id?: string; round_id?: string };
@@ -317,8 +316,8 @@ class WSClient {
       case 'dream_invite':
         this.emit('dream_invite', {});
         return;
+      // Legacy peers may still send this retired action; acknowledge without opening UI.
       case 'toy_invite':
-        this.emit('toy_invite', {});
         return;
       case 'presence_nag': {
         if (!isPresenceNagEnabled()) return;

@@ -22,6 +22,5 @@ export function SubFlow(_props: { presenter: FlowPresenter }) {
         <div className="today-moment-copy"><strong>{moment.title}</strong><p>{moment.summary}</p><small>{t(('private.moments.source.' + moment.kind) as any)}</small></div>
       </article>)}
     </div></DesignAwareRegion>
-    <DesignAwareRegion id="chat.sidebar.flow.now">{moments[0]?.summary && <blockquote className="today-moments-quote">{moments[0].summary}</blockquote>}</DesignAwareRegion>
   </div>;
 }

@@ -3,7 +3,7 @@ import type { PromptAssetsResponse } from './api/types';
 
 /**
  * Cross-window "who's the active character" cache. Every client window (chat, room,
- * activity, toy, presence-nag) is its own webview/JS runtime, so this can't live on an
+ * activity, presence-nag) is its own webview/JS runtime, so this can't live on an
  * in-memory singleton — it rides the same file+localStorage-backed uiPreferences store
  * that cc-tasks/15 §A introduced, which already syncs across windows via storage events.
  * ChatWindow (the settings owner) is the writer; everyone else reads.

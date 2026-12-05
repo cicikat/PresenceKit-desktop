@@ -23,7 +23,7 @@ describe('preferences information architecture', () => {
   });
 
   it('collects rail-less legacy entries under other and keeps general ids aligned with rendering', () => {
-    expect(CHAT_PREFERENCE_SECTION_IDS.other).toEqual(['archive', 'spec', 'group', 'toy', 'status', 'characterChat', 'advanced']);
+    expect(CHAT_PREFERENCE_SECTION_IDS.other).toEqual(['archive', 'spec', 'group', 'status', 'characterChat', 'advanced']);
     expect(CHAT_PREFERENCE_SECTION_IDS.local).toEqual(expect.arrayContaining(['visualPerception', 'computerUse', 'deviceFileAgent', 'credentialVault']));
     expect(CHAT_PREFERENCE_SECTION_IDS.general).not.toContain('adminPanelBridge');
   });

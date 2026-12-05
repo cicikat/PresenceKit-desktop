@@ -265,7 +265,6 @@ export function StudioWindow({ onAskBuild }: { onAskBuild: () => void }) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.2 }}>{t('v5.studio.kicker')}</div>
               <div className="serif" style={{ fontSize: 20, fontWeight: 600, margin: '5px 0 4px' }}>{t('v5.studio.title')}</div>
-              <div style={{ fontSize: 11, lineHeight: 1.65, color: 'var(--ink-2)' }}>{t('v5.studio.description')}</div>
             </div>
             <button type="button" onClick={toggleNav} title={t('v5.studio.collapse')} aria-label={t('v5.studio.collapse')} style={{
               width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: 'transparent',

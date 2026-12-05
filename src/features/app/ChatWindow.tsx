@@ -61,7 +61,7 @@ const warmPrivateSpace = () => { void loadPrivateSpace().catch(() => {}); };
 const warmStudio = () => { void loadStudio().catch(() => {}); };
 const warmDream = () => { void loadDream().catch(() => {}); };
 
-export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToyOpen?: () => void; onRoomOpen?: () => void; isCovered?: boolean } = {}) {
+export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () => void; isCovered?: boolean } = {}) {
   const engineRef = useRef<StateEngine | null>(null);
   if (!engineRef.current) engineRef.current = new StateEngine();
   const engine = engineRef.current;
@@ -95,7 +95,7 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
   const visualPaused = isCovered || activityOpen || mainView !== 'chat' || navigation.dreamWindowOpen || !documentVisible;
 
   const appearanceController = useChatAppearanceController(engine);
-  const petController = usePetController(engine, onToyOpen);
+  const petController = usePetController(engine);
 
   // v5 rail navigation: the chat button returns to chat from any other view,
   // and toggles the (flow-only) sidebar when already in chat.
@@ -157,10 +157,6 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
       navigation.setSpecOpen(true);
       return;
     }
-    if (action === 'toy') {
-      onToyOpen?.();
-      return;
-    }
     setMainView('chat');
     setActivityOpen(false);
     if (action === 'status') {
@@ -172,7 +168,7 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
       navigation.setGroupView(null);
       setArchiveRequest(value => value + 1);
     }
-  }, [navigation, onToyOpen, appearanceController]);
+  }, [navigation, appearanceController]);
   const [presenceNagEnabled, setPresenceNagEnabledState] = useState(() => isPresenceNagEnabled());
   const [proactiveGapHours, setProactiveGapHours] = useState(0.75);
   const [characterAvatarDataUrl, setCharacterAvatarDataUrl] = useState<string | null>(null);
@@ -406,7 +402,7 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
         onClose={navigation.closeDreamAfterglow}
       />
       <PaneHost />
-      {otherOpen && <OtherPanel onClose={() => setOtherOpen(false)} onAction={handleOtherAction} playModeEnabled={petController.playModeEnabled} />}
+      {otherOpen && <OtherPanel onClose={() => setOtherOpen(false)} onAction={handleOtherAction} />}
       <SpecPanel open={navigation.specOpen} onClose={() => navigation.setSpecOpen(false)} />
       <RetainedPreferences
         open={navigation.prefsOpen}
@@ -443,8 +439,7 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
             })
             .catch(error => console.warn('[presence_nag] 切换失败:', error));
         }}
-        playModeEnabled={petController.playModeEnabled}
-        onPlayModeToggle={petController.togglePlayMode}
+
         petRoamEnabled={petController.petRoamEnabled}
         onPetRoamToggle={petController.togglePetRoam}
         petRippleEnabled={petController.petRippleEnabled}
