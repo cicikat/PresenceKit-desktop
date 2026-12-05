@@ -1,3 +1,5 @@
+import type { ChatInputState } from '../chatInputState';
+import { useCallback } from 'react';
 import { replyPayload, type ReplyQuote } from '../replyFocus';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 
@@ -35,7 +37,7 @@ interface Context {
   state: any;
   receiptScope: RefObject<{ backend: string; journal: string; charId: string; }>;
   mountedRef: RefObject<boolean>;
-  input: string;
+  input: ChatInputState;
   preparingRef: RefObject<boolean>;
   attachments: DraftAttachment[];
   replacedRequests: RefObject<Map<string, string>>;
@@ -67,7 +69,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
   const onInputChange = (v: string) => {
     setInput(v);
     engine.markInteraction();
-    if (state.focus !== '看你打字') engine.setLocalFocus('看你打字');
+    if (engine.get().focus !== '看你打字') engine.setLocalFocus('看你打字');
     inputTimer.current.schedule(() => engine.setLocalFocus('看你'), 2500);
   };
 
@@ -82,7 +84,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
   };
 
   const send = async (retry?: ChatMsg) => {
-    const t = retry?.retryDraft?.text ?? input.trim();
+    const t = retry?.retryDraft?.text ?? input.get().trim();
     if (preparingRef.current) return;
     if (retry?.retryDraft?.attachments.length || (!retry && attachments.length)) { await doUpload(retry); return; }
     if (!t) return;
@@ -155,7 +157,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     const filename = submitted.every(item => attachmentKind(item.filename) === 'image')
       ? t('chat.attachments.images')
       : submitted.map(item => item.filename).join(', ');
-    const userMessage = retry?.retryDraft?.text ?? input.trim();
+    const userMessage = retry?.retryDraft?.text ?? input.get().trim();
     const placeholderText = userMessage
       ? `📎 ${filename}\n${userMessage}`
       : `📎 ${filename}`;
@@ -278,5 +280,6 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     return () => { cancelled = true; if (unlistenFn) unlistenFn(); };
   }, []);
 
-  return { send, onClickAttach, onInputChange, pasteAttachments };
+  const sendLatest = useCallback((retry?: ChatMsg) => sendRef.current(retry), [sendRef]);
+  return { send: sendLatest, onClickAttach, onInputChange, pasteAttachments };
 }

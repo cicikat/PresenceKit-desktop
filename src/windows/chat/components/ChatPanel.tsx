@@ -1,3 +1,5 @@
+import { memo } from 'react';
+import { ChatInputState } from '../chatInputState';
 import { ChatPanelView } from './ChatPanelView';
 import { useChatDraftState } from '../hooks/useChatDraftState';
 import { useChatVoice } from '../hooks/useChatVoice';
@@ -50,7 +52,7 @@ import { insertLiveMessage } from '../liveMessageOrdering';
 
 // ── 历史加载状态 ─────────────────────────────────────────────────────────────
 
-export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRectRef, headerVisible = true, chatFontSize = 14, chatOpacity = 1, showEmotionAccent = true, showEmotionLabel = true, dreamActive = false, characterAvatarDataUrl = null, mainLayout = 'stack', onOpenRoom, onOpenPrefs }: any) {
+export const ChatPanel = memo(function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRectRef, headerVisible = true, chatFontSize = 14, chatOpacity = 1, showEmotionAccent = true, showEmotionLabel = true, dreamActive = false, characterAvatarDataUrl = null, mainLayout = 'stack', onOpenRoom, onOpenPrefs }: any) {
   const { language, t } = useI18n();
   const [state, setState] = useState(engine.get());
   useEffect(() => engine.subscribe(setState), [engine]);
@@ -114,7 +116,8 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
   const [reasoningCache] = useState(() => new TurnReasoningCache(loadTurnReasoning));
   const canonicalTurnsRef = useRef(new Map<string, string>());
   useEffect(() => () => { reasoningCache.clear(); canonicalTurnsRef.current.clear(); }, [reasoningCache]);
-  const [input, setInput] = useState('');
+  const [input] = useState(() => new ChatInputState());
+  const setInput = input.set;
   const [typing, setTyping] = useState(false);
   const [chatRequests] = useState(() => new ChatRequests());
   const requestRevision = useSyncExternalStore(chatRequests.subscribe, chatRequests.snapshot, chatRequests.snapshot);
@@ -416,4 +419,4 @@ export function ChatPanel({ archiveRequest = 0, hidden = false, engine, chatRect
   const { send, onClickAttach, onInputChange, pasteAttachments } = useChatSending({ setInput, engine, state, receiptScope, mountedRef, input, preparingRef, attachments, replacedRequests, replyTarget, chatRequests, receiptPolling, replyFallbacks, flushPendingSegmentsRef, setReplyTarget, setMessages, canonicalRequests, bindHttpReply, recoveryIdentities, queueHttpReply, streamByRequest, updateDelivery, setDraftError, sendRef, t, setAttachments, attachmentsRef, setPreparing, setShowAttachMenu, setIsDraggingOver });
 
   return <ChatPanelView {...{ state, characterAvatarDataUrl, avatars, chatFontSize, compactLayout, mainLayout, hidden, rootRef, headerVisible, engine, language, onOpenPrefs, messages, historyStatus, artifactNotice, chatOpacity, chatRequests, historyRetryCountdown, init, isLoadingMore, loadMore, loadMoreError, loading, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, artifactPreview, setArtifactPreview, ctxMenu, onReplyToMsg, setDeleteTurn, setCtxMenu, onCopyMsg, archiveRequest, attachments, controlRereadDates, deleteTurn, deletedLocalIds, draftError, handleMicClick, hiddenTurns, input, onClickAttach, onInputChange, onOpenRoom, pasteAttachments, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, setAttachments, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, stopButtonMount, voice, isDraggingOver }} />;
-}
+});

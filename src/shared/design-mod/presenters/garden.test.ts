@@ -1,3 +1,4 @@
+import { invalidateClientConfig } from '../../api/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StateEngine } from '../../state/store';
 import { GardenPresenterController } from './garden';
@@ -36,5 +37,16 @@ describe('garden presenter loading and retry state', () => {
     expect(presenter.get().error).toBeNull();
     release();
     presenter.dispose();
+  });
+
+  it('reuses a fresh projection on return but clears it on connection change', async () => {
+    const backend = await import('../../api/backend');
+    vi.mocked(backend.loadGardenState).mockResolvedValue({ slots: [], harvest_count: 2, vase_count: 1 });
+    const presenter = new GardenPresenterController(new StateEngine(), () => 2000);
+    const release = presenter.acquire('visible'); await vi.waitFor(() => expect(presenter.get().loading).toBe(false)); release();
+    const again = presenter.acquire('returned'); expect(backend.loadGardenState).toHaveBeenCalledTimes(1); again();
+    invalidateClientConfig(); expect(presenter.get().garden).toBeNull();
+    const after = presenter.acquire('new-backend'); await vi.waitFor(() => expect(presenter.get().loading).toBe(false));
+    expect(backend.loadGardenState).toHaveBeenCalledTimes(2); after(); presenter.dispose();
   });
 });

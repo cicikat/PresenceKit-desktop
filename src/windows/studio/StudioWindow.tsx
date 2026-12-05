@@ -1,3 +1,7 @@
+import { memo } from 'react';
+import { ReadCache } from '../../shared/api/readCache';
+import { useViewActive } from '../../shared/ui/RetainedView';
+import { wsClient } from '../../shared/api/ws';
 /* ============================================================
  * StudioWindow — v5「创作空间 Muse Studio」（工单 Phase 3B）
  * 左侧可收起空间栏 + 顶部操作 + 主画布；全部数据走后端契约
@@ -12,7 +16,7 @@ import {
   isStudioRevisionConflict, listStudioSpaces, loadStudioLibrary, loadStudioSelfItem, updateStudioItem,
   type NewStudioItem, type StudioItem, type StudioLibrary, type StudioSpace,
 } from '../../shared/api/studio';
-import { getActiveCharacterInfo, subscribeActiveCharacter } from '../../shared/activeCharacter';
+import { getActiveCharacterInfo } from '../../shared/activeCharacter';
 import { getUIPref, setUIPref } from '../../shared/uiPreferences';
 import { useI18n } from '../../shared/i18n';
 import { MuseCanvas } from './components/MuseCanvas';
@@ -42,12 +46,20 @@ async function openDiaryDetail(date: string): Promise<void> {
   }
 }
 
-export function StudioWindow({ onAskBuild, navOpen, onToggleNav }: { onAskBuild: () => void; navOpen: boolean; onToggleNav: () => void }) {
+export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, onToggleNav }: { onAskBuild: () => void; navOpen: boolean; onToggleNav: () => void }) {
   const { t } = useI18n();
+  const active = useViewActive();
+  const loadedAt = useRef<number | null>(null);
+  const reloadInFlight = useRef<Promise<void> | null>(null);
+  const libraryInFlight = useRef<Promise<void> | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [viewState, setViewState] = useState<ViewState>('loading');
   const [view, setView] = useState<StudioView>('space');
   const [spaces, setSpaces] = useState<StudioSpace[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(() => getUIPref<string | null>('studio.selectedSpaceId', null));
+  const detailReaders = useRef(new Map<string, ReadCache<StudioSpace | null>>());
+  const selectedRef = useRef(selectedId); selectedRef.current = selectedId;
   const [detail, setDetail] = useState<StudioSpace | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -71,13 +83,25 @@ export function StudioWindow({ onAskBuild, navOpen, onToggleNav }: { onAskBuild:
     return map;
   }, [library]);
 
-  const loadDetail = useCallback(async (spaceId: string) => {
-    const next = await getStudioSpace(spaceId);
-    if (next) setDetail(next);
+  const detailReader = useCallback((spaceId: string) => {
+    let reader = detailReaders.current.get(spaceId);
+    if (!reader) {
+      reader = new ReadCache<StudioSpace | null>(); detailReaders.current.set(spaceId, reader);
+      if (detailReaders.current.size > 32) detailReaders.current.delete(detailReaders.current.keys().next().value);
+    }
+    return reader;
   }, []);
+  const loadDetail = useCallback(async (spaceId: string) => {
+    const reader = detailReader(spaceId);
+    reader.invalidate(); // Mutation results supersede any older in-flight projection.
+    await reader.read(() => getStudioSpace(spaceId), 60_000, true);
+    if (reader.get().error) throw new Error('studio detail unavailable');
+    if (mounted.current && selectedRef.current === spaceId) setDetail(reader.get().data);
+  }, [detailReader]);
 
   const loadSpaces = useCallback(async (keepSelection: boolean) => {
     const list = await listStudioSpaces();
+    if (!mounted.current) return;
     setSpaces(list);
     setSelectedId(prev => {
       const wanted = keepSelection ? prev : getUIPref<string | null>('studio.selectedSpaceId', null);
@@ -87,44 +111,62 @@ export function StudioWindow({ onAskBuild, navOpen, onToggleNav }: { onAskBuild:
     });
   }, []);
 
-  const reloadAll = useCallback(async () => {
-    setViewState('loading');
-    try {
-      await loadSpaces(false);
-      setViewState('ready');
-    } catch {
-      setViewState('error');
-    }
-  }, [loadSpaces]);
-
-  useEffect(() => { void reloadAll(); }, [reloadAll]);
-  useEffect(() => subscribeActiveCharacter(() => { void reloadAll(); }), [reloadAll]);
+  const reloadAll = useCallback((force = true): Promise<void> => {
+    if (reloadInFlight.current) return reloadInFlight.current;
+    if (!force && loadedAt.current !== null && Date.now() - loadedAt.current < 60_000) return Promise.resolve();
+    if (loadedAt.current === null) setViewState('loading');
+    const work = loadSpaces(false).then(() => {
+      if (!mounted.current) return;
+      loadedAt.current = Date.now(); setViewState('ready');
+    }).catch(() => {
+      if (!mounted.current) return;
+      if (loadedAt.current === null) setViewState('error');
+      else flashNotice(t('v5.studio.error.generic'));
+    }).finally(() => { if (reloadInFlight.current === work) reloadInFlight.current = null; });
+    reloadInFlight.current = work;
+    return work;
+  }, [loadSpaces, flashNotice, t]);
 
   useEffect(() => {
+    if (!active) return;
+    void reloadAll(false);
+    const timer = window.setInterval(() => void reloadAll(false), 60_000);
+    const off = wsClient.on('state', state => { if (state === 'connected') void reloadAll(); });
+    return () => { clearInterval(timer); off(); };
+  }, [active, reloadAll]);
+
+  useEffect(() => {
+    if (!active) return;
     if (viewState !== 'ready' || !selectedId) { setDetail(null); return; }
+    const reader = detailReader(selectedId);
+    const summary = spaces.find(space => space.id === selectedId);
+    const cached = reader.get().data;
+    setDetail(cached);
     let disposed = false;
-    getStudioSpace(selectedId)
-      .then(next => { if (!disposed) setDetail(next); })
-      .catch(() => { if (!disposed) flashNotice(t('v5.studio.error.generic')); });
+    void reader.read(() => getStudioSpace(selectedId), 60_000, Boolean(cached && cached.revision !== summary?.revision)).then(() => {
+      if (disposed) return;
+      if (reader.get().data) setDetail(reader.get().data);
+      if (reader.get().error) flashNotice(t('v5.studio.error.generic'));
+    });
     return () => { disposed = true; };
-  }, [viewState, selectedId, flashNotice, t]);
+  }, [active, viewState, selectedId, spaces, flashNotice, t, detailReader]);
 
-  const ensureLibrary = useCallback(async () => {
-    if (library || libraryLoading) return;
-    setLibraryLoading(true);
-    setLibraryFailed(false);
-    try {
-      setLibrary(await loadStudioLibrary());
-    } catch {
-      setLibraryFailed(true);
-    } finally {
-      setLibraryLoading(false);
-    }
-  }, [library, libraryLoading]);
+  const ensureLibrary = useCallback((force = false): Promise<void> => {
+    if (libraryInFlight.current) return libraryInFlight.current;
+    if (!force && (library || libraryFailed)) return Promise.resolve();
+    setLibraryLoading(true); setLibraryFailed(false);
+    const work = loadStudioLibrary().then(next => { if (mounted.current) setLibrary(next); })
+      .catch(() => { if (mounted.current) setLibraryFailed(true); })
+      .finally(() => { if (libraryInFlight.current === work) libraryInFlight.current = null; if (mounted.current) setLibraryLoading(false); });
+    libraryInFlight.current = work;
+    return work;
+  }, [library, libraryFailed]);
 
-  useEffect(() => { if (view === 'library') void ensureLibrary(); }, [view, ensureLibrary]);
+  useEffect(() => { if (active && view === 'library') void ensureLibrary(); }, [active, view, ensureLibrary]);
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
   const selectSpace = (spaceId: string) => {
+    setDetail(detailReaders.current.get(spaceId)?.get().data ?? null);
     setSelectedId(spaceId);
     setUIPref('studio.selectedSpaceId', spaceId);
     setView('space');
@@ -339,7 +381,7 @@ export function StudioWindow({ onAskBuild, navOpen, onToggleNav }: { onAskBuild:
             currentSpaceName={currentSpace?.name ?? null}
             onPutIn={addItem}
             onViewSelfItem={path => void viewSelfItem(path)}
-            onRetry={() => { setLibrary(null); void ensureLibrary(); }}
+            onRetry={() => { void ensureLibrary(true); }}
           />
         )}
         {viewState === 'ready' && view === 'space' && !currentSpace && (
@@ -384,4 +426,4 @@ export function StudioWindow({ onAskBuild, navOpen, onToggleNav }: { onAskBuild:
       )}
     </div>
   );
-}
+});

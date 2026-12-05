@@ -1,3 +1,5 @@
+import { onClientConfigChange } from '../../api/config';
+import { onAuthInvalidChange } from '../../api/authGate';
 import { getPromptAssets, loadDiaryList } from '../../api/backend';
 import type { DiaryListItem, PromptAssetCharacter } from '../../api/types';
 import { getActiveCharacterInfo, subscribeActiveCharacter } from '../../activeCharacter';
@@ -7,7 +9,7 @@ import type { DiaryPresenterCommands, DiaryPresenterSnapshot } from './types';
 
 export class DiaryPresenterController extends PresenterController<DiaryPresenterSnapshot, DiaryPresenterCommands> {
   private run = 0;
-  private unsubscribeActiveCharacter: (() => void) | null = null;
+  private identityOff: (() => void)[] = [];
 
   constructor(private readonly engine: StateEngine, private readonly now: () => number = Date.now) {
     const activeCharacterId = getActiveCharacterInfo().id;
@@ -19,26 +21,35 @@ export class DiaryPresenterController extends PresenterController<DiaryPresenter
     this.commands.refresh = () => { void this.refresh(); };
     this.commands.selectCharacter = characterId => { void this.selectCharacter(characterId); };
     this.commands.openEntry = entryId => this.openEntry(entryId);
+    let character = getActiveCharacterInfo().id;
+    const invalidate = () => {
+      this.run++;
+      this.setSnapshot({ ...this.snapshot, entries: [], selectedEntryId: null, activeCharacterId: getActiveCharacterInfo().id, lastUpdated: null, source: 'empty', loading: true, error: null, updatedAt: this.now() });
+      if (this.consumerCount > 0 && !this.isPaused) void this.refresh();
+    };
+    this.identityOff = [onClientConfigChange(invalidate), onAuthInvalidChange(invalidate), subscribeActiveCharacter(info => {
+      if (info.id !== character) { character = info.id; invalidate(); }
+    })];
     void this.engine;
+  }
+
+  override dispose(): void {
+    this.identityOff.forEach(off => off()); this.identityOff = [];
+    super.dispose();
   }
 
   protected onStart(): void {
     const run = ++this.run;
     this.timerActive = true;
-    this.unsubscribeActiveCharacter = subscribeActiveCharacter(info => {
-      if (info.id === this.snapshot.activeCharacterId) return;
-      const nextRun = ++this.run;
-      this.setSnapshot({ ...this.snapshot, activeCharacterId: info.id, entries: [], loading: true, error: null, selectedEntryId: null, updatedAt: this.now() });
-      void this.refresh(nextRun, info.id);
-    });
-    void this.refresh(run, getActiveCharacterInfo().id);
+    const characterId = getActiveCharacterInfo().id;
+    if (this.snapshot.activeCharacterId !== characterId || this.snapshot.lastUpdated === null || this.now() - this.snapshot.lastUpdated >= 60_000 || this.snapshot.error || this.snapshot.loading) {
+      void this.refresh(run, characterId);
+    }
   }
 
   protected onStop(): void {
     this.run += 1;
     this.timerActive = false;
-    this.unsubscribeActiveCharacter?.();
-    this.unsubscribeActiveCharacter = null;
   }
 
   private async refresh(expectedRun = this.run, requestedCharacterId = getActiveCharacterInfo().id): Promise<void> {

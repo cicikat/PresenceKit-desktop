@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import '../../shared/theme/private-space.css';
 /* ============================================================
  * PrivateSpaceWindow — v5「私密空间（Only Us）」（工单 Phase 1）
@@ -30,7 +31,7 @@ function initialSection(): PrivateSection {
   return SECTIONS.some(s => s.key === saved) ? (saved as PrivateSection) : 'memories';
 }
 
-export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, characterAvatarDataUrl }: {
+export const PrivateSpaceWindow = memo(function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, characterAvatarDataUrl }: {
   presenters: SidebarPresenters;
   navOpen: boolean;
   onToggleNav: () => void;
@@ -93,4 +94,4 @@ export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, character
       </div>
     </div>
   );
-}
+});

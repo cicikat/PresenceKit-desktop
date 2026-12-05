@@ -1,3 +1,5 @@
+import type { ChatInputState } from '../chatInputState';
+import { useMemo } from 'react';
 import type { ReplyQuote } from '../replyFocus';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 import type { AvatarConfig } from '../../../shared/avatars/store';
@@ -87,7 +89,7 @@ interface Context {
   draftError: string;
   handleMicClick: () => Promise<void>;
   hiddenTurns: RefObject<Set<string>>;
-  input: string;
+  input: ChatInputState;
   onClickAttach: () => Promise<void>;
   onInputChange: (v: string) => void;
   onOpenRoom: any;
@@ -111,7 +113,7 @@ export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFont
   const herDataUrl = characterAvatarDataUrl ?? avatars.her.dataUrl;
   const youDataUrl = avatars.you.dataUrl;
   const youVisible = avatars.you.visible;
-  const fontSizes = { assistant: chatFontSize, user: chatFontSize };
+  const fontSizes = useMemo(() => ({ assistant: chatFontSize, user: chatFontSize }), [chatFontSize]);
   const resolvedMainLayout: MainLayoutId = compactLayout ? 'stack' : mainLayout;
   const isSideComposer = resolvedMainLayout === 'workbench';
   const isHud = resolvedMainLayout === 'hud';
@@ -144,7 +146,7 @@ export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFont
       ))}
 
       {/* MESSAGES */}
-      {designRegion('chat.transcript', <ChatMessageList {...{ artifactNotice, avatars, chatOpacity, chatRequests, currentHue, engine, fontSizes, herDataUrl, hidden, historyRetryCountdown, historyStatus, init, isHud, isLoadingMore, loadMore, loadMoreError, loading, messages, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, youDataUrl, youVisible }} />)}
+      {designRegion('chat.transcript', <ChatMessageList {...{ artifactNotice, avatars, chatOpacity, chatRequests, currentHue, engine, fontSizes, herDataUrl, historyRetryCountdown, historyStatus, init, isHud, isLoadingMore, loadMore, loadMoreError, loading, messages, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, youDataUrl, youVisible }} />)}
 
       {artifactPreview && createPortal(
         <div

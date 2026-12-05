@@ -1,3 +1,4 @@
+import { invalidateClientConfig } from '../../api/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StateEngine } from '../../state/store';
 import { DiaryPresenterController } from './diary';
@@ -64,5 +65,18 @@ describe('diary presenter loading and empty states', () => {
     expect(presenter.get()).toMatchObject({ loading: false, entries: [], error: 'Error: diary offline', source: 'empty' });
     release();
     presenter.dispose();
+  });
+
+  it('reuses fresh entries on return without keeping them across a connection change', async () => {
+    const backend = await import('../../api/backend');
+    vi.mocked(backend.getPromptAssets).mockResolvedValue({ characters: [], active: { active_character: 'a' } } as any);
+    vi.mocked(backend.loadDiaryList).mockResolvedValue({ entries: [], count: 0 });
+    setActiveCharacterInfo({ id: 'a', name: 'A', avatarRevision: 0 });
+    const presenter = new DiaryPresenterController(new StateEngine(), () => 2000);
+    const release = presenter.acquire('visible'); await vi.waitFor(() => expect(presenter.get().loading).toBe(false)); release();
+    const again = presenter.acquire('returned'); expect(backend.loadDiaryList).toHaveBeenCalledTimes(1); again();
+    invalidateClientConfig(); expect(presenter.get().lastUpdated).toBeNull();
+    const after = presenter.acquire('new-backend'); await vi.waitFor(() => expect(presenter.get().loading).toBe(false));
+    expect(backend.loadDiaryList).toHaveBeenCalledTimes(2); after(); presenter.dispose();
   });
 });

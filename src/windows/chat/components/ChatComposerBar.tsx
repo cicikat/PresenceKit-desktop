@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 // Composer region (extracted from ChatPanel.tsx, Phase 2).
 // Receives the panel scope as props; markup is verbatim.
 import { truncateForPreview } from '../chatPanelUtils';
@@ -7,7 +8,8 @@ import { Icon } from '../../../shared/ui/UIKit';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 
 export function ChatComposerBar(props: any) {
-  const { archiveRequest, attachments, avatars, chatFontSize, compactLayout, controlRereadDates, currentHue, deleteTurn, deletedLocalIds, draftError, handleMicClick, hidden, hiddenTurns, input, isHud, isSideComposer, loading, messages, onClickAttach, onInputChange, onOpenRoom, pasteAttachments, preparing, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, send, setAttachments, setDeleteTurn, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, state, stopButtonMount, t, voice } = props;
+  const { archiveRequest, attachments, avatars, chatFontSize, compactLayout, controlRereadDates, currentHue, deleteTurn, deletedLocalIds, draftError, handleMicClick, hidden, hiddenTurns, input: draft, isHud, isSideComposer, loading, messages, onClickAttach, onInputChange, onOpenRoom, pasteAttachments, preparing, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, send, setAttachments, setDeleteTurn, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, state, stopButtonMount, t, voice } = props;
+  const input = useSyncExternalStore<string>(draft.subscribe, draft.get);
   return (
 <div data-chat-region="composer" style={{ gridArea: 'composer', position: 'relative', minWidth: 0, padding: '8px 24px 8px', borderTop: isSideComposer ? 'none' : '1px solid var(--paper-edge)', borderLeft: isSideComposer ? '1px solid var(--paper-edge)' : 'none', background: avatars.chatBackground?.dataUrl ? 'oklch(from var(--paper) l c h / 0.85)' : 'var(--paper)', ...(isSideComposer ? { overflowY: 'auto' } : {}), ...(isHud ? { borderRight: '1px solid var(--paper-edge)' } : {}) }}>
         <div className="everyday-composer-inner">

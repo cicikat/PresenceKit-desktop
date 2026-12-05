@@ -1,3 +1,4 @@
+import { RetainedView } from '../../shared/ui/RetainedView';
 import '../../shared/theme/everyday-life.css';
 import '../../shared/theme/chat-responsive.css';
 import { OtherPanel } from '../../windows/chat/components/OtherPanel';
@@ -172,6 +173,8 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
       setArchiveRequest(value => value + 1);
     }
   }, [navigation, appearanceController]);
+  const openPreferences = useCallback(() => navigation.setPrefsOpen(true), [navigation.setPrefsOpen]);
+  const returnFromStudio = useCallback(() => { setMainView('chat'); setActivityOpen(false); navigation.setGroupView(null); }, [navigation.setGroupView]);
   const [presenceNagEnabled, setPresenceNagEnabledState] = useState(() => isPresenceNagEnabled());
   const [proactiveGapHours, setProactiveGapHours] = useState(0.75);
   const [characterAvatarDataUrl, setCharacterAvatarDataUrl] = useState<string | null>(null);
@@ -319,12 +322,13 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
               onStudioIntent={warmStudio}
               privateNavOpen={privateNavOpen}
               onPrivateOpen={handlePrivateOpen}
+              onPrivateIntent={warmPrivateSpace}
               petVisible={petController.petVisible}
               onPetToggle={petController.togglePet}
               petBusy={petController.petBusy}
               petError={petController.petError}
               onPetRetry={petController.retryPet}
-              onOpenPrefs={() => navigation.setPrefsOpen(true)}
+              onOpenPrefs={openPreferences}
               onPrefsIntent={warmPreferences}
               onActivityIntent={warmActivity}
               onDreamIntent={warmDream}
@@ -360,13 +364,15 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
           )}
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}>
               {!isCovered && !activityOpen && mainView === 'chat' && navigation.groupView === null && !navigation.dreamWindowOpen && <AgentSessionIndicator />}
-              <ChatPanel archiveRequest={archiveRequest} hidden={activityOpen || mainView !== 'chat' || navigation.groupView !== null} key={charSwitchKey} engine={engine} chatRectRef={chatRectRef} headerVisible={appearanceController.chatHeaderVisible} chatFontSize={appearanceController.appearance.chatFontSize} chatOpacity={appearanceController.appearance.chatOpacity} showEmotionAccent={appearanceController.appearance.showEmotionAccent} showEmotionLabel={appearanceController.appearance.showEmotionLabel} dreamActive={navigation.dreamWindowOpen} characterAvatarDataUrl={characterAvatarDataUrl} mainLayout={appearanceController.activeLayout.manifest.mainLayout} onOpenRoom={onRoomOpen} onOpenPrefs={() => navigation.setPrefsOpen(true)} />
-            {mainView === 'private' ? (
-              <Suspense fallback={<LoadingSurface />}><PrivateSpaceWindow presenters={presenters} navOpen={privateNavOpen} onToggleNav={togglePrivateNav} characterAvatarDataUrl={characterAvatarDataUrl} /></Suspense>
-            ) : mainView === 'studio' ? (
-              <Suspense fallback={<LoadingSurface />}><StudioWindow navOpen={studioNavOpen} onToggleNav={toggleStudioNav} onAskBuild={() => { setMainView('chat'); setActivityOpen(false); navigation.setGroupView(null); }} /></Suspense>
-            ) : activityOpen ? (
-              <Suspense fallback={<LoadingSurface />}><ActivityWindow onClose={() => setActivityOpen(false)} /></Suspense>
+              <ChatPanel archiveRequest={archiveRequest} hidden={activityOpen || mainView !== 'chat' || navigation.groupView !== null} key={charSwitchKey} engine={engine} chatRectRef={chatRectRef} headerVisible={appearanceController.chatHeaderVisible} chatFontSize={appearanceController.appearance.chatFontSize} chatOpacity={appearanceController.appearance.chatOpacity} showEmotionAccent={appearanceController.appearance.showEmotionAccent} showEmotionLabel={appearanceController.appearance.showEmotionLabel} dreamActive={navigation.dreamWindowOpen} characterAvatarDataUrl={characterAvatarDataUrl} mainLayout={appearanceController.activeLayout.manifest.mainLayout} onOpenRoom={onRoomOpen} onOpenPrefs={openPreferences} />
+            <RetainedView key={'private:' + charSwitchKey} active={mainView === 'private'} paused={isCovered || navigation.dreamWindowOpen || !documentVisible}>
+              <PrivateSpaceWindow presenters={presenters} navOpen={privateNavOpen} onToggleNav={togglePrivateNav} characterAvatarDataUrl={characterAvatarDataUrl} />
+            </RetainedView>
+            <RetainedView key={'studio:' + charSwitchKey} active={mainView === 'studio'} paused={isCovered || navigation.dreamWindowOpen || !documentVisible}>
+              <StudioWindow navOpen={studioNavOpen} onToggleNav={toggleStudioNav} onAskBuild={returnFromStudio} />
+            </RetainedView>
+            {mainView !== 'chat' ? null : activityOpen ? (
+              <RetainedView active><ActivityWindow onClose={() => setActivityOpen(false)} /></RetainedView>
             ) : navigation.groupView === null ? (
               null
             ) : navigation.groupView === 'list' ? (
