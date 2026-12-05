@@ -58,18 +58,6 @@ pub async fn list_studio_spaces(
 }
 
 #[tauri::command]
-pub async fn create_studio_space(
-    app: tauri::AppHandle,
-    payload: serde_json::Value,
-    char_id: Option<String>,
-) -> Result<serde_json::Value, String> {
-    studio_send(app, |cfg, client| {
-        with_char_id(client.post(studio_url(cfg, "/spaces")).json(&payload), char_id)
-    })
-    .await
-}
-
-#[tauri::command]
 pub async fn get_studio_space(
     app: tauri::AppHandle,
     space_id: String,

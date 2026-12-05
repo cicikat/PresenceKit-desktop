@@ -8,16 +8,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  addStudioItem, createStudioSpace, deleteStudioItem, deleteStudioSpace, getStudioSpace,
+  addStudioItem, deleteStudioItem, deleteStudioSpace, getStudioSpace,
   isStudioRevisionConflict, listStudioSpaces, loadStudioLibrary, loadStudioSelfItem, updateStudioItem,
-  type NewStudioItem, type StudioItem, type StudioLayout, type StudioLibrary, type StudioSpace,
+  type NewStudioItem, type StudioItem, type StudioLibrary, type StudioSpace,
 } from '../../shared/api/studio';
 import { getActiveCharacterInfo, subscribeActiveCharacter } from '../../shared/activeCharacter';
 import { getUIPref, setUIPref } from '../../shared/uiPreferences';
 import { useI18n } from '../../shared/i18n';
 import { MuseCanvas } from './components/MuseCanvas';
 import { PickExistingModal } from './components/PickExistingModal';
-import { CreateSpaceModal } from './components/CreateSpaceModal';
 import { ArtifactLibraryView } from './components/ArtifactLibraryView';
 import { toggleChecklistEntry } from './studioModel';
 
@@ -51,8 +50,6 @@ export function StudioWindow({ onAskBuild }: { onAskBuild: () => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(() => getUIPref<string | null>('studio.selectedSpaceId', null));
   const [detail, setDetail] = useState<StudioSpace | null>(null);
   const [navOpen, setNavOpen] = useState(() => getUIPref('studio.navOpen', true));
-  const [createOpen, setCreateOpen] = useState(false);
-  const [createBusy, setCreateBusy] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -141,20 +138,6 @@ export function StudioWindow({ onAskBuild }: { onAskBuild: () => void }) {
     setUIPref('studio.selectedSpaceId', spaceId);
     setView('space');
     setConfirmDelete(false);
-  };
-
-  const handleCreate = async (name: string, layout: StudioLayout) => {
-    setCreateBusy(true);
-    try {
-      const created = await createStudioSpace(name, layout);
-      await loadSpaces(true);
-      if (created) selectSpace(created.id);
-      setCreateOpen(false);
-    } catch {
-      flashNotice(t('v5.studio.error.generic'));
-    } finally {
-      setCreateBusy(false);
-    }
   };
 
   const handleDeleteSpace = async () => {
@@ -306,10 +289,6 @@ export function StudioWindow({ onAskBuild }: { onAskBuild: () => void }) {
           </button>
 
           <div style={{ flex: 1 }} />
-          <button type="button" onClick={() => setCreateOpen(true)} style={{
-            width: '100%', padding: '9px 0', borderRadius: 9, border: 'none', cursor: 'pointer',
-            background: 'var(--forest)', color: 'var(--on-forest)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
-          }}>＋ {t('v5.studio.newSpace')}</button>
         </aside>
       )}
 
@@ -394,7 +373,6 @@ export function StudioWindow({ onAskBuild }: { onAskBuild: () => void }) {
         )}
       </div>
 
-      {createOpen && <CreateSpaceModal busy={createBusy} onCreate={(name, layout) => void handleCreate(name, layout)} onClose={() => setCreateOpen(false)} />}
       {pickOpen && selectedId && (
         <PickExistingModal onAdd={addItem} onClose={() => setPickOpen(false)} />
       )}

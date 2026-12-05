@@ -116,11 +116,6 @@ export async function listStudioSpaces(): Promise<StudioSpace[]> {
   return list.map(normalizeSpace).filter((space): space is StudioSpace => space !== null);
 }
 
-export async function createStudioSpace(name: string, layout: StudioLayout): Promise<StudioSpace | null> {
-  const raw = await invokeGated<unknown>('create_studio_space', { payload: { name, layout }, ...charArgs() });
-  return normalizeSpace(asRecord(raw).space ?? raw);
-}
-
 export async function getStudioSpace(spaceId: string): Promise<StudioSpace | null> {
   const raw = await invokeGated<unknown>('get_studio_space', { spaceId, ...charArgs() });
   return normalizeSpace(asRecord(raw).space ?? raw);

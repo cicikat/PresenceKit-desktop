@@ -214,8 +214,8 @@ v5 Phase 4（2026-12-05）壳层变更：
   （`expected_revision` 防覆盖，409 时提示并刷新）、structured 组件按清单 / 表格 / 原始
   JSON 渲染、HTML 组件与产物在展开时经 `previewChatArtifact` 取正文后用
   `sandbox=""` + `srcDoc` 的 iframe 隔离渲染（图片走 `previewChatImage`）。
-- `PickExistingModal` 三来源（产物 / self 文件 / 日记）全部真实接口；`CreateSpaceModal`
-  只收名字与版式；`ArtifactLibraryView` 平铺 `/studio/library` 并可放入当前空间。
+- `PickExistingModal` 三来源（产物 / self 文件 / 日记）全部真实接口；用户仅整理已有空间，
+  不提供新建空间按钮、创建弹窗或创建 IPC；`ArtifactLibraryView` 平铺 `/studio/library` 并可放入当前空间。
 - API 层 `src/shared/api/studio.ts` 全部经 Tauri command 转发，`char_id` 取当前角色；
   界面不出现 task_id / 审批流 / 权限矩阵等 B 端概念。
 
@@ -1007,3 +1007,11 @@ DreamEntryButton 的 hover/focus 提示通过 body portal 定位，避开 Ribbon
 保持标题栏边界并覆盖侧栏拖动分隔线；iframe 继续使用空 sandbox 与 no-referrer。
 今天动向不再渲染底部便签和重复的操作说明，原 flow.now 表面 ID 仅为 Mod 兼容保留，不提供该卡片。
 玩耍模式及其组件、本地开关、入口、专用硬件客户端和两个 IPC 已删除；旧 playMode.enabled 偏好不再读取。
+
+## 创作空间的创建归属
+
+创作空间属于当前角色的展示面，用户端保留已有空间的查看、内容整理和修改，不直接创建空间。
+桌面 createStudioSpace、create_studio_space 与 CreateSpaceModal 已移除；后端 POST /spaces 本身未删除。
+后端 REST 与 self 内容引用已落地，不代表角色工具已落地。最新 main 的工具注册中尚无
+调用 studio_spaces 创建或发布的专用角色工具；此项 open，不能用 self_create/workspace_create
+代称已联调完成。角色工具缺口见后端跨仓 v5 契约与本仓 known-issues。
