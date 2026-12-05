@@ -19,7 +19,7 @@ import { emitPetPrefs } from '../../../../shared/pet/bridge';
 import { Icon } from '../../../../shared/ui/UIKit';
 import { MinuteSelect, PrefRange, PrefRow, PrefSwitch, prefActionButtonStyle, prefSelectStyle } from './PrefAtoms';
 import { CHAT_PREFERENCE_TABS, type ChatPreferenceTab } from './preferencesInfoArchitecture';
-export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, chatHeaderVisible, onChatHeaderToggle, appearance, onAppearanceChange, activeLayout, layoutOptions, onLayoutChange, onCharacterAvatarChange, onCharacterSwitched, petMouseSettings, onPetMouseSettingsChange, petVisualStyle, onPetVisualStyleChange, model3dZoom, onModel3dZoomChange, live2dZoom, onLive2dZoomChange, presenceNagEnabled, onPresenceNagToggle, proactiveGapHours, onProactiveGapChange, playModeEnabled, onPlayModeToggle, petRoamEnabled, onPetRoamToggle, petRippleEnabled, onPetRippleToggle, onYandereOpen, onOtherAction }: any) {
+export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, chatHeaderVisible, onChatHeaderToggle, appearance, onAppearanceChange, activeLayout, layoutOptions, onLayoutChange, onCharacterAvatarChange, onCharacterSwitched, petMouseSettings, onPetMouseSettingsChange, petVisualStyle, onPetVisualStyleChange, model3dZoom, onModel3dZoomChange, live2dZoom, onLive2dZoomChange, presenceNagEnabled, onPresenceNagToggle, proactiveGapHours, onProactiveGapChange, petRoamEnabled, onPetRoamToggle, petRippleEnabled, onPetRippleToggle, onYandereOpen, onOtherAction }: any) {
   const [petWindowScale, setPetWindowScale] = useState(() => getUIPref('pet.windowScale', 1));
   const { language, setLanguage, t } = useI18n();
   const [avatars, setAvatars] = useState(avatarStore.get());
@@ -514,10 +514,6 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     />
                   </div>
                 </PrefRow>
-                <PrefRow label="玩耍模式" hint={`开启后，${activeCharName}在对话里表达想一起玩 toy 时会自动进入玩耍模式；Ribbon 也会出现手动入口。默认关闭`}>
-                  <PrefSwitch active={playModeEnabled} onClick={onPlayModeToggle} />
-                </PrefRow>
-                <div style={{ height: 1, background: 'var(--paper-edge)' }} />
                 <PrefRow label="全屏漫游" hint="桌宠在屏幕上自动游走反弹；拖动或被交互时暂停。默认关闭">
                   <PrefSwitch active={petRoamEnabled} onClick={onPetRoamToggle} />
                 </PrefRow>
@@ -546,9 +542,8 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
               <>
                 <div>
                   <div className="serif" style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>{t('v5.other.title')}</div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-3)', lineHeight: 1.7, marginTop: 4 }}>{t('v5.other.description')}</div>
                 </div>
-                <OtherEntries onAction={onOtherAction} playModeEnabled={playModeEnabled} />
+                <OtherEntries onAction={onOtherAction} />
               </>
             ) : (
               <div className="serif" style={{ color: 'var(--ink-3)', fontSize: 13.5, textAlign: 'center', padding: '48px 0', fontStyle: 'italic' }}>

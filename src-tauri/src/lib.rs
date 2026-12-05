@@ -309,8 +309,6 @@ pub fn run() {
             commands::avatar::write_avatars_json,
             commands::avatar::write_text_file,
             commands::dream::dream_get_state,
-            commands::dream::hardware_get_devices,
-            commands::dream::hardware_connect,
             commands::dream::dream_get_stats,
             commands::dream::dream_get_capabilities,
             commands::dream::dream_rpg_state,

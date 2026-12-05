@@ -11,11 +11,10 @@ import { CredentialRequestDialog } from "../../windows/chat/components/Credentia
 import { ChatWindow } from "./ChatWindow";
 import { LoadingSurface } from "../../shared/window/LoadingSurface";
 
-const ToyWindow = lazy(() => import("../../windows/toy").then(module => ({ default: module.ToyWindow })));
 const RoomWindow = lazy(() => import("../../windows/room").then(module => ({ default: module.RoomWindow })));
 
 export function AppRoot() {
-  const [activeWindow, setActiveWindow] = React.useState<"chat" | "toy" | "room">("chat");
+  const [activeWindow, setActiveWindow] = React.useState<"chat" | "room">("chat");
   const [acceptedInviteId, setAcceptedInviteId] = React.useState<string | null>(null);
   const [credentialRequest, setCredentialRequest] = React.useState<CredentialRequestPayload | null>(null);
   const closeRoom = () => {
@@ -60,7 +59,6 @@ export function AppRoot() {
         />
       )}
       <ChatWindow
-        onToyOpen={() => setActiveWindow("toy")}
         onRoomOpen={() => { setAcceptedInviteId(null); setActiveWindow("room"); }}
         isCovered={activeWindow !== "chat"}
       />
@@ -68,7 +66,6 @@ export function AppRoot() {
           window must stay mounted while a new role's chunk is loading. */}
       <Suspense fallback={<div style={{ position: 'fixed', inset: 0, zIndex: 110, background: 'var(--paper)' }}><LoadingSurface /></div>}>
 
-        {activeWindow === "toy" && <ToyWindow onClose={() => setActiveWindow("chat")} />}
         {activeWindow === "room" && <RoomWindow key={acceptedInviteId ?? 'manual'} onClose={closeRoom} />}
       </Suspense>
     </>

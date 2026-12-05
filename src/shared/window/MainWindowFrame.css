@@ -11,5 +11,5 @@
 .main-titlebar__button:disabled { opacity: 0.5; }
 .main-titlebar__close:hover:not(:disabled) { background: #c42b1c; color: white; }
 .main-titlebar__error { align-self: center; font-size: 11px; color: var(--danger); }
-/* Establish a containing block so fixed Room/Toy/Dream/modals stay below the title bar. */
+/* Establish a containing block so fixed Room/Dream/modals stay below the title bar. */
 .main-window-frame__content { flex: 1; min-height: 0; position: relative; transform: translateZ(0); overflow: hidden; }

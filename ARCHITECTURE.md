@@ -14,7 +14,7 @@ Ribbon 的 DreamEntryButton 自行导入轻量入口样式，不能依赖懒加�
 梦境页面及其余样式仍按需加载，避免冷页面入口变成原生按钮横杠。无跨端影响。
 
 `src/main.tsx` 按 window query 懒加载独立 WebView：chat（默认）、pet、presence-nag、
-diary-detail、design-satellite。主窗口中 Room/Toy 覆盖 Chat；Activity/群聊由 ChatWindow
+diary-detail、design-satellite。主窗口中 Room 覆盖 Chat；Activity/群聊由 ChatWindow
 主区域承载，保持 ChatPanel 实例与草稿。Dream 是独立 pipeline 的 overlay，不复用现实聊天状态。
 
 | 子系统 | 当前责任与入口 | 详细文档 |
@@ -103,7 +103,7 @@ Rust 根据 manifest 和主窗计算 native bounds；公开 updateBounds 兼容�
 ## Everyday Life 界面与创作空间
 
 - `src/shared/theme/everyday-life.css` 对齐 Everyday Life 原型：64px 左轨、255px 默认动向副栏、64px 对话标题、圆角消息与独立工具行。默认宽度不覆盖已保存的用户布局。`ChatHeader` 只展示角色、陪伴状态和通话入口，详细观测仍由原 presenter 提供。
-- 左轨与偏好各提供同款 `OtherIcon`。`OtherEntries` 共享群聊、删除归档、陪伴状态、玩耍和帮助入口，统一回到 ChatWindow 的原动作；偏好「其他」另保留角色与对话、高级设置。偏好采用连接、界面、本机授权、语音桌宠、其他五类侧导航。
+- 左轨与偏好各提供同款 `OtherIcon`。`OtherEntries` 共享群聊、删除归档、陪伴状态和帮助入口，统一回到 ChatWindow 的原动作；偏好「其他」另保留角色与对话、高级设置。偏好采用连接、界面、本机授权、语音桌宠、其他五类侧导航。
 - 私密空间的记忆概括与今日动向使用冻结 Reality 身份的只读接口，日记/花园继续复用原 presenter；本机封面提供点击上传、手动裁切及遮罩，独立存于 avatars.json 的 private_cover。花园背景来自原型内嵌装饰素材，花圃选择与生长投影不新增持久状态或协议。以上外观调整无跨端影响。
 - 创作空间 `src/windows/studio/` 接入后端 `/spaces`、`/studio/library`、`/studio/self-item`
   （契约见后端仓 `docs/contracts/three-repo/desktop-v5-studio-and-capabilities.md`）；
@@ -128,7 +128,7 @@ CU-05 的云端截图授权由主窗口设置页在开会话时传入 Rust，随
 
 ## 启动与交互延迟（2026-11-15）
 
-主窗口先渲染标题栏；偏好读取、AppRoot/Onboarding 代码和本机 token 配置预查并行，偏好就绪且鉴权通过后才挂载业务。`src/features/app/AppRoot.tsx` 管理主聊天与 Room/Toy 覆盖页及来电事件。Dream、设置整体与偏好子页由 shared/ui/deferredComponent 按需载入；设置首次打开后保留实例。activeCharacter 仅在显式刷新时动态导入 backend，避免与 authGate 的启动导入环。辅助透明窗口不使用 HTML 主窗底壳。无跨端影响；最新计时与原生 open 见 白屏修复工单，此前数据见 原工单。
+主窗口先渲染标题栏；偏好读取、AppRoot/Onboarding 代码和本机 token 配置预查并行，偏好就绪且鉴权通过后才挂载业务。`src/features/app/AppRoot.tsx` 管理主聊天与 Room 覆盖页及来电事件。Dream、设置整体与偏好子页由 shared/ui/deferredComponent 按需载入；设置首次打开后保留实例。activeCharacter 仅在显式刷新时动态导入 backend，避免与 authGate 的启动导入环。辅助透明窗口不使用 HTML 主窗底壳。无跨端影响；最新计时与原生 open 见 白屏修复工单，此前数据见 原工单。
 
 ## 分阶段启动加载页（2026-11-27）
 

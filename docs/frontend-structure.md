@@ -9,7 +9,7 @@
 1. 引入全局样式 `src/shared/theme/globals.css`。
 2. `await initUIPrefs()`——渲染前必须等待，见下方「uiPreferences」。
 3. 调用 `initTheme()`（不等待）应用当前主题，随后调用 `avatarStore.init()` 读取本地头像配置。
-4. 默认渲染 `<ChatWindow />`（`src/features/app/ChatWindow.tsx`，应用编排壳 `src/features/app/AppRoot.tsx` 持有主聊天与 Room/Toy 覆盖页、来电事件与引导门 `src/features/onboarding/`）；主 view 内按本地状态叠加 Activity / Toy / Room，独立 Webview
+4. 默认渲染 `<ChatWindow />`（`src/features/app/ChatWindow.tsx`，应用编排壳 `src/features/app/AppRoot.tsx` 持有主聊天与 Room 覆盖页、来电事件与引导门 `src/features/onboarding/`）；主 view 内按本地状态叠加 Activity / Room，独立 Webview
    则按 query 参数渲染 Pet / PresenceNag / DiaryDetail / DesignSatellite。
 
 入口按 query 参数选择 view：默认渲染聊天窗口，`?window=pet` 渲染独立 `PetWindow`，
@@ -40,7 +40,7 @@
 ### activeCharacter（`src/shared/activeCharacter.ts`）
 
 「当前激活角色是谁」的跨窗口缓存（cc-tasks/15 §G）。每个 client 窗口（chat / room /
-activity / toy / presence-nag）是独立 webview，没有共享的 JS 单例，所以这个缓存直接建在
+activity / presence-nag）是独立 webview，没有共享的 JS 单例，所以这个缓存直接建在
 `uiPreferences` 之上（key `character.active`，存 `{id, name}`），复用其文件+localStorage
 跨窗同步机制，而不是塞进 `StateEngine`（`shared/state/store.ts` 的 `StateEngine` 只在
 `ChatWindow` 自己的组件树里存活，不跨窗口）。
@@ -84,11 +84,11 @@ src/windows/chat/
 - 管理 Dream UI v2 preview 的本地状态：Ribbon 入口打开 overlay，Esc / WAKE 关闭并显示 afterglow。
 - 订阅 WS `dream_invite` UI 事件；收到角色邀请时清除 afterglow 并打开 Dream overlay。
 - 布局三列：Ribbon、Sidebar、ChatPanel。
-- Everyday Life 默认界面：Ribbon 为 64px 深森左轨（个人徽标 `src/shared/userEmblem.ts`、SPACE/OUR LIFE/PLAY 分组、再点一次收起侧栏、底部连接状态/桌宠/设置/日夜）；对话副栏默认呈现后端真实今日事件「今天的动向」，「其他 → 陪伴状态」可打开既有状态面板（Design Mod 的 `SidebarCapability` 四能力契约不变）；主视图新增 `src/windows/private/` 私密空间（共同记忆/私人日记/陪伴花园/生活与纪念日，日记与花园消费既有 presenter；记忆概括与今日动向经 scoped 私密空间读取器调用后端现有接口，纪念日无接口时诚实空态），打开期间 ChatPanel 保持挂载（hidden）。原左轨的归档/帮助/群聊/玩耍模式和状态入口统一由 `OtherEntries` 提供，左轨「其他」浮层与偏好「其他」复用，均调用真实原动作。`OtherIcon` 为两处共用的圆框三点图标。
+- Everyday Life 默认界面：Ribbon 为 64px 深森左轨（个人徽标 `src/shared/userEmblem.ts`、无文字分组、点击开合侧栏；徽标右下角红/绿点表示断开/连接，底部桌宠/设置/日夜）；对话副栏默认呈现后端真实今日事件「今天的动向」，「其他 → 陪伴状态」可打开既有状态面板（Design Mod 的 `SidebarCapability` 四能力契约不变）；主视图新增 `src/windows/private/` 私密空间（共同记忆/私人日记/陪伴花园/生活与纪念日，日记与花园消费既有 presenter；记忆概括与今日动向经 scoped 私密空间读取器调用后端现有接口，纪念日无接口时诚实空态），打开期间 ChatPanel 保持挂载（hidden）。原左轨的归档/帮助/群聊和状态入口统一由 `OtherEntries` 提供，左轨「其他」浮层与偏好「其他」复用，均调用真实原动作。`OtherIcon` 为两处共用的圆框三点图标。
 - ActivityWindow 由 `src/main.tsx` 作为 overlay 覆盖；Activity 打开期间 ChatWindow / ChatPanel 保持挂载，WS 订阅不中断。
 - 负责偏好面板内的头像上传/裁剪入口。
 - 世界页角色卡头像同样复用 `AvatarCropper`，选择 PNG / JPEG / WebP 后先裁剪为 256 × 256 PNG，再通过角色头像后端接口上传。
-- Chat 偏好浮层采用五类侧导航：连接与常规、界面与主题、本机授权与感知、语音与桌宠、其他。旧角色与对话、高级设置从「其他」内进入，所有原控件与接口继续复用。`preferencesInfoArchitecture.ts` 登记分类与 section，`deferredPages.ts` 同步按分类预载，切页只挂载当前页。对话顶部由 `ChatHeader` 展示角色名、陪伴短句和原通话动作；状态详情归入其他面板。日夜主题、字体包、字号、透明度、情绪强调和自定义布局仍尊重已保存偏好。`useDialogFocus` 负责两个新模态的焦点约束、Escape 和关闭后焦点归还。DesignModHost 的 `presentersCovered` 与视觉 `isCovered` 独立：私人空间可见时，聊天 Mod、粒子和卫星继续暂停，而日记、花园及状态 presenter 继续供数；Dream、Room/Toy、Studio 与文档隐藏仍按覆盖策略暂停。
+- Chat 偏好浮层采用五类侧导航：连接与常规、界面与主题、本机授权与感知、语音与桌宠、其他。旧角色与对话、高级设置从「其他」内进入，所有原控件与接口继续复用。`preferencesInfoArchitecture.ts` 登记分类与 section，`deferredPages.ts` 同步按分类预载，切页只挂载当前页。对话顶部由 `ChatHeader` 展示角色名与陪伴短句，通话位于输入工具栏；状态详情归入其他面板。日夜主题、字体包、字号、透明度、情绪强调和自定义布局仍尊重已保存偏好。`useDialogFocus` 负责两个新模态的焦点约束、Escape 和关闭后焦点归还。DesignModHost 的 `presentersCovered` 与视觉 `isCovered` 独立：私人空间可见时，聊天 Mod、粒子和卫星继续暂停，而日记、花园及状态 presenter 继续供数；Dream、Room、Studio 与文档隐藏仍按覆盖策略暂停。
 - `LayoutHost` 读取 `src/shared/layout/registry.ts` 的当前 manifest，排布 `ribbon`、`sidebar`、`main` 三个既有 slot：方向、顺序、Ribbon/Sidebar 宽度与 Sidebar 默认显隐均由声明式布局决定；slot 内组件仍由 ChatWindow 创建。Host 根、default shell、LayoutHost、slot 和 ChatPanel 子项都保持 `height: 100%`、`min-height: 0`、`min-width: 0`，避免异步历史内容触发 flex/grid auto minimum size 把底部控件推出 viewport。V2 `mainLayout` 只重排 ChatPanel 内稳定的标题、消息流、输入框区域（`stack` / `workbench` / `hud`），窄于 760px 自动回退纵向 `stack`，内容侧栏仍按原点击展开/收起，窄窗以浮层呈现；布局宽度不超过 640px 时隐藏绿色 Ribbon 导航栏，为主聊天让出完整宽度。恢复宽窗后导航栏自动显示；不改内容侧栏的开合状态，不用圆点标记侧栏已收起。输入区小于 620px 时操作仅显示图标，消息与草稿不重挂载。附件只在加号菜单保留一个「添加文件或图片」选择入口，视频通话在语音输入旁，底栏不预留空状态高度。磁盘布局由 Tauri `list_layouts` / `read_layout_css` 提供，debug 只读 `public/layouts/`，release 只读 `resource_dir/layouts/`；列表和 CSS 使用同一资源根。ChatPanel 为主题 CSS 暴露只读装饰锚点 `data-chat-region="header|transcript|composer"` 和 `data-main-layout`；它们不能改变区域组件或 Grid 结构。`DesignModHost` 在同一个 Chat 编排根旁提供可信 ESM 的 underlay/components/overlay viewport；ChatPanel 只把三块渲染出口 portal 到 Mod 容器，消息、输入、WS/history/TTS 状态仍是一份。Ribbon 的非关键功能区可滚动，桌宠/其他/偏好/日夜切换保留在固定 footer；右下角宿主入口与管理面板转发已移除，builtin-default 恢复仍在偏好「界面」的 Design Mod 设置中。Sidebar 的 `SidebarCapability` 可同时挂载 flow/garden/diary/status 四个真实能力，默认无 Mod 时仍由 `SidebarPanel` 按当前 tab 呈现。背景层及 Dream、Pane、帮助、偏好、Yandere 等应用级 overlay 不属于 slot，继续由 ChatWindow 顶层管理。
 - v2 Design Mod 可在同一包中声明 native Halo/Island。`DesignSatelliteBridge` 仅由主窗口调用 Rust `DesignSatelliteState` 的 ensure/update/visible/destroy commands；satellite 通过 ready/snapshot/command/ack 事件与主窗口通信，不能建立 WS/HTTP/第二份 StateEngine。卫星路由只读取同包 `mod.json`、surface entry/style，以透明 underlay/components/overlay 运行，并按 generation/sequence 丢弃旧快照。bridge 初始 hidden，ready 后首次 snapshot 与 visible/fps 会进入诊断；隐藏时停止 rAF，显示时幂等恢复。Rust 用物理屏幕 px、主窗口 owner 和 move/resize/scale 事件处理负坐标、多显示器与 DPI。`requires` 经 Rust 平台报告和前端能力矩阵评估，不满足时在选择器和 diagnostics 显示 unavailable/partial reason，不创建部分窗口。
 
@@ -189,29 +189,6 @@ v5 Phase 4（2026-12-05）壳层变更：
 
 ---
 
-## ToyWindow（玩耍模式）
-
-文件：`src/windows/toy/`
-
-```
-src/windows/toy/
-├── ToyWindow.tsx            Ribbon + 侧栏 + 聊天页布局；fixed overlay，z-index 110
-├── index.ts
-└── components/
-    ├── ToyRibbon.tsx        返回对话 / 玩耍标识 / 日夜主题切换
-    ├── ToySidebar.tsx       两块只读状态卡：系统状态（Intiface/蓝牙连接 + 连接按钮）+ toy 状态（设备列表），6s 轮询 GET /hardware/devices
-    └── ToyChatPanel.tsx     自包含 append-only 聊天，经 sendChat() 走 /desktop/chat
-```
-
-职责：
-
-- 与 ActivityWindow 同级，由 `main.tsx` 的 `activeWindow` 状态切换挂载，不在 ChatWindow 组件树内；不读写 Chat messages / state / session。
-- 入口受「玩耍模式」开关（`src/shared/playMode.ts`，localStorage `playMode.enabled`，默认关闭）门控：开启后 ChatWindow 订阅的 WS `toy_invite` 才自动开窗，Ribbon 才显示手动入口按钮。
-- 硬件状态经 `src/shared/api/hardware.ts`（`getHardwareDevices` / `connectHardware`）调 Tauri `hardware_get_devices` / `hardware_connect` 代理后端 `/hardware/*`。`connected` 即 Intiface 蓝牙连接状态，`devices` 即 toy 列表。
-- 设备控制（振动等）仍由后端 owner 门控工具在对话里触发，ToyWindow 只做状态显示与聊天。
-
----
-
 ## ActivityWindow（活动空间）
 
 文件：`src/windows/activity/`
@@ -253,7 +230,7 @@ src/windows/toy/
 
 文件：`src/windows/room/`，共享配置与资源接口在 `src/shared/room/`。
 
-- `RoomWindow.tsx` 与 Activity/Toy 同级，是主 view 内的全屏 overlay；顶栏、输入栏、VN 气泡、
+- `RoomWindow.tsx` 与 Activity 同级，是主 view 内的全屏 overlay；顶栏、输入栏、VN 气泡、
   语音输入和挂断控制由窗口层统一编排。
 - `roomSettings.renderMode` 选择互斥的 `ThreeCallStage`（GLB、场景、摆放和自由视角）或
   `Live2DCallStage`；`useVnPresenter` / `turnIngest.ts` 订阅既有 `wsClient` 的流式和最终消息，
@@ -782,7 +759,7 @@ minimize/restore/close; release, multi-DPI and multi-monitor coverage remains
 partial.
 Per-surface frames are batched, stale/oversized frames are dropped, and
 diagnostics are throttled to one-second updates. Hidden, covered, dream,
-activity, toy, room and minimized states stop the rAF/IPC path and resume with
+activity, room and minimized states stop the rAF/IPC path and resume with
 one current snapshot. Avatar HER/YOU loads emit as soon as a usable result is
 available; backgrounds continue at low priority. Prompt-assets requests are
 shared within a WebView and invalidated after mutation.
@@ -944,7 +921,7 @@ Room 通过临时 URL roomToon=1 和 TV v02/v03 白名单进入独立 RoomToonVa
 MainWindowFrame 位于主窗口 RoleRoot 外层；关闭 main 原生 decorations，自绘标题栏按图钉、最小化、最大化/还原、关闭排列。
 原聊天页偏好左侧图钉已移除；WindowPinButton 迁至 shared/window，采用经典斜图钉，读取原生置顶状态、不落盘。
 main capability 仅新增标题栏需要的 start-dragging、minimize、toggle-maximize、close；沿用 set-always-on-top。
-标题栏支持拖动与双击最大化，resize 同步还原图标；内容容器约束 fixed overlay，Room/Toy/Dream/引导和错误页面在标题栏下方。
+标题栏支持拖动与双击最大化，resize 同步还原图标；内容容器约束 fixed overlay，Room/Dream/引导和错误页面在标题栏下方。
 独立 Pet/日记/来电/satellite 保留原窗口装饰；无 REST/WS、后端或手机设置变更，无跨端影响。
 真实 Windows 置顶遮挡、拖动/双击、边缘缩放、Win+方向键贴靠与发行包验收仍 open；自绘最大化按钮未实现原生悬停 Snap Layout 菜单。
 原工单 window-pin-2026-10-13.md 已随 2026-12-02 删除审计移出当前树，git 历史可查。
@@ -984,7 +961,7 @@ PetTextPresentation 仅在 PetStage 子树提供当前段的文本租约；Chara
 
 ## 启动与交互延迟（2026-11-15）
 
-2026-11-27 更新：入口先渲染标题栏；偏好 IPC、AppRoot/Onboarding 代码和本机 token 预查并行，偏好相关组件仍等文件结果及鉴权后挂载。AppRoot.tsx 持有主聊天、Room/Toy 覆盖页与来电事件。设置整体及裁剪代码首次打开时加载，首次打开后保留实例和分类；Ribbon 仍支持意图预载。角色缓存的后端刷新使用动态导入，打断 backend/authGate 循环初始化。最新生产页面数据与 200ms partial 边界见 白屏修复工单。Dream、16 个偏好子页按需加载，Ribbon/分类入口的指针与焦点事件仅预载代码。deferredComponent 使用已就绪模块同步渲染，冷加载通过局部状态显示，避免 Suspense reveal 等待；页面 effect 仍只在实际打开时运行。CSS 消息与主题过渡上限 160ms，沿用原有减少动态效果设置。无跨端影响；浏览器数据和原生 open 见 工单。
+2026-11-27 更新：入口先渲染标题栏；偏好 IPC、AppRoot/Onboarding 代码和本机 token 预查并行，偏好相关组件仍等文件结果及鉴权后挂载。AppRoot.tsx 持有主聊天、Room 覆盖页与来电事件。设置整体及裁剪代码首次打开时加载，首次打开后保留实例和分类；Ribbon 仍支持意图预载。角色缓存的后端刷新使用动态导入，打断 backend/authGate 循环初始化。最新生产页面数据与 200ms partial 边界见 白屏修复工单。Dream、16 个偏好子页按需加载，Ribbon/分类入口的指针与焦点事件仅预载代码。deferredComponent 使用已就绪模块同步渲染，冷加载通过局部状态显示，避免 Suspense reveal 等待；页面 effect 仍只在实际打开时运行。CSS 消息与主题过渡上限 160ms，沿用原有减少动态效果设置。无跨端影响；浏览器数据和原生 open 见 工单。
 
 ## 分阶段启动加载页（2026-11-27）
 
@@ -1022,3 +999,11 @@ DreamTokens.css 只保留梦境页面样式，仍由 DreamWindow 懒加载。原
 此前冷页面入口无样式，显示 16×6px 横杠，悬停预加载才恢复；新浏览器回归覆盖这一加载边界，
 并验证冷刷新、焦点、激活、窄窗滚动恢复、玩耍按钮与两套主题。真实 Windows Tauri 开发窗刷新/上滑正常，
 正式安装包、多显示器及长时运行 observe。无设置、状态、通信或跨端影响。
+
+## 导航提示与作品预览层级
+
+DreamEntryButton 的 hover/focus 提示通过 body portal 定位，避开 Ribbon 滚动容器裁切。
+作品预览 portal 到 main-window-frame__content（无宿主框时回退 body），与 LayoutHost 同层，
+保持标题栏边界并覆盖侧栏拖动分隔线；iframe 继续使用空 sandbox 与 no-referrer。
+今天动向不再渲染底部便签和重复的操作说明，原 flow.now 表面 ID 仅为 Mod 兼容保留，不提供该卡片。
+玩耍模式及其组件、本地开关、入口、专用硬件客户端和两个 IPC 已删除；旧 playMode.enabled 偏好不再读取。

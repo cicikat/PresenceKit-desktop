@@ -1161,7 +1161,7 @@ No new backend or IPC contract, payload, permission, persistence or mobile behav
 MainWindowFrame 位于主窗口 RoleRoot 外层；关闭 main 原生 decorations，自绘标题栏按图钉、最小化、最大化/还原、关闭排列。
 原聊天页偏好左侧图钉已移除；WindowPinButton 迁至 shared/window，采用经典斜图钉，读取原生置顶状态、不落盘。
 main capability 仅新增标题栏需要的 start-dragging、minimize、toggle-maximize、close；沿用 set-always-on-top。
-标题栏支持拖动与双击最大化，resize 同步还原图标；内容容器约束 fixed overlay，Room/Toy/Dream/引导和错误页面在标题栏下方。
+标题栏支持拖动与双击最大化，resize 同步还原图标；内容容器约束 fixed overlay，Room/Dream/引导和错误页面在标题栏下方。
 独立 Pet/日记/来电/satellite 保留原窗口装饰；无 REST/WS、后端或手机设置变更，无跨端影响。
 真实 Windows 置顶遮挡、拖动/双击、边缘缩放、Win+方向键贴靠与发行包验收仍 open；自绘最大化按钮未实现原生悬停 Snap Layout 菜单。
 原工单 window-pin-2026-10-13.md 已随 2026-12-02 删除审计移出当前树，git 历史可查。
@@ -1282,3 +1282,11 @@ src/shared/api/privateSpace.ts 通过 load_private_memories、load_today_moments
 前端从已取得的 Reality grant 传入 owner_id、char_id；invokeGated 冻结 session/connection，返回前再次核对代际。Rust 复用 no_proxy HTTP client、Bearer 与 session_request；记忆响应只投影摘要、ID 与发生时间，情绪及 raw facts 不跨 IPC。角色、部署切换后的旧响应丢弃，断开/缺路由显示独立空态与重试，不回读旧情绪时间线。
 
 原后端能力与设置归属不变，管理面继续提供既有只读记忆观测；手机尚不消费该桌面 UI。本机封面复用 save_avatar/load_avatar/read_avatars_json/write_avatars_json 的形状，仅新增已知 role 与 JSON 槽 private_cover；无 REST/WS 写入、后台服务或 relay 变动。
+
+## 废弃玩耍模式的桌面边界
+
+ToyWindow、ToyChatPanel/ToyRibbon/ToySidebar、本地 playMode 开关及自动开窗订阅已删除。
+玩耍专用 shared/api/hardware.ts、HardwareStatus/Device 类型和 hardware_get_devices / hardware_connect
+Tauri 命令一并删除；后端 /hardware 服务及管理面、受控工具不变。legacy toy_invite 仍作为已知
+action 返回成功 ack，仅执行无副作用的兼容确认，不再发布前端事件；梦境邀请等相邻动作不变。
+手机设置、relay 与消息契约没有改动。

@@ -51,7 +51,6 @@ export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, character
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.2 }}>{t('v5.private.kicker')}</div>
               <div className="serif" style={{ fontSize: 20, fontWeight: 600, margin: '5px 0 4px' }}>{t('v5.private.title')}</div>
-              <div style={{ fontSize: 11, lineHeight: 1.65, color: 'var(--ink-2)' }}>{t('v5.private.description')}</div>
             </div>
             <button type="button" onClick={onToggleNav} title={t('v5.private.collapse')} aria-label={t('v5.private.collapse')} style={{
               width: 26, height: 26, borderRadius: 7, flexShrink: 0,
@@ -59,7 +58,6 @@ export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, character
               color: 'var(--ink-2)', cursor: 'pointer', fontSize: 14, lineHeight: 1, fontFamily: 'inherit',
             }}>«</button>
           </div>
-          <div className="private-nav-group" aria-hidden="true">{t('v5.nav.group.ourLife')}</div>
           <nav className="everyday-private-items">
             {SECTIONS.map(({ key, icon, labelKey }) => {
               const active = section === key;

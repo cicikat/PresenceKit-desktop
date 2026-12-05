@@ -1,8 +1,8 @@
 import { OtherIcon } from '../../../shared/ui/OtherIcon';
 /* ============================================================
  * Ribbon — v5 Everyday Life 左轨（原型 PresenceKit_v5_Everyday_Life.html）
- * 64px 深森轨：个人徽标 / SPACE / OUR LIFE / PLAY 分组 / 底部连接·桌宠·设置·日夜。
- * 旧的十几个混杂图标（日记·状态·归档·花园·群聊·玩耍·帮助）已按工单迁出：
+ * 64px 深森轨：个人徽标与连接圆点 / 无分组图标 / 底部桌宠·设置·日夜。
+ * 旧的十几个混杂图标（日记·状态·归档·花园·群聊·帮助）已按工单迁出：
  * 日记·花园进私密空间，其余无独立位的入口收进偏好设置「其他」。
  * ============================================================ */
 
@@ -16,10 +16,6 @@ import { getDayNight, subscribe as subscribeTheme, toggleDayNight } from '../../
 import { useI18n } from '../../../shared/i18n';
 import { getUserEmblem, setUserEmblemImage, setUserEmblemName, emblemInitial } from '../../../shared/userEmblem';
 import { onUIPrefChange } from '../../../shared/uiPreferences';
-
-function RailLabel({ children }: { children: string }) {
-  return <div className="rail-group-label" aria-hidden="true" style={{ fontSize: 8, letterSpacing: 1.2, color: '#8fa092', margin: '8px 0 2px', fontFamily: 'var(--font-sans)' }}>{children}</div>;
-}
 
 function StudioGlyph() {
   return (
@@ -154,8 +150,7 @@ export function Ribbon({
     : connState === 'connecting' ? t('v5.conn.connecting')
       : connState === 'auth-failed' ? t('v5.conn.authFailed')
         : t('v5.conn.disconnected');
-  const connColor = connState === 'connected' ? '#8fce7e'
-    : connState === 'connecting' ? 'var(--status-connecting)' : 'var(--status-error)';
+  const connColor = connState === 'connected' ? '#8fce7e' : '#d66b65';
 
   return (
     <div className="chat-ribbon" style={{
@@ -175,14 +170,14 @@ export function Ribbon({
         backgroundSize: 'cover', backgroundPosition: 'center',
         color: '#293b2f', display: 'grid', placeItems: 'center',
         fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 17,
-        cursor: 'pointer', padding: 0, marginBottom: 8, overflow: 'hidden',
+        cursor: 'pointer', padding: 0, marginBottom: 8, position: 'relative',
       }}>
         {emblem.imageDataUrl ? '' : emblemInitial(emblem.name)}
+        <span className="emblem-connection" role="status" aria-label={connLabel} title={connLabel} style={{ position: 'absolute', right: -2, bottom: -2, width: 7, height: 7, border: '2px solid var(--forest)', borderRadius: '50%', background: connColor }} />
       </button>
       {emblemOpen && <EmblemEditor onClose={() => setEmblemOpen(false)} />}
 
       <div className="chat-ribbon__scroll">
-      <RailLabel>{t('v5.nav.group.space')}</RailLabel>
       <RailBtn label={t('v5.nav.chatToggle')} active={view === 'chat' && !activityActive} onClick={onChatOpen}>
         <Icon name="chat" size={18} strokeWidth={1.6} />
       </RailBtn>
@@ -190,12 +185,10 @@ export function Ribbon({
         <StudioGlyph />
       </RailBtn>
 
-      <RailLabel>{t('v5.nav.group.ourLife')}</RailLabel>
       <RailBtn label={t('v5.nav.privateToggle')} active={view === 'private'} onClick={onPrivateOpen}>
         <HomeGlyph />
       </RailBtn>
 
-      <RailLabel>{t('v5.nav.group.play')}</RailLabel>
       <RailBtn label={t('v5.nav.activity')} active={activityActive} onClick={onActivityOpen} onIntent={onActivityIntent}>
         <Icon name="grid2" size={18} strokeWidth={1.6} />
       </RailBtn>
@@ -207,10 +200,6 @@ export function Ribbon({
 
       <div className="chat-ribbon__footer">
 
-      <div className="rail-conn" role="status" aria-label={connLabel} title={connLabel} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: '#93a695', marginBottom: 4 }}>
-        <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: connColor }} />
-        <span className="rail-conn-label">{connLabel}</span>
-      </div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         <RailBtn label={petError ? t('pet.retry') : t('v5.nav.pet')} active={petVisible} onClick={petError ? onPetRetry : onPetToggle}>
           {petBusy ? <span aria-hidden="true">...</span> : <Icon name="pet" size={18} strokeWidth={1.6} />}

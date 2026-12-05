@@ -146,7 +146,7 @@ export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFont
       {/* MESSAGES */}
       {designRegion('chat.transcript', <ChatMessageList {...{ artifactNotice, avatars, chatOpacity, chatRequests, currentHue, engine, fontSizes, herDataUrl, hidden, historyRetryCountdown, historyStatus, init, isHud, isLoadingMore, loadMore, loadMoreError, loading, messages, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, youDataUrl, youVisible }} />)}
 
-      {artifactPreview && (
+      {artifactPreview && createPortal(
         <div
           role="dialog"
           aria-modal="true"
@@ -180,8 +180,8 @@ export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFont
               style={{ width: '100%', flex: 1, minHeight: 0, border: 'none', background: '#fff' }}
             />
           </div>
-        </div>
-      )}
+        </div>,
+        rootRef.current?.closest('.main-window-frame__content') ?? document.body)}
 
       {/* 气泡右键菜单：cc-tasks/36，全局单例，onMouseDown stopPropagation 避免点击项时被外部关闭逻辑抢先卸载 */}
       {ctxMenu && (

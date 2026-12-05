@@ -5,10 +5,9 @@ import { useI18n } from '../../../shared/i18n';
 import { OtherEntries, type OtherAction } from './OtherEntries';
 import { useDialogFocus } from '../../../shared/ui/useDialogFocus';
 
-export function OtherPanel({ onClose, onAction, playModeEnabled }: {
+export function OtherPanel({ onClose, onAction }: {
   onClose: () => void;
   onAction: (action: OtherAction) => void;
-  playModeEnabled: boolean;
 }) {
   const { t } = useI18n();
   const root = useRef<HTMLElement>(null);
@@ -17,8 +16,7 @@ export function OtherPanel({ onClose, onAction, playModeEnabled }: {
     <section ref={root} className="everyday-other-panel" role="dialog" aria-modal="true" aria-label={t('settings.category.other')} onClick={e => e.stopPropagation()}>
       <header><OtherIcon /><h2>{t('settings.category.other')}</h2>
         <button type="button" autoFocus onClick={onClose} aria-label={t('chat.control.close')}>×</button></header>
-      <p>{t('v5.other.description')}</p>
-      <OtherEntries onAction={onAction} playModeEnabled={playModeEnabled} />
+      <OtherEntries onAction={onAction} />
     </section>
   </div>, document.body);
 }

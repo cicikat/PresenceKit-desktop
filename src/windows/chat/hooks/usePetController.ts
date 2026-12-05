@@ -5,13 +5,12 @@ import { loadPetMouseSettings, savePetMouseSettings, subscribePetMouseSettings, 
 import { loadPetVisualStyle, savePetVisualStyle, subscribePetVisualStyle, type PetVisualStyle } from '../../../shared/pet/petVisualStyle';
 import { loadPetRoamSettings, savePetRoamSettings, subscribePetRoamSettings } from '../../../shared/pet/petRoamSettings';
 import { loadPetRippleSettings, savePetRippleSettings, subscribePetRippleSettings } from '../../../shared/pet/petRippleSettings';
-import { isPlayModeEnabled, setPlayModeEnabled } from '../../../shared/playMode';
 import { getUIPref, setUIPref } from '../../../shared/uiPreferences';
 import { wsClient } from '../../../shared/api/ws';
 import { isSingleRealityMessage, isSingleRealityStream } from '../../../shared/api/realityMessageScope';
 import { getActiveCharacterInfo, subscribeActiveCharacter } from '../../../shared/activeCharacter';
 
-export function usePetController(engine: StateEngine, onToyOpen?: () => void) {
+export function usePetController(engine: StateEngine) {
   const [petVisible, setPetVisible] = useState(false);
   const [petBusy, setPetBusy] = useState(false);
   const [petError, setPetError] = useState<string | null>(null);
@@ -21,7 +20,6 @@ export function usePetController(engine: StateEngine, onToyOpen?: () => void) {
   const [petVisualStyle, setPetVisualStyle] = useState<PetVisualStyle>(() => loadPetVisualStyle());
   const [model3dZoom, setModel3dZoom] = useState(() => getUIPref('pet.model3d.zoom', 1));
   const [live2dZoom, setLive2dZoom] = useState(() => getUIPref('pet.live2d.zoom', 1));
-  const [playModeEnabled, setPlayModeEnabledState] = useState(() => isPlayModeEnabled());
   const [petRoamEnabled, setPetRoamEnabled] = useState(() => loadPetRoamSettings().enabled);
   const [petRippleEnabled, setPetRippleEnabled] = useState(() => loadPetRippleSettings().enabled);
 
@@ -83,10 +81,6 @@ export function usePetController(engine: StateEngine, onToyOpen?: () => void) {
     return () => offs.forEach(off => off());
   }, []);
 
-  useEffect(() => wsClient.on('toy_invite', () => {
-    if (isPlayModeEnabled()) onToyOpen?.();
-  }), [onToyOpen]);
-
   const setPetVisibility = useCallback((next: boolean) => {
     if (petOperationRef.current) return petOperationRef.current;
     const generation = ++petGenerationRef.current;
@@ -136,18 +130,12 @@ export function usePetController(engine: StateEngine, onToyOpen?: () => void) {
     void emitPetPrefs({ live2dZoom: clamped });
   }, []);
 
-  const togglePlayMode = useCallback(() => {
-    const next = !playModeEnabled;
-    setPlayModeEnabled(next);
-    setPlayModeEnabledState(next);
-  }, [playModeEnabled]);
-
   const togglePetRoam = useCallback(() => savePetRoamSettings({ enabled: !petRoamEnabled }), [petRoamEnabled]);
   const togglePetRipple = useCallback(() => savePetRippleSettings({ enabled: !petRippleEnabled }), [petRippleEnabled]);
 
   return {
-    petVisible, petBusy, petError, petMouseSettings, petVisualStyle, model3dZoom, live2dZoom, playModeEnabled,
+    petVisible, petBusy, petError, petMouseSettings, petVisualStyle, model3dZoom, live2dZoom,
     petRoamEnabled, petRippleEnabled, togglePet, updatePetMouseSettings, updatePetVisualStyle,
-    updateModel3dZoom, updateLive2dZoom, togglePlayMode, togglePetRoam, togglePetRipple, retryPet,
+    updateModel3dZoom, updateLive2dZoom, togglePetRoam, togglePetRipple, retryPet,
   };
 }

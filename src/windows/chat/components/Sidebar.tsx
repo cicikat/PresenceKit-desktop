@@ -82,9 +82,6 @@ export function SidebarCapability({ presenters, sidebarRectRef, tab, onClose, sh
           <div className="serif" style={{ fontSize: chatThemeFontSize(20), fontWeight: 600, color: 'var(--ink)', margin: '5px 0 4px' }}>
             {t(effectiveTab === 'status' ? 'v5.other.status' : 'v5.flow.title')}
           </div>
-          <div style={{ fontSize: chatThemeFontSize(11), lineHeight: 1.65, color: 'var(--ink-2)' }}>
-            {t(effectiveTab === 'status' ? 'v5.other.statusHint' : 'v5.flow.description')}
-          </div>
         </div>
         <button type="button" onClick={onClose} title={t('v5.flow.collapse')} aria-label={t('v5.flow.collapse')} style={{
           width: 26, height: 26, borderRadius: 7, flexShrink: 0,
