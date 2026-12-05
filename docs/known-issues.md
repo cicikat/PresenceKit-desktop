@@ -146,7 +146,7 @@ Upgrade、握手、持续心跳和主动消息验收仍 observe，详见 `../cc-
 
 ## Live2D 实际播音口型（2026-10-25，current / observe）
 
-current：修复输出分析未绑定、Pet 误消费麦克风和 getTalking=false。生产 Pet/Room 的 HTMLAudio/WebAudio 验证覆盖静音、实际输出口型、分析不可用降级、暂停/重播/结束/卸载与 Idle 回归；原生动作的淡出按实际稳定状态验收。跨窗播音状态沿用已有行为事件，跨窗无音量样本时使用备用口型。真实 Windows/Tauri、用户 TTS 与设备仍 observe；见 [播音说明](live2d-playback.md)。剩余 HLR 模型与配饰未因本修复自动恢复。
+current：修复输出分析未绑定、Pet 误消费麦克风和 getTalking=false。生产 Pet/Room 的 HTMLAudio/WebAudio 验证覆盖静音、实际输出口型、分析不可用降级、暂停/重播/结束/卸载与 Idle 回归；原生动作的淡出按实际稳定状态验收。跨窗播音状态沿用已有行为事件，跨窗无音量样本时使用备用口型。2026-12-05 解除说话对原生动作通道的自动抢占，播音期间 Idle 与表情独立运行；真实模型连续播音、情绪叠加和显式手势的 Windows/Tauri 验收仍 open。真实 Windows/Tauri、用户 TTS 与设备仍 observe；见 [播音说明](live2d-playback.md)。剩余 HLR 模型与配饰未因本修复自动恢复。
 
 ## HLR Live2D 导入（2026-10-17，partial）
 

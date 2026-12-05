@@ -75,3 +75,12 @@ export function protectedParameters(profile: ModelProfile | null, motion: string
   return new Set([...(motion ? profile.motionParameters[motion] ?? [] : []),
     ...(expression ? profile.expressionParameters[expression] ?? [] : [])]);
 }
+
+/** Only explicit body cues claim the native motion lane; speech owns lipsync independently. */
+export function directiveAction(profile: ModelProfile | null, directive: {
+  gesture?: string | null; posture?: string | null; speaking?: boolean | null;
+} | null): string | null {
+  if (directive?.gesture && profile?.actions[directive.gesture]) return directive.gesture;
+  if (directive?.posture && profile?.actions[directive.posture]) return directive.posture;
+  return null;
+}

@@ -936,7 +936,7 @@ main capability 仅新增标题栏需要的 start-dragging、minimize、toggle-m
 
 ## Live2D 原生表情与动作预览（2026-10-17）
 
-Live2D 编辑模式除调色外，增加 `Live2DPerformancePanel`，复用现有面板控件样式。窗口内 `stageControls` 提供当前模型原生表情/动作列表、播放、停止；关闭面板恢复自动表现。档案与动作状态仅在渲染实例内存在，不新增全局偏好或后端业务状态。资产转换、原生参数所有权和真实验收边界见 [导入说明](live2d-resource-import.md)。
+Live2D 编辑模式除调色外，增加 `Live2DPerformancePanel`，复用现有面板控件样式。共享 `useLive2DStage` 的说话状态仅驱动嘴型，不接管身体动作通道；Idle 与独立表情持续运行，显式手势/姿态仍按原优先级播放。窗口内 `stageControls` 提供当前模型原生表情/动作列表、播放、停止；关闭面板恢复自动表现。档案与动作状态仅在渲染实例内存在，不新增全局偏好或后端业务状态。资产转换、原生参数所有权和真实验收边界见 [导入说明](live2d-resource-import.md)。
 
 ## Live2D 清晰度、背景与摆放（2026-10-24）
 

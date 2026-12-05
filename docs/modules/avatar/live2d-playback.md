@@ -4,7 +4,7 @@
 
 播放器现在创建 Audio 时绑定独立分析图；playing 后采样实际输出 RMS，暂停、结束、错误、卸载取消采样并释放。重播复用同一媒体源，AudioContext 恢复失败时不把元素路由进不可用的分析图。浏览器 StrictMode 探测不会误取消播放。voice-volume 仅为本窗口短期展示事件，增加 available/playbackId，用于区分有效静音与分析缺失、隔离旧播放器释放。
 
-Pet Live2D 使用已有 CharacterBehaviorState 的角色范围、msg_id、audio-start/audio-end 和正文生命周期；不再用麦克风驱动嘴。Room 与 Pet 共用输出音量读取，250ms 过期后只在确有说话状态时使用既有备用口型。有效静音保持闭嘴，缺分析不会伪装成静音。主窗口音频的跨窗播音状态沿用 character://behavior；音量数值保持本窗口，跨窗使用备用口型，不新增每帧 IPC。原生动作参数保护、优先级、淡出和 Idle 回归保留。
+Pet Live2D 使用已有 CharacterBehaviorState 的角色范围、msg_id、audio-start/audio-end 和正文生命周期；不再用麦克风驱动嘴。Room 与 Pet 共用输出音量读取，250ms 过期后只在确有说话状态时使用既有备用口型。有效静音保持闭嘴，缺分析不会伪装成静音。主窗口音频的跨窗播音状态沿用 character://behavior；音量数值保持本窗口，跨窗使用备用口型，不新增每帧 IPC。说话状态只驱动口型，不自动选择档案中的 speaking 动作，因此原生 Idle 微动持续运行。身体动作仅由显式 gesture/posture、触摸或手动预览接管，表情独立叠加；speaking 动作仍可手动预览。原生动作参数保护、优先级、淡出和 Idle 回归保留。
 
 三面闭环：管理面沿用 desktop TTS、各场景 auto-play 和 performance_mapping；无新设置、effective state、持久化记录或观测端点。既有合成请求的鉴权、scene、队列/跨窗播放租约和角色/msg_id 保持。Flutter/Android 的独立播放与 mobile channel/ack/TTL 不变；3D 继续消费原行为事件，粒子继续消费麦克风。没有修改后端或手机代码，无跨端业务合同影响。
 

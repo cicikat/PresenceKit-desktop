@@ -14,7 +14,7 @@ import {
   type Live2DSettings,
 } from './live2dSettings';
 import { MOOD_TO_EXPRESSION, MOOD_PARAMS, matchExpressionName } from './live2dExpressions';
-import { availableProfile, expressionFor, findNativeMotion, listNativeMotions, protectedParameters, readModelProfile, type ModelProfile } from './modelProfile';
+import { availableProfile, directiveAction, expressionFor, findNativeMotion, listNativeMotions, protectedParameters, readModelProfile, type ModelProfile } from './modelProfile';
 import { NativeMotionPlayer } from './nativeMotionPlayer';
 import { attachDrawableVisibility } from './drawableVisibility';
 import { registerStageControls } from './stageControls';
@@ -509,16 +509,12 @@ export function useLive2DStage(
       if (now - lastVoiceAt < 180) speaking = true;
       nativePlayer?.tick(now);
       if (now >= manualUntil) {
-        const gesture = directive?.gesture;
-        const actionName = gesture && profile?.actions[gesture] ? gesture
-          : directive?.posture && profile?.actions[directive.posture] ? directive.posture
-          : speaking && profile?.actions.speaking ? 'speaking' : null;
-        const key = actionName === 'speaking' ? 'speaking'
-          : actionName && directive ? `${directive.origin}:${directive.receivedAt}:${actionName}` : null;
+        const actionName = directiveAction(profile, directive);
+        const key = actionName && directive ? `${directive.origin}:${directive.receivedAt}:${actionName}` : null;
         if (key !== lastDirectiveKey) {
           lastDirectiveKey = key;
           nativePlayer?.request(actionName ? profile!.actions[actionName] : null, key,
-            actionName !== 'speaking' && directive ? directive.receivedAt + directive.ttl_ms : Infinity);
+            directive ? directive.receivedAt + directive.ttl_ms : Infinity);
         }
       }
       protectedIds = protectedParameters(profile, activeNativeFile ?? nativePlayer?.currentFile ?? null, activeExpression);

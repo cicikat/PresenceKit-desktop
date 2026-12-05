@@ -118,6 +118,8 @@ Rust 根据 manifest 和主窗计算 native bounds；公开 updateBounds 兼容�
 
 ## 子系统细节文档
 
+共享 Live2D 驱动将说话口型与原生身体动作、表情分离，播音不自动抢占 Idle。
+
 Room 屏幕/音频所有权、角色动作帧生命周期、Avatar 共享动作库、Live2D 资源与摆放、桌宠气泡等子系统细节不在本总览展开，见 docs/modules/room/、docs/modules/avatar/、docs/modules/pet/ 与 docs/frontend-structure.md 对应章节。
 
 ## Windows Computer Use（301）
