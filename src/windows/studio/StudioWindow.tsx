@@ -42,14 +42,13 @@ async function openDiaryDetail(date: string): Promise<void> {
   }
 }
 
-export function StudioWindow({ onAskBuild }: { onAskBuild: () => void }) {
+export function StudioWindow({ onAskBuild, navOpen, onToggleNav }: { onAskBuild: () => void; navOpen: boolean; onToggleNav: () => void }) {
   const { t } = useI18n();
   const [viewState, setViewState] = useState<ViewState>('loading');
   const [view, setView] = useState<StudioView>('space');
   const [spaces, setSpaces] = useState<StudioSpace[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(() => getUIPref<string | null>('studio.selectedSpaceId', null));
   const [detail, setDetail] = useState<StudioSpace | null>(null);
-  const [navOpen, setNavOpen] = useState(() => getUIPref('studio.navOpen', true));
   const [pickOpen, setPickOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -124,14 +123,6 @@ export function StudioWindow({ onAskBuild }: { onAskBuild: () => void }) {
   }, [library, libraryLoading]);
 
   useEffect(() => { if (view === 'library') void ensureLibrary(); }, [view, ensureLibrary]);
-
-  const toggleNav = useCallback(() => {
-    setNavOpen(open => {
-      const next = !open;
-      setUIPref('studio.navOpen', next);
-      return next;
-    });
-  }, []);
 
   const selectSpace = (spaceId: string) => {
     setSelectedId(spaceId);
@@ -249,7 +240,7 @@ export function StudioWindow({ onAskBuild }: { onAskBuild: () => void }) {
               <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.2 }}>{t('v5.studio.kicker')}</div>
               <div className="serif" style={{ fontSize: 20, fontWeight: 600, margin: '5px 0 4px' }}>{t('v5.studio.title')}</div>
             </div>
-            <button type="button" onClick={toggleNav} title={t('v5.studio.collapse')} aria-label={t('v5.studio.collapse')} style={{
+            <button type="button" onClick={onToggleNav} title={t('v5.studio.collapse')} aria-label={t('v5.studio.collapse')} style={{
               width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: 'transparent',
               border: '1px solid var(--paper-edge)', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 14, lineHeight: 1, fontFamily: 'inherit',
             }}>«</button>
@@ -295,7 +286,7 @@ export function StudioWindow({ onAskBuild }: { onAskBuild: () => void }) {
       <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--paper)', position: 'relative' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '18px 26px 14px', borderBottom: '1px solid var(--paper-edge)' }}>
           {!navOpen && (
-            <button type="button" onClick={toggleNav} title={t('v5.studio.expand')} aria-label={t('v5.studio.expand')} style={{
+            <button type="button" onClick={onToggleNav} title={t('v5.studio.expand')} aria-label={t('v5.studio.expand')} style={{
               width: 28, height: 28, borderRadius: 8, background: 'var(--paper-2)', border: '1px solid var(--paper-edge)',
               color: 'var(--ink-2)', cursor: 'pointer', fontSize: 14, lineHeight: 1, fontFamily: 'inherit',
             }}>▸</button>
