@@ -195,6 +195,7 @@ export function Ribbon({
       <div onPointerEnter={onDreamIntent} onFocus={onDreamIntent} onPointerDown={onDreamIntent}>
         <DreamEntryButton active={dreamWindowOpen} onToggle={onDreamToggle} />
       </div>
+      <RailBtn label={t('settings.category.other')} active={otherOpen} onClick={onOtherOpen}><OtherIcon /></RailBtn>
 
       </div>
 
@@ -204,7 +205,6 @@ export function Ribbon({
         <RailBtn label={petError ? t('pet.retry') : t('v5.nav.pet')} active={petVisible} onClick={petError ? onPetRetry : onPetToggle}>
           {petBusy ? <span aria-hidden="true">...</span> : <Icon name="pet" size={18} strokeWidth={1.6} />}
         </RailBtn>
-        <RailBtn label={t('settings.category.other')} active={otherOpen} onClick={onOtherOpen}><OtherIcon /></RailBtn>
         <RailBtn label={t('v5.nav.settings')} active={false} onClick={onOpenPrefs} onIntent={onPrefsIntent}>
           <Icon name="settings" size={18} strokeWidth={1.6} />
         </RailBtn>

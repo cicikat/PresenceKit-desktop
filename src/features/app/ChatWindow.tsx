@@ -126,6 +126,14 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
     });
   }, [mainView, navigation]);
 
+  const toggleStudioNav = useCallback(() => {
+    setStudioNavOpen(open => {
+      const next = !open;
+      setUIPref('studio.navOpen', next);
+      return next;
+    });
+  }, []);
+
   const handleStudioOpen = useCallback(() => {
     warmStudio();
     if (mainView !== 'studio') {
@@ -134,12 +142,8 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
       navigation.setGroupView(null);
       return;
     }
-    setStudioNavOpen(open => {
-      const next = !open;
-      setUIPref('studio.navOpen', next);
-      return next;
-    });
-  }, [mainView, navigation]);
+    toggleStudioNav();
+  }, [mainView, navigation, toggleStudioNav]);
 
   const togglePrivateNav = useCallback(() => {
     setPrivateNavOpen(open => {
@@ -361,7 +365,7 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
             {mainView === 'private' ? (
               <Suspense fallback={<LoadingSurface />}><PrivateSpaceWindow presenters={presenters} navOpen={privateNavOpen} onToggleNav={togglePrivateNav} characterAvatarDataUrl={characterAvatarDataUrl} /></Suspense>
             ) : mainView === 'studio' ? (
-              <Suspense fallback={<LoadingSurface />}><StudioWindow onAskBuild={() => { setMainView('chat'); setActivityOpen(false); navigation.setGroupView(null); }} /></Suspense>
+              <Suspense fallback={<LoadingSurface />}><StudioWindow navOpen={studioNavOpen} onToggleNav={toggleStudioNav} onAskBuild={() => { setMainView('chat'); setActivityOpen(false); navigation.setGroupView(null); }} /></Suspense>
             ) : activityOpen ? (
               <Suspense fallback={<LoadingSurface />}><ActivityWindow onClose={() => setActivityOpen(false)} /></Suspense>
             ) : navigation.groupView === null ? (
