@@ -80,7 +80,7 @@ src/windows/chat/
 
 - 创建并持有单个 `StateEngine`。
 - 创建并持有 `ToolStatusOverlayController`：订阅 WS `tool_status`，只向 Sidebar NOW 传递内存瞬态覆盖值，不改写 `StateEngine` 或本地偏好。
-- 管理 UI 状态：主题、侧栏开关、侧栏 tab、侧栏宽度、可信设计 Mod、帮助面板、偏好面板、桌宠开关。侧栏 tab 使用 `chat.sidebarTab` 全局持久化；开关使用 `chat.sidebarOpen.<layoutId>` 按布局持久化，尚无用户偏好时才回退布局 manifest 的默认显隐；设计 Mod 使用 `chat.designMod`。
+- 管理 UI 状态：主题、侧栏开关、侧栏 tab、侧栏宽度、可信设计 Mod、帮助面板、偏好面板、桌宠开关。侧栏 tab 使用 `chat.sidebarTab` 全局持久化；开关使用 `chat.sidebarOpen.<layoutId>` 按布局持久化，尚无用户偏好时才回退布局 manifest 的默认显隐。从私密空间、创作空间、活动或群聊返回对话时保留开合状态与当前 tab；仅在对话页再次点击对话图标时切换开合，显式打开陪伴状态仍可展开对应面板；设计 Mod 使用 `chat.designMod`。
 - 管理 Dream UI v2 preview 的本地状态：Ribbon 入口打开 overlay，Esc / WAKE 关闭并显示 afterglow。
 - 订阅 WS `dream_invite` UI 事件；收到角色邀请时清除 afterglow 并打开 Dream overlay。
 - 布局三列：Ribbon、Sidebar、ChatPanel。

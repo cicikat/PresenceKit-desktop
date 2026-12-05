@@ -104,7 +104,6 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
       setMainView('chat');
       setActivityOpen(false);
       navigation.setGroupView(null);
-      if (!appearanceController.sidebarOpen) appearanceController.onSidebarTab('flow');
       return;
     }
     if (appearanceController.sidebarOpen) appearanceController.closeSidebar();
