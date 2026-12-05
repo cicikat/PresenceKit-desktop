@@ -5,344 +5,26 @@ import { WorkspaceBackButton } from '../../../shared/ui/WorkspaceBackButton';
  * replaceStreamingBubbleWithParts），差异仅在 speakerId 维度。
  * ============================================================ */
 
-import { useState, useEffect, useRef, useCallback, memo } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { getClientConfig } from '../../../shared/api/config';
 import { wsClient } from '../../../shared/api/ws';
 import { notifyOnMessage } from '../../../shared/api/notify';
-import { getGroup, groupSend, getCharacterAvatar, getPromptAssets, patchGroupRoster, patchGroupSettings } from '../../../shared/api/backend';
-import { TypingDots } from '../../../shared/ui/TypingDots';
-import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
-import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
+import { getGroup, groupSend, getCharacterAvatar } from '../../../shared/api/backend';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
-import type { GroupDetail, PromptAssetCharacter } from '../../../shared/api/types';
+import type { GroupDetail } from '../../../shared/api/types';
 import { dreamGroupGetState } from '../../../shared/api/dream';
 import { useI18n } from '../../../shared/i18n';
 import { GROUP_DREAM_ROUND_RECOVERY_DELAY_MS } from '../../../shared/dream/groupRoundRecovery';
+import { splitReplyParagraphs } from '../replyParagraphs';
+import { hasRegisteredMessage, setBoundedMapEntry } from '../correlation';
+import { nextStreamParts, speakerLabelIds } from '../groupChat';
+import { GroupSettingsPanel } from './GroupSettingsPanel';
+import { CharAvatar, GroupBubble, type ChatMsg, type RosterEntry } from './GroupMessageBubble';
 
 // ── Helpers (mirrors ChatPanel) ───────────────────────────────────────────────
 
-function splitReply(text: string): string[] {
-  return text.split(/\n+/).map(s => s.trim()).filter(s => s.length > 0);
-}
-
 let _idCounter = 0;
 function newId() { return `gc-${Date.now()}-${++_idCounter}`; }
-
-function setBoundedMapEntry<K, V>(map: Map<K, V>, key: K, value: V, maxSize: number) {
-  map.delete(key);
-  map.set(key, value);
-  while (map.size > maxSize) {
-    const oldest = map.keys().next().value as K | undefined;
-    if (oldest === undefined) break;
-    map.delete(oldest);
-  }
-}
-
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-interface ChatMsg {
-  id: string;
-  role: 'user' | 'assistant' | 'system';
-  text: string;
-  time: number;
-  speakerId?: string; // char_id; absent = owner (right bubble)
-  wsMsgId?: string;
-  isStreaming?: boolean;
-  streamingDone?: boolean;
-}
-
-interface RosterEntry {
-  label: string;
-  avatarDataUrl: string | null;
-}
-
-// ── Streaming content renderer ────────────────────────────────────────────────
-
-function renderStreamingContent(text: string, isDone: boolean) {
-  if (!text) return isDone ? null : <TypingDots color="var(--ink-3)" />;
-  return (
-    <>
-      {renderInlineStyled(normalizeChatDisplayText(text))}
-      {!isDone && (
-        <span style={{ opacity: 0.6, animation: 'streaming-cursor-blink 0.8s step-end infinite' }}>▌</span>
-      )}
-    </>
-  );
-}
-
-// ── Avatar placeholder ────────────────────────────────────────────────────────
-
-function CharAvatar({ entry, size = 32 }: { entry: RosterEntry | undefined; size?: number }) {
-  if (entry?.avatarDataUrl) {
-    return (
-      <img
-        src={entry.avatarDataUrl}
-        style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-      />
-    );
-  }
-  const initial = (entry?.label ?? '?')[0].toUpperCase();
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'oklch(0.85 0.07 210)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: size * 0.44, fontWeight: 600,
-      color: 'oklch(0.28 0.09 210)',
-      fontFamily: 'var(--font-serif)',
-    }}>
-      {initial}
-    </div>
-  );
-}
-
-// ── Group Settings Panel ──────────────────────────────────────────────────────
-
-function GroupSettingsPanel({
-  groupId,
-  detail,
-  onClose,
-  onSaved,
-}: {
-  groupId: string;
-  detail: GroupDetail;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [characters, setCharacters] = useState<PromptAssetCharacter[]>([]);
-  const [charsLoading, setCharsLoading] = useState(true);
-  const [roster, setRoster] = useState<string[]>(() => detail.roster.map(m => m.char_id));
-  const [minR, setMinR] = useState(detail.settings.min_responders);
-  const [maxR, setMaxR] = useState(detail.settings.max_responders);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    getPromptAssets().then(a => setCharacters(a.characters)).catch(() => setCharacters([])).finally(() => setCharsLoading(false));
-  }, []);
-
-  const toggleMember = (id: string) =>
-    setRoster(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-
-  const effectiveMax = Math.min(Math.max(minR, maxR), Math.max(1, roster.length));
-  const rosterLimit = Math.min(Math.max(1, roster.length), 6);
-
-  const handleSave = async () => {
-    if (roster.length < 1) { setError('至少保留 1 位成员'); return; }
-    setSaving(true);
-    setError(null);
-    try {
-      const origRoster = detail.roster.map(m => m.char_id);
-      const rosterChanged = JSON.stringify([...roster].sort()) !== JSON.stringify([...origRoster].sort());
-      const settingsChanged = minR !== detail.settings.min_responders || effectiveMax !== detail.settings.max_responders;
-
-      if (rosterChanged) await patchGroupRoster(groupId, roster);
-      if (settingsChanged) await patchGroupSettings(groupId, { min_responders: minR, max_responders: effectiveMax });
-
-      onSaved();
-    } catch (err) {
-      setError(`保存失败：${String(err)}`);
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div style={{
-      position: 'absolute', inset: 0, zIndex: 10,
-      background: 'var(--paper)',
-      display: 'flex', flexDirection: 'column',
-    }}>
-      {/* Header */}
-      <div className="workspace-toolbar">
-        <button
-          onClick={onClose}
-          style={{
-            background: 'transparent', border: 'none', cursor: 'pointer',
-            color: 'var(--ink-3)', fontSize: 20, padding: '0 4px', lineHeight: 1,
-            display: 'flex', alignItems: 'center',
-          }}
-        >‹</button>
-        <div className="serif" style={{ flex: 1, fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>群设置</div>
-        <div className="mono" style={{ fontSize: chatThemeFontSize(9), color: 'var(--ink-3)', letterSpacing: 1.3 }}>GROUP SETTINGS</div>
-      </div>
-
-      {/* Body */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'grid', gap: 20, alignContent: 'start' }}>
-        {/* Member management */}
-        <div>
-          <div style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink)', marginBottom: 2 }}>成员管理</div>
-          <div className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--ink-3)', letterSpacing: 1.1, marginBottom: 10 }}>
-            已选 {roster.length} 位 · 至少保留 1 位
-          </div>
-          {charsLoading ? (
-            <div className="mono" style={{ color: 'var(--ink-4)', fontSize: 11, letterSpacing: 1.2 }}>正在读取角色列表…</div>
-          ) : characters.length === 0 ? (
-            <div className="serif" style={{ color: 'var(--ink-3)', fontSize: 13, fontStyle: 'italic' }}>暂无可用角色</div>
-          ) : (
-            <div style={{ display: 'grid', gap: 6 }}>
-              {characters.map(c => (
-                <label
-                  key={c.id}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 10,
-                    padding: '7px 10px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: `1px solid ${roster.includes(c.id) ? 'oklch(0.55 0.13 210)' : 'var(--paper-edge)'}`,
-                    background: roster.includes(c.id) ? 'oklch(0.95 0.04 210 / 0.4)' : 'var(--paper-2)',
-                    cursor: 'pointer', transition: 'all 0.12s',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={roster.includes(c.id)}
-                    onChange={() => toggleMember(c.id)}
-                    style={{ accentColor: 'oklch(0.55 0.13 210)', width: 14, height: 14 }}
-                  />
-                  <span style={{ flex: 1, fontSize: 13, color: 'var(--ink-2)', fontFamily: 'var(--font-serif)' }}>{c.label}</span>
-                  <span className="mono" style={{ fontSize: chatThemeFontSize(9), color: 'var(--ink-4)', letterSpacing: 0.8 }}>{c.id}</span>
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* N/M sliders */}
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink)' }}>回应人数</div>
-          <div>
-            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)', marginBottom: 6 }}>
-              N 最少 <span className="mono" style={{ fontWeight: 700, color: 'oklch(0.50 0.13 210)' }}>{minR}</span>
-            </div>
-            <input
-              type="range" min={1} max={rosterLimit} value={minR}
-              onChange={e => { const v = Number(e.target.value); setMinR(v); if (maxR < v) setMaxR(v); }}
-              style={{ width: '100%' }}
-            />
-          </div>
-          <div>
-            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)', marginBottom: 6 }}>
-              M 最多 <span className="mono" style={{ fontWeight: 700, color: 'oklch(0.50 0.13 210)' }}>{effectiveMax}</span>
-            </div>
-            <input
-              type="range" min={minR} max={rosterLimit} value={effectiveMax}
-              onChange={e => setMaxR(Number(e.target.value))}
-              style={{ width: '100%' }}
-            />
-          </div>
-          <div className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--ink-3)', letterSpacing: 0.8 }}>
-            每轮 {minR}–{effectiveMax} 位成员回应
-          </div>
-        </div>
-
-        {error && (
-          <div className="mono" style={{ color: 'var(--danger)', fontSize: chatThemeFontSize(10), letterSpacing: 0.8 }}>
-            {error}
-          </div>
-        )}
-      </div>
-
-      {/* Footer */}
-      <div style={{
-        padding: '10px 16px', borderTop: '1px solid var(--paper-edge)',
-        display: 'flex', gap: 8, justifyContent: 'flex-end',
-        background: 'var(--paper-2)', flexShrink: 0,
-      }}>
-        <button
-          onClick={onClose}
-          disabled={saving}
-          style={{
-            padding: '7px 16px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--paper-edge)',
-            cursor: saving ? 'not-allowed' : 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 500,
-            opacity: saving ? 0.5 : 1, background: 'var(--paper-2)', color: 'var(--ink-2)',
-          }}
-        >取消</button>
-        <button
-          onClick={() => void handleSave()}
-          disabled={saving || roster.length === 0}
-          style={{
-            padding: '7px 16px', borderRadius: 'var(--radius-sm)', border: '1px solid transparent',
-            cursor: (saving || roster.length === 0) ? 'not-allowed' : 'pointer',
-            fontFamily: 'inherit', fontSize: 12, fontWeight: 500,
-            opacity: (saving || roster.length === 0) ? 0.5 : 1,
-            background: 'var(--ink)', color: 'var(--paper)',
-          }}
-        >{saving ? '保存中…' : '保存'}</button>
-      </div>
-    </div>
-  );
-}
-
-// ── Bubble ────────────────────────────────────────────────────────────────────
-
-const GroupBubble = memo(function GroupBubble({
-  msg, showLabel, rosterEntry, fontSize,
-}: {
-  msg: ChatMsg;
-  showLabel: boolean;
-  rosterEntry: RosterEntry | undefined;
-  fontSize: number;
-}) {
-  if (msg.role === 'system') {
-    return (
-      <div style={{ textAlign: 'center', padding: '6px 0' }}>
-        <span className="mono" style={{ fontSize: chatThemeFontSize(10), color: 'var(--ink-4)', letterSpacing: 0.8 }}>
-          {msg.text}
-        </span>
-      </div>
-    );
-  }
-
-  const isOwner = !msg.speakerId;
-
-  if (isOwner) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '3px 0' }}>
-        <div style={{
-          maxWidth: '76%', padding: '9px 13px',
-          background: 'var(--ink)', color: 'var(--paper)',
-          borderRadius: '6px 6px 1px 6px',
-          fontSize, lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word',
-          boxShadow: '0 2px 8px oklch(0.25 0.04 60 / 0.14)',
-        }}>
-          {renderInlineStyled(normalizeChatDisplayText(msg.text))}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ display: 'flex', gap: 8, padding: '3px 0', alignItems: 'flex-start' }}>
-      <div style={{ paddingTop: showLabel ? 20 : 4, flexShrink: 0 }}>
-        <CharAvatar entry={rosterEntry} size={32} />
-      </div>
-      <div style={{ flex: 1, maxWidth: 'calc(100% - 48px)' }}>
-        {showLabel && (
-          <div className="mono" style={{
-            fontSize: chatThemeFontSize(9), color: 'var(--ink-3)',
-            letterSpacing: 1.2, marginBottom: 3,
-          }}>
-            {(rosterEntry?.label ?? msg.speakerId!).toUpperCase()}
-          </div>
-        )}
-        <div style={{
-          display: 'inline-block', maxWidth: '100%',
-          padding: '9px 13px',
-          background: 'var(--paper-2)',
-          borderLeft: '3px solid oklch(0.55 0.13 210)',
-          border: '1px solid var(--paper-edge)',
-          borderRadius: '2px 6px 6px 2px',
-          fontSize, lineHeight: 1.60, color: 'var(--ink)',
-          fontFamily: 'var(--font-serif)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word',
-        }}>
-          {msg.isStreaming
-            ? renderStreamingContent(msg.text, msg.streamingDone ?? false)
-            : renderInlineStyled(normalizeChatDisplayText(msg.text))
-          }
-        </div>
-      </div>
-    </div>
-  );
-});
 
 // ── GroupChatPanel ────────────────────────────────────────────────────────────
 
@@ -427,7 +109,7 @@ export function GroupChatPanel({
         // Convert recent transcript to ChatMsg[]
         const msgs: ChatMsg[] = [];
         for (const gm of d.recent) {
-          const parts = splitReply(gm.content);
+          const parts = splitReplyParagraphs(gm.content);
           const textParts = parts.length > 0 ? parts : [gm.content];
           if (gm.speaker_id === 'owner') {
             textParts.forEach(text => msgs.push({ id: newId(), role: 'user', text, time: gm.timestamp * 1000 }));
@@ -475,7 +157,7 @@ export function GroupChatPanel({
     streamingLocalIdRef.current.delete(msgId);
     streamingTextRef.current.delete(msgId);
 
-    const parts = splitReply(content);
+    const parts = splitReplyParagraphs(content);
     if (parts.length === 0) {
       setMessages(prev => prev.filter(m => !liveIds.includes(m.id)));
       return;
@@ -513,14 +195,14 @@ export function GroupChatPanel({
     const unsubMsg = wsClient.on('channel_message', ({ content, msg_id, source, domain, char_id }) => {
       if (source === 'dream' || domain === 'dream') return;
       if (!char_id) return; // 1v1 has no char_id → skip
-      if (wsMsgIdMapRef.current.has(msg_id)) return; // dedup
+      if (hasRegisteredMessage(wsMsgIdMapRef.current, msg_id)) return; // dedup
 
       if (streamingLocalIdRef.current.has(msg_id)) {
         replaceStreamingBubbleWithParts(msg_id, content);
         return;
       }
       // Non-streaming path: append assistant bubbles with speakerId
-      const parts = splitReply(content);
+      const parts = splitReplyParagraphs(content);
       if (parts.length === 0) return;
       const ids = parts.map(() => newId());
       setBoundedMapEntry(wsMsgIdMapRef.current, msg_id, ids, 200);
@@ -553,10 +235,9 @@ export function GroupChatPanel({
     const unsubStreamDelta = wsClient.on('message_stream_delta', ({ msg_id, delta }) => {
       const ids = streamingLocalIdRef.current.get(msg_id);
       if (!ids) return;
-      const acc = (streamingTextRef.current.get(msg_id) ?? '') + delta;
+      const { text: acc, parts } = nextStreamParts(streamingTextRef.current.get(msg_id) ?? '', delta);
       streamingTextRef.current.set(msg_id, acc);
-      const parts = splitReply(acc);
-      const effParts = parts.length === 0 ? [''] : parts;
+      const effParts = parts;
       while (ids.length < effParts.length) ids.push(newId());
       streamingLocalIdRef.current.set(msg_id, ids);
       const lastIdx = effParts.length - 1;
@@ -662,18 +343,7 @@ export function GroupChatPanel({
   }, [groupId]);
 
   // Compute which assistant bubbles show speaker label (only on speaker change)
-  const showLabelSet = new Set<string>();
-  {
-    let prevSpeakerId: string | undefined = '__sentinel__';
-    for (const m of messages) {
-      if (m.role === 'system') continue;
-      if (m.role === 'user') { prevSpeakerId = '__sentinel__'; continue; }
-      if (m.speakerId !== prevSpeakerId) {
-        showLabelSet.add(m.id);
-        prevSpeakerId = m.speakerId;
-      }
-    }
-  }
+  const showLabelSet = speakerLabelIds(messages);
 
   const title = detail?.title ?? groupId;
   const rosterLine = detail

@@ -67,8 +67,13 @@ activity / presence-nag）是独立 webview，没有共享的 JS 单例，所以
 src/features/app/
 └── ChatWindow.tsx                     # 应用级编排状态与聊天布局壳
 src/windows/chat/
+├── groupChat.ts                       # 群聊纯逻辑（流式分段推进、发言者标注）
+├── groupChat.test.ts
 └── components/
     ├── ChatShellAtoms.tsx             # Sidebar 分隔条与视频背景壳组件
+    ├── GroupChatPanel.tsx             # 群聊编排（状态/WS/发送），组合下列两件
+    ├── GroupSettingsPanel.tsx         # 群聊设置展示区
+    ├── GroupMessageBubble.tsx         # 群聊消息气泡（含群聊版流式渲染）
     └── preferences/                   # 偏好浮层及其内嵌设置组件
         ├── PreferencesPanel.tsx       # 五类侧导航偏好浮层，其他内保留角色与高级设置
         ├── PromptAssetsSettings.tsx   # 世界页 Reality Prompt Assets 与条目管理
