@@ -100,6 +100,19 @@ Rust 根据 manifest 和主窗计算 native bounds；公开 updateBounds 兼容�
 花园仍为只读，后续协议设计与未落地能力不得描述为 current。
 历史施工叙述归档于 整理前快照，不作为当前契约。
 
+## v5 第二批（2026-12-05，本地分支未合并）
+
+- 创作空间 `src/windows/studio/` 接入后端 `/spaces`、`/studio/library`、`/studio/self-item`
+  （契约见后端仓 `docs/contracts/three-repo/desktop-v5-studio-and-capabilities.md`）；
+  HTML 产物只经既有 preview 通道 + `sandbox=""` iframe 渲染，不进主文档。
+- 「一起做事」首页展示 `GET /capabilities/mcp` 的连接状态（`src/shared/api/capabilities.ts`），
+  前端只保留展示白名单字段，不复刻任何 MCP 管理面。
+- VN 气泡与呈现器下沉 `src/shared/vn/`，Room 与 Dream 共用，窗口之间仍禁止直引。
+- Dream 全屏沉浸壳：左侧栏改为右侧默认收起抽屉，呈现模式（text / live2d / three / video）
+  存 `uiPreferences` 的 `dream.presentationMode`；three / video 为诚实占位。
+- 上述端点统一经新增 Tauri command（`src-tauri/src/commands/studio.rs`）以
+  `no_proxy()` + Bearer 转发，前端不直连 HTTP。
+
 ## 子系统细节文档
 
 Room 屏幕/音频所有权、角色动作帧生命周期、Avatar 共享动作库、Live2D 资源与摆放、桌宠气泡等子系统细节不在本总览展开，见 docs/modules/room/、docs/modules/avatar/、docs/modules/pet/ 与 docs/frontend-structure.md 对应章节。

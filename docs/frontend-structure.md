@@ -158,6 +158,19 @@ src/windows/dream/
 
 ---
 
+v5 Phase 4（2026-12-05）壳层变更：
+
+- 左侧 56px Ribbon 与 DreamControlBar 已移除；对话区全幅，顶部悬浮场景 pill 与
+  幽灵按钮（抽屉开关 / 梦境设置 / 醒来），样式见 `DreamTokens.css` 的
+  `.dream-float-head` / `.dream-ghost-btn`。
+- 原四张侧栏（动向 / 状态 / 潜意识 / 回放）整合进右侧 `.dream-drawer` 抽屉，
+  默认收起；抽屉页脚保留日夜切换与帮助入口，功能无删减。
+- 呈现模式 `dream.presentationMode`（DreamPrefsPane 系统页选择）：`text` =
+  `DreamTextStage`（原 DreamChatPanel / RpgDreamPanel 不变）、`live2d` =
+  `DreamLive2DStage`（背景 + `useLive2DStage` + `VnBubble`，无模型资源时降级为
+  背景 + 气泡）、`three` / `video` = `DreamFutureStage` 诚实占位可回切；
+  RPG 梦境固定走文字舞台。
+
 ## features/dream（视觉 token 库，已停止扩展）
 
 文件：`src/features/dream/`
@@ -212,6 +225,29 @@ src/windows/toy/
   `/activity/chess/*`、`/activity/dream_seed/*`。阅读书库和上传同属该 bridge。
 - 活动陪聊返回值由页面局部消费；若后端主动推送，页面通过 `activity-companion-push` 事件更新，
   不借用 ChatPanel 的消息数组。
+
+## StudioWindow（创作空间，v5 Phase 3B）
+
+文件：`src/windows/studio/`
+
+- `StudioWindow.tsx` 是 ChatWindow 内的主视图（`mainView === 'studio'`，deferred 懒加载），
+  不是独立 Tauri 窗口；左栏空间列表可收起（`uiPreferences` 的 `studio.navOpen` /
+  `studio.selectedSpaceId`），主区在画布与「全部作品与产物」库视图之间切换。
+- `MuseCanvas` 按空间 `layout`（canvas / grid / list）渲染条目卡：便签可编辑
+  （`expected_revision` 防覆盖，409 时提示并刷新）、structured 组件按清单 / 表格 / 原始
+  JSON 渲染、HTML 组件与产物在展开时经 `previewChatArtifact` 取正文后用
+  `sandbox=""` + `srcDoc` 的 iframe 隔离渲染（图片走 `previewChatImage`）。
+- `PickExistingModal` 三来源（产物 / self 文件 / 日记）全部真实接口；`CreateSpaceModal`
+  只收名字与版式；`ArtifactLibraryView` 平铺 `/studio/library` 并可放入当前空间。
+- API 层 `src/shared/api/studio.ts` 全部经 Tauri command 转发，`char_id` 取当前角色；
+  界面不出现 task_id / 审批流 / 权限矩阵等 B 端概念。
+
+## shared/vn（VN 气泡与呈现器）
+
+- `VnBubble.tsx` / `useVnPresenter.ts` 原属 RoomWindow，v5 Phase 4 下沉至
+  `src/shared/vn/`，Room 与 Dream 共用；窗口目录之间禁止直引的规则不变。
+- Dream 的 Live2D 舞台直接以梦境消息流驱动气泡文本（梦境管线独立于 reality
+  turn 管线），不套用 `useVnPresenter`。
 
 ## RoomWindow（视频通话房间）
 
