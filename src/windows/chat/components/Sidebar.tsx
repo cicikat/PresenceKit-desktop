@@ -1,10 +1,10 @@
 /* ============================================================
- * Sidebar — v5 对话副栏：原生壳只留「今天的动向」（SubFlow）。
+ * Sidebar — v5 对话副栏：原生壳默认「今天的动向」，其他入口可打开原状态面板。
  * 日记 / 花园已迁入私密空间（src/windows/private/），状态只在私密空间
  * 「生活与纪念日」里以轻提示呈现，不再有 TELEMETRY 数值墙。
  * 注意：DesignMod 能力契约（shell=false 的 SidebarCapability）仍按 tab
  * 提供 flow/garden/diary/status 四个 presenter 表面，工单红线要求完整
- * 保留 DesignModHost 契约，所以只有原生壳强制 flow。
+ * 保留 DesignModHost 契约，原生壳默认 flow，status 由「其他」显式进入。
  * ============================================================ */
 
 import { useEffect, useRef } from 'react';
@@ -38,8 +38,8 @@ export function SidebarCapability({ presenters, sidebarRectRef, tab, onClose, sh
     return () => { window.removeEventListener('resize', update); clearInterval(h); };
   }, []);
 
-  // Native shell (v5): only today's moments, whatever legacy tab arrives.
-  const effectiveTab = shell ? 'flow' : tab;
+  // Native shell: moments by default; status remains reachable through Other.
+  const effectiveTab = shell && tab !== 'status' ? 'flow' : tab;
   const content = (
     <ErrorBoundary fallbackLabel={t('v5.flow.title')}>
       {effectiveTab === 'flow' ? (
@@ -77,16 +77,16 @@ export function SidebarCapability({ presenters, sidebarRectRef, tab, onClose, sh
       }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--ink-3)', letterSpacing: 1.2 }}>
-            {t('v5.flow.kicker')}
+            {effectiveTab === 'status' ? t('settings.category.other') : t('v5.flow.kicker')}
           </div>
           <div className="serif" style={{ fontSize: chatThemeFontSize(20), fontWeight: 600, color: 'var(--ink)', margin: '5px 0 4px' }}>
-            {t('v5.flow.title')}
+            {t(effectiveTab === 'status' ? 'v5.other.status' : 'v5.flow.title')}
           </div>
           <div style={{ fontSize: chatThemeFontSize(11), lineHeight: 1.65, color: 'var(--ink-2)' }}>
-            {t('v5.flow.description')}
+            {t(effectiveTab === 'status' ? 'v5.other.statusHint' : 'v5.flow.description')}
           </div>
         </div>
-        <button onClick={onClose} title={t('v5.flow.collapse')} aria-label={t('v5.flow.collapse')} style={{
+        <button type="button" onClick={onClose} title={t('v5.flow.collapse')} aria-label={t('v5.flow.collapse')} style={{
           width: 26, height: 26, borderRadius: 7, flexShrink: 0,
           background: 'transparent', border: '1px solid var(--paper-edge)',
           color: 'var(--ink-2)', cursor: 'pointer',

@@ -74,18 +74,15 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
     const attachNote = isAttachment ? (attachmentMatch![2] ?? '') : '';
 
     return (
-      <div {...longPress} onContextMenu={e => { e.preventDefault(); onBubbleContextMenu?.(msg, e.clientX, e.clientY); }} style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: youVisible ? 8 : 0, padding: '8px 0' }}>
-        <div style={{ maxWidth: '78%' }}>
-          <div className="mono" style={{ fontSize: chatThemeFontSize(9.5), letterSpacing: 1.4, color: 'var(--ink-3)', textAlign: 'right', marginBottom: 4 }}>
-            YOU · {time}
-          </div>
+      <div className="everyday-bubble-row everyday-bubble-user" {...longPress} onContextMenu={e => { e.preventDefault(); onBubbleContextMenu?.(msg, e.clientX, e.clientY); }} style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: youVisible ? 10 : 0, padding: 0 }}>
+        <div className="everyday-bubble-copy" style={{ maxWidth: '80%' }}>
           {msg.replyTo && <div className="chat-sent-quote">{truncateForPreview((msg.replyTo.focusText ?? msg.replyTo.text), 200)}</div>}
           <div style={{
             padding: '10px 14px',
-            background: `color-mix(in srgb, var(--ink) ${chatOpacity * 100}%, transparent)`, color: 'var(--paper)',
-            borderRadius: '6px 6px 1px 6px',
-            fontSize: userFontSize, lineHeight: 1.55,
-            boxShadow: '0 4px 12px oklch(0.30 0.04 60 / 0.18)',
+            background: `color-mix(in srgb, var(--green-soft) ${chatOpacity * 100}%, transparent)`, color: 'var(--ink)',
+            borderRadius: '13px 13px 4px 13px',
+            fontSize: userFontSize, lineHeight: 1.8,
+            boxShadow: 'none',
             whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word',
           }}>
             {isAttachment ? (
@@ -104,9 +101,10 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
               </div>
             ) : normalizeChatDisplayText(msg.text)}
           </div>
+          <div className="everyday-bubble-meta">{time}</div>
         </div>
         {youVisible && (
-          <div style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, overflow: 'hidden', border: '1px solid var(--paper-edge)' }}>
+          <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, overflow: 'hidden', border: '1px solid var(--paper-edge)' }}>
             {youDataUrl ? (
               <img src={youDataUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
@@ -119,19 +117,15 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
   }
 
   return (
-    <div {...longPress} onContextMenu={e => { if (!e.defaultPrevented) { e.preventDefault(); onBubbleContextMenu?.(msg, e.clientX, e.clientY); } }} style={{ display: 'flex', gap: 10, padding: '8px 0', alignItems: 'flex-start' }}>
-      <div style={{ paddingTop: 14, flexShrink: 0 }}>
+    <div className="everyday-bubble-row everyday-bubble-assistant" {...longPress} onContextMenu={e => { if (!e.defaultPrevented) { e.preventDefault(); onBubbleContextMenu?.(msg, e.clientX, e.clientY); } }} style={{ display: 'flex', gap: 10, padding: 0, alignItems: 'flex-end' }}>
+      <div style={{ paddingBottom: 18, flexShrink: 0 }}>
         {herDataUrl ? (
-          <img src={herDataUrl} style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover' }} />
+          <img src={herDataUrl} style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover' }} />
         ) : (
-          <ChatAvatar hue={hue} size={36} />
+          <ChatAvatar hue={hue} size={28} />
         )}
       </div>
-      <div style={{ flex: 1, maxWidth: 'calc(100% - 60px)' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4 }}>
-          <span className="mono" style={{ fontSize: chatThemeFontSize(9.5), letterSpacing: 1.4, color: 'var(--ink-3)' }}>HIM · {time}</span>
-          {showEmotionLabel && msg.moodLabel && <Tag hue={hue}>{msg.moodLabel}</Tag>}
-        </div>
+      <div className="everyday-bubble-copy" style={{ maxWidth: '80%' }}>
         {hasText && ttsEnabled && !msg.isStreaming && (
           <div style={{ marginBottom: 8 }}>
             <VoiceMessageBar text={displayText} messageId={msg.wsMsgId} emotion={msg.moodLabel?.toLowerCase() ?? 'neutral'} fontSize={assistantFontSize} autoPlay={Boolean(msg.autoPlayTts)} scene="chat" />
@@ -203,14 +197,12 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
             }}
             style={{
               padding: stickerOnly ? 5 : '11px 15px',
-              background: `color-mix(in srgb, var(--paper-2) ${chatOpacity * 100}%, transparent)`,
-              borderLeft: showEmotionAccent ? `3px solid oklch(0.55 0.13 ${hue})` : '1px solid var(--paper-edge)',
-              borderTop: '1px solid var(--paper-edge)',
-              borderRight: '1px solid var(--paper-edge)',
-              borderBottom: '1px solid var(--paper-edge)',
-              borderRadius: '2px 6px 6px 2px',
-              fontSize: assistantFontSize, lineHeight: 1.65, color: 'var(--ink)',
-              fontFamily: 'var(--font-serif)',
+              background: `color-mix(in srgb, var(--paper-3) ${chatOpacity * 100}%, transparent)`,
+              borderLeft: showEmotionAccent ? `3px solid oklch(0.55 0.13 ${hue})` : 'none',
+              borderTop: 'none', borderRight: 'none', borderBottom: 'none',
+              borderRadius: '13px 13px 13px 4px',
+              fontSize: assistantFontSize, lineHeight: 1.8, color: 'var(--ink)',
+              fontFamily: 'var(--font-sans)',
               whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word',
             }}>
             {msg.deleted && (
@@ -225,6 +217,7 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
             )}
           </div>
         )}
+        <div className="everyday-bubble-meta">{time}{showEmotionLabel && msg.moodLabel && <> · <Tag hue={hue}>{msg.moodLabel}</Tag></>}</div>
       </div>
     </div>
   );

@@ -1,3 +1,6 @@
+import { useDialogFocus } from '../../../../shared/ui/useDialogFocus';
+import { OtherIcon } from '../../../../shared/ui/OtherIcon';
+import { OtherEntries } from '../OtherEntries';
 import { CurrentCharacterAvatar, ReasoningDisplaySettings, CurrentCharacterStatus, ActivityAppearanceSettings, ChatColorPage, CallSettingsPage, Live2DSettingsSection, CoplaySettingsPage, ConnectionSettingsPage, DiarySyncSettingsPage, DesktopTtsSettingsPage, ComputerUseSettingsPage, DeviceFileAgentSettings, VisualPerceptionSettingsPage, PeriodDateSettings, DesignModSettings, VaultSettingsPage, preloadPreferenceTab } from './deferredPages';
 import { LoadingSurface } from '../../../../shared/window/LoadingSurface';
 import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -20,7 +23,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
   const [petWindowScale, setPetWindowScale] = useState(() => getUIPref('pet.windowScale', 1));
   const { language, setLanguage, t } = useI18n();
   const [avatars, setAvatars] = useState(avatarStore.get());
-  const [tab, setTab] = useState<ChatPreferenceTab>('interface');
+  const [tab, setTab] = useState<ChatPreferenceTab>('general');
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const [cropRole, setCropRole] = useState<'her' | 'you' | null>(null);
   const [bgCropSrc, setBgCropSrc] = useState<string | null>(null);
@@ -49,7 +52,11 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
     return () => window.removeEventListener('open-activity-preferences', handler);
   }, []);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(open && !cropSrc && !bgCropSrc, dialogRef, onClose);
   if (!open) return null;
+  const navTab = tab === 'characterChat' || tab === 'advanced' ? 'other' : tab;
+  const navIcons = { general: 'chat', interface: 'grid2', local: 'heart', petInteraction: 'pet' };
 
   const handleFileChange = (role: 'her' | 'you', file: File) => {
     setCropSrc(URL.createObjectURL(file));
@@ -106,39 +113,26 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
         position: 'fixed', inset: 0, background: 'oklch(0.20 0.04 60 / 0.45)',
         backdropFilter: 'blur(6px)', zIndex: 160, display: 'flex',
       }}>
-        <div onClick={e => e.stopPropagation()} style={{
-          margin: 'auto', width: 'min(540px, 92vw)',
-          maxHeight: '90vh', display: 'flex', flexDirection: 'column',
-          background: 'var(--paper)', border: '1px solid var(--paper-edge)',
-          borderRadius: 'var(--radius-lg)', overflow: 'hidden',
-          boxShadow: '0 30px 80px var(--shadow-rgb-mix)',
-        }}>
-          <div style={{
-            padding: '14px 20px', borderBottom: '1px solid var(--paper-edge)',
-            display: 'flex', alignItems: 'center', gap: 10, background: 'var(--paper-2)',
-          }}>
-            <Icon name="settings" size={16} />
-            <div className="serif" style={{ fontSize: 17, fontWeight: 600 }}>偏好</div>
-            <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.4 }}>PREFERENCES</div>
-            <div style={{ flex: 1 }} />
-            <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: 'var(--ink-3)', cursor: 'pointer', fontSize: 18, padding: 0, lineHeight: 1 }}>×</button>
+        <div ref={dialogRef} className="everyday-prefs" role="dialog" aria-modal="true" aria-label={t('v5.nav.settings')} onClick={e => e.stopPropagation()}>
+          <div className="everyday-prefs-head">
+            <h2>{t(CHAT_PREFERENCE_TABS.find(item => item.key === navTab)!.labelKey)}</h2>
+            <button type="button" autoFocus onClick={onClose} aria-label={t('chat.control.close')}>×</button>
           </div>
-          <div style={{ padding: '10px 20px 0', display: 'flex', flexWrap: 'wrap', gap: 2, borderBottom: '1px solid var(--paper-edge)' }}>
-            {CHAT_PREFERENCE_TABS.map(({ key, labelKey }, index) => (
-              <button key={key} onPointerEnter={() => preloadPreferenceTab(key)} onFocus={() => preloadPreferenceTab(key)} onClick={() => setTab(key)} style={{
-                padding: '5px 10px', border: 'none', borderRadius: '6px 6px 0 0',
-                background: tab === key ? 'var(--paper)' : 'transparent',
-                color: tab === key ? 'var(--ink)' : 'var(--ink-3)',
-                fontFamily: 'inherit', cursor: 'pointer',
-                borderBottom: tab === key ? '2px solid var(--accent)' : '2px solid transparent',
-                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1,
-              }}>
-                <span style={{ fontSize: 10, fontWeight: 600, lineHeight: 1, letterSpacing: 0.5 }}>{index}</span>
-                <span style={{ fontSize: 11, fontWeight: tab === key ? 600 : 500, lineHeight: 1.2 }}>{t(labelKey)}</span>
+          <nav className="everyday-prefs-nav" role="tablist" aria-label={t('v5.nav.settings')}>
+            <div className="everyday-prefs-kicker">PREFERENCES</div>
+            {CHAT_PREFERENCE_TABS.map(({ key, labelKey }) => (
+              <button type="button" role="tab" aria-selected={navTab === key} key={key} onPointerEnter={() => preloadPreferenceTab(key)} onFocus={() => preloadPreferenceTab(key)} onClick={() => setTab(key)}>
+                {key === 'other' ? <OtherIcon size={17} /> : <Icon name={navIcons[key]} size={17} />}
+                {t(labelKey)}
               </button>
             ))}
-          </div>
-          <div style={{ padding: '18px 22px', display: 'grid', alignContent: 'start', gap: 18, flex: 1, minHeight: 0, overflowY: 'auto' }}>
+          </nav>
+          <div className="everyday-prefs-body" role="tabpanel">
+            {navTab === 'other' && <div className="everyday-prefs-subnav">
+              <button type="button" onClick={() => setTab('other')}><OtherIcon size={15} />{t('v5.other.title')}</button>
+              <button type="button" onClick={() => setTab('characterChat')}>{t('settings.category.characterChat')}</button>
+              <button type="button" onClick={() => setTab('advanced')}>{t('settings.category.advanced')}</button>
+            </div>}
             <Suspense key={tab} fallback={<LoadingSurface />}>
             {tab === 'general' ? (
               <>
@@ -156,6 +150,9 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                 <ConnectionSettingsPage />
                 <div style={{ height: 1, background: 'var(--paper-edge)' }} />
                 <DiarySyncSettingsPage />
+              </>
+            ) : tab === 'local' ? (
+              <>
                 <VisualPerceptionSettingsPage />
                 <div style={{ height: 1, background: 'var(--paper-edge)' }} />
                 <ComputerUseSettingsPage />
@@ -175,7 +172,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                 <PrefRow label="按时间自动切换" hint="启用后每隔 10 分钟检查时段，19:00–6:00 自动切换夜间主题">
                   <PrefSwitch active={themeMode === 'auto'} onClick={onThemeModeChange} />
                 </PrefRow>
-                <PrefRow label="对话信息栏" hint="顶部状态条 (mood / activity / 时段)">
+                <PrefRow label={t('v5.chat.headerLabel')} hint={t('v5.chat.headerHint')}>
                   <PrefSwitch active={chatHeaderVisible} onClick={onChatHeaderToggle} />
                 </PrefRow>
                 <PrefRow label={t('settings.layout.label')} hint={t('settings.layout.hint')}>
@@ -551,18 +548,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                   <div className="serif" style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>{t('v5.other.title')}</div>
                   <div style={{ fontSize: 12, color: 'var(--ink-3)', lineHeight: 1.7, marginTop: 4 }}>{t('v5.other.description')}</div>
                 </div>
-                <PrefRow label={t('v5.other.archive')} hint={t('v5.other.archiveHint')}>
-                  <button onClick={() => onOtherAction?.('archive')} style={prefActionButtonStyle}>{t('v5.other.open')}</button>
-                </PrefRow>
-                <PrefRow label={t('v5.other.spec')} hint={t('v5.other.specHint')}>
-                  <button onClick={() => onOtherAction?.('spec')} style={prefActionButtonStyle}>{t('v5.other.open')}</button>
-                </PrefRow>
-                <PrefRow label={t('v5.other.group')} hint={t('v5.other.groupHint')}>
-                  <button onClick={() => onOtherAction?.('group')} style={prefActionButtonStyle}>{t('v5.other.open')}</button>
-                </PrefRow>
-                <PrefRow label={t('v5.other.toy')} hint={playModeEnabled ? t('v5.other.toyHint') : t('v5.other.toyDisabledHint')}>
-                  <button disabled={!playModeEnabled} onClick={() => onOtherAction?.('toy')} style={{ ...prefActionButtonStyle, opacity: playModeEnabled ? 1 : 0.45, cursor: playModeEnabled ? 'pointer' : 'not-allowed' }}>{t('v5.other.open')}</button>
-                </PrefRow>
+                <OtherEntries onAction={onOtherAction} playModeEnabled={playModeEnabled} />
               </>
             ) : (
               <div className="serif" style={{ color: 'var(--ink-3)', fontSize: 13.5, textAlign: 'center', padding: '48px 0', fontStyle: 'italic' }}>

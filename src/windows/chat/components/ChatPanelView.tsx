@@ -8,15 +8,14 @@ import { BubbleContextMenu, deletableBubbleTurn } from './BubbleContextMenu';
 import { ChatMessageList } from './ChatMessageList';
 import { ChatComposerBar } from './ChatComposerBar';
 
-import { BreathingAvatar } from './ChatAvatar';
-
 import { mainLayoutGrid, type ChatMsg, type HistoryStatus } from '../chatPanelUtils';
 
 import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-import { Tag, Btn } from '../../../shared/ui/UIKit';
-import { MOOD_HUE, MOOD_LABEL_EN, FOCUS_LABEL_EN } from '../../../shared/ui/UIKit';
+import { ChatHeader } from './ChatHeader';
+
+import { MOOD_HUE } from '../../../shared/ui/UIKit';
 
 import { TurnReasoningCache } from '../../../shared/api/turnReasoningState';
 
@@ -134,47 +133,14 @@ export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFont
     }}>
       {/* HEADER */}
       {designRegion('chat.header', headerVisible && (
-        <div data-chat-region="header" style={{
+        <div data-chat-region="header" className="everyday-chat-header" style={{
           gridArea: 'header', minWidth: 0,
-          padding: '20px 28px 14px', borderBottom: '1px solid var(--paper-edge)',
+          padding: '12px 24px', borderBottom: '1px solid var(--paper-edge)',
           ...(isHud ? { borderRight: '1px solid var(--paper-edge)', borderBottom: 'none', overflowY: 'auto' } : {}),
           background: avatars.chatBackground?.dataUrl ? 'oklch(from var(--paper) l c h / 0.75)' : 'var(--paper)',
-          display: 'flex', alignItems: 'flex-start', gap: 16,
+          display: 'flex', alignItems: 'center', gap: 11, flexWrap: isHud ? 'wrap' : undefined,
         }}>
-          <BreathingAvatar engine={engine} hue={currentHue} size={50} dataUrl={herDataUrl} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-              <h1 className="serif" style={{ margin: 0, fontSize: chatThemeFontSize(28), fontWeight: 600, color: 'var(--ink)', letterSpacing: -0.4 }}>
-                对话
-              </h1>
-              <span className="mono" style={{ fontSize: chatThemeFontSize(10.5), color: 'var(--ink-3)', letterSpacing: 1.3 }}>
-                CHAPTER · {new Date().toLocaleDateString(language, { month: 'long', day: 'numeric' }).toUpperCase()}
-              </span>
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-              <Tag hue={currentHue}>{MOOD_LABEL_EN[state.mood]}</Tag>
-              <Tag variant="outline">{FOCUS_LABEL_EN[state.focus] || state.focus.toUpperCase()}</Tag>
-              <Tag variant="outline" hue={state.presence === 'active' ? 145 : state.presence === 'idle' ? 80 : 30}>
-                {state.presence.toUpperCase()}
-              </Tag>
-            </div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-            <Btn icon="settings" dense onClick={onOpenPrefs}>偏好</Btn>
-            <span className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--ink-4)', letterSpacing: 1.4 }}>
-              {messages.filter(m => m.role === 'user' || m.role === 'assistant').length} ENTRIES
-            </span>
-            {historyStatus.kind === 'loading' && (
-              <span className="mono" style={{ fontSize: chatThemeFontSize(9), color: 'var(--ink-4)', letterSpacing: 1 }}>载入中…</span>
-            )}
-            {historyStatus.kind === 'error' && (
-              <span className="mono" title={historyStatus.detail} style={{ fontSize: chatThemeFontSize(9), color: 'oklch(0.52 0.14 20)', letterSpacing: 1, cursor: 'default' }}>
-                历史 · {historyStatus.category === 'network' ? '网络错误'
-                  : historyStatus.category === 'unauthorized' ? (historyStatus.statusCode != null ? String(historyStatus.statusCode) : '401')
-                  : '格式异常'}
-              </span>
-            )}
-          </div>
+          <ChatHeader engine={engine} hue={currentHue} dataUrl={herDataUrl} state={state} onOpenRoom={onOpenRoom} onOpenPrefs={onOpenPrefs} />
         </div>
       ))}
 

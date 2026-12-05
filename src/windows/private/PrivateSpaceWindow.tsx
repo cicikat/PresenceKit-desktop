@@ -45,12 +45,8 @@ export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, character
   return (
     <div style={{ display: 'flex', flex: 1, minHeight: 0, height: '100%', background: 'var(--paper)' }}>
       {navOpen && (
-        <aside style={{
-          width: 232, flexShrink: 0, minHeight: 0, overflowY: 'auto',
-          background: 'var(--paper-3)', borderRight: '1px solid var(--paper-edge)',
-          display: 'flex', flexDirection: 'column', padding: '20px 14px 16px',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '0 4px' }}>
+        <aside className="everyday-private-nav">
+          <div className="everyday-private-head" style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.2 }}>{t('v5.private.kicker')}</div>
               <div className="serif" style={{ fontSize: 20, fontWeight: 600, margin: '5px 0 4px' }}>{t('v5.private.title')}</div>
@@ -62,18 +58,11 @@ export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, character
               color: 'var(--ink-2)', cursor: 'pointer', fontSize: 14, lineHeight: 1, fontFamily: 'inherit',
             }}>«</button>
           </div>
-          <nav style={{ display: 'grid', gap: 4, marginTop: 18 }}>
+          <nav className="everyday-private-items">
             {SECTIONS.map(({ key, icon, labelKey }) => {
               const active = section === key;
               return (
-                <button key={key} type="button" aria-pressed={active} onClick={() => select(key)} style={{
-                  display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px',
-                  borderRadius: 9, border: '1px solid transparent', cursor: 'pointer', textAlign: 'left',
-                  background: active ? 'var(--paper)' : 'transparent',
-                  borderColor: active ? 'var(--paper-edge)' : 'transparent',
-                  color: active ? 'var(--ink)' : 'var(--ink-2)',
-                  fontFamily: 'inherit', fontSize: 13, fontWeight: active ? 600 : 500,
-                }}>
+                <button key={key} type="button" aria-pressed={active} onClick={() => select(key)}>
                   <Icon name={icon} size={16} strokeWidth={1.6} />
                   {t(labelKey as any)}
                 </button>
@@ -81,7 +70,7 @@ export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, character
             })}
           </nav>
           <div style={{ flex: 1 }} />
-          <div style={{ fontSize: 10.5, color: 'var(--ink-3)', lineHeight: 1.6, padding: '0 4px' }}>{t('v5.private.readonlyNote')}</div>
+          <div className="everyday-private-foot">{t('v5.private.readonlyNote')}</div>
         </aside>
       )}
 
@@ -95,7 +84,7 @@ export function PrivateSpaceWindow({ presenters, navOpen, onToggleNav, character
             boxShadow: '0 4px 14px rgba(53,58,54,0.10)',
           }}>▸</button>
         )}
-        <div style={{ padding: '24px 28px', maxWidth: 1120, width: '100%', margin: '0 auto' }}>
+        <div style={{ padding: section === 'garden' ? 0 : navOpen ? '24px 28px' : '56px 28px 24px', maxWidth: section === 'garden' ? undefined : 1120, height: section === 'garden' ? '100%' : undefined, width: '100%', margin: '0 auto' }}>
           {section === 'memories' && <MemoriesSection presenters={presenters} characterAvatarDataUrl={characterAvatarDataUrl} />}
           {section === 'diary' && <DiarySection presenter={presenters.diary} />}
           {section === 'garden' && <GardenScene presenter={presenters.garden} />}

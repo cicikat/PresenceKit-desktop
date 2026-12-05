@@ -1,0 +1,201 @@
+import { invokeGated } from './authGate';
+import { getActiveCharacterInfo } from '../activeCharacter';
+
+/** Muse Studio contracts (backend docs/contracts/three-repo/
+ * desktop-v5-studio-and-capabilities.md). All calls go through the Tauri
+ * commands in src-tauri/src/commands/studio.rs; char_id always pins the
+ * currently active character, matching the diary presenter pattern. */
+
+export type StudioLayout = 'canvas' | 'grid' | 'list';
+export type StudioItemType = 'artifact_ref' | 'self_ref' | 'diary_ref' | 'note' | 'widget';
+
+export interface StudioSpace {
+  id: string;
+  name: string;
+  layout: StudioLayout;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+  item_count: number;
+  items?: StudioItem[];
+}
+
+export interface StudioItem {
+  id: string;
+  type: StudioItemType;
+  ref: string | null;
+  title: string | null;
+  data: Record<string, unknown> | null;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StudioLibraryArtifact {
+  id: string;
+  filename: string;
+  mime: string;
+  size: number;
+  previewable: boolean;
+  preview_url?: string;
+  download_url?: string;
+  created_at: string;
+  updated_at: string;
+  revision: number;
+}
+
+export interface StudioSelfItemEntry {
+  path: string;
+  kind: string;
+  size: number;
+  previewable: boolean;
+}
+
+export interface StudioLibrary {
+  artifacts: StudioLibraryArtifact[];
+  self_items: StudioSelfItemEntry[];
+}
+
+export interface StudioSelfItemContent {
+  path: string;
+  content: string;
+  truncated: boolean;
+  size: number;
+  revision: number;
+}
+
+function charArgs(): { charId?: string } {
+  const id = getActiveCharacterInfo().id;
+  return id ? { charId: id } : {};
+}
+
+function asRecord(raw: unknown): Record<string, unknown> {
+  return raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+}
+
+function normalizeSpace(raw: unknown): StudioSpace | null {
+  const rec = asRecord(raw);
+  const id = typeof rec.id === 'string' ? rec.id : '';
+  if (!id) return null;
+  const layout = rec.layout === 'grid' || rec.layout === 'list' ? rec.layout : 'canvas';
+  const items = Array.isArray(rec.items)
+    ? rec.items.map(normalizeItem).filter((item): item is StudioItem => item !== null)
+    : undefined;
+  return {
+    id,
+    name: typeof rec.name === 'string' ? rec.name : '',
+    layout,
+    revision: Number(rec.revision) || 0,
+    created_at: typeof rec.created_at === 'string' ? rec.created_at : '',
+    updated_at: typeof rec.updated_at === 'string' ? rec.updated_at : '',
+    item_count: Number(rec.item_count) || (items ? items.length : 0),
+    ...(items ? { items } : {}),
+  };
+}
+
+function normalizeItem(raw: unknown): StudioItem | null {
+  const rec = asRecord(raw);
+  const id = typeof rec.id === 'string' ? rec.id : '';
+  const type = rec.type;
+  if (!id || (type !== 'artifact_ref' && type !== 'self_ref' && type !== 'diary_ref' && type !== 'note' && type !== 'widget')) return null;
+  return {
+    id,
+    type,
+    ref: typeof rec.ref === 'string' ? rec.ref : null,
+    title: typeof rec.title === 'string' ? rec.title : null,
+    data: rec.data && typeof rec.data === 'object' ? (rec.data as Record<string, unknown>) : null,
+    revision: Number(rec.revision) || 0,
+    created_at: typeof rec.created_at === 'string' ? rec.created_at : '',
+    updated_at: typeof rec.updated_at === 'string' ? rec.updated_at : '',
+  };
+}
+
+export async function listStudioSpaces(): Promise<StudioSpace[]> {
+  const raw = asRecord(await invokeGated<unknown>('list_studio_spaces', charArgs()));
+  const list = Array.isArray(raw.spaces) ? raw.spaces : [];
+  return list.map(normalizeSpace).filter((space): space is StudioSpace => space !== null);
+}
+
+export async function createStudioSpace(name: string, layout: StudioLayout): Promise<StudioSpace | null> {
+  const raw = await invokeGated<unknown>('create_studio_space', { payload: { name, layout }, ...charArgs() });
+  return normalizeSpace(asRecord(raw).space ?? raw);
+}
+
+export async function getStudioSpace(spaceId: string): Promise<StudioSpace | null> {
+  const raw = await invokeGated<unknown>('get_studio_space', { spaceId, ...charArgs() });
+  return normalizeSpace(asRecord(raw).space ?? raw);
+}
+
+export async function deleteStudioSpace(spaceId: string): Promise<void> {
+  await invokeGated<unknown>('delete_studio_space', { spaceId, ...charArgs() });
+}
+
+export interface NewStudioItem {
+  type: StudioItemType;
+  ref?: string;
+  title?: string;
+  data?: Record<string, unknown>;
+}
+
+export async function addStudioItem(spaceId: string, item: NewStudioItem): Promise<StudioItem | null> {
+  const raw = await invokeGated<unknown>('add_studio_item', { spaceId, payload: item, ...charArgs() });
+  return normalizeItem(asRecord(raw).item ?? raw);
+}
+
+export async function updateStudioItem(
+  spaceId: string,
+  itemId: string,
+  patch: { title?: string; data?: Record<string, unknown>; expected_revision?: number },
+): Promise<StudioItem | null> {
+  const raw = await invokeGated<unknown>('update_studio_item', { spaceId, itemId, payload: patch, ...charArgs() });
+  return normalizeItem(asRecord(raw).item ?? raw);
+}
+
+export async function deleteStudioItem(spaceId: string, itemId: string): Promise<void> {
+  await invokeGated<unknown>('delete_studio_item', { spaceId, itemId, ...charArgs() });
+}
+
+export async function loadStudioLibrary(limit = 50): Promise<StudioLibrary> {
+  const raw = asRecord(await invokeGated<unknown>('load_studio_library', { limit, ...charArgs() }));
+  const artifacts = (Array.isArray(raw.artifacts) ? raw.artifacts : []).map(entry => {
+    const rec = asRecord(entry);
+    return {
+      id: typeof rec.id === 'string' ? rec.id : '',
+      filename: typeof rec.filename === 'string' ? rec.filename : '',
+      mime: typeof rec.mime === 'string' ? rec.mime : 'application/octet-stream',
+      size: Number(rec.size) || 0,
+      previewable: rec.previewable === true,
+      preview_url: typeof rec.preview_url === 'string' ? rec.preview_url : undefined,
+      download_url: typeof rec.download_url === 'string' ? rec.download_url : undefined,
+      created_at: typeof rec.created_at === 'string' ? rec.created_at : '',
+      updated_at: typeof rec.updated_at === 'string' ? rec.updated_at : '',
+      revision: Number(rec.revision) || 0,
+    } as StudioLibraryArtifact;
+  }).filter(artifact => artifact.id);
+  const selfItems = (Array.isArray(raw.self_items) ? raw.self_items : []).map(entry => {
+    const rec = asRecord(entry);
+    return {
+      path: typeof rec.path === 'string' ? rec.path : '',
+      kind: typeof rec.kind === 'string' ? rec.kind : '',
+      size: Number(rec.size) || 0,
+      previewable: rec.previewable === true,
+    } as StudioSelfItemEntry;
+  }).filter(entry => entry.path);
+  return { artifacts, self_items: selfItems };
+}
+
+export async function loadStudioSelfItem(path: string): Promise<StudioSelfItemContent> {
+  const raw = asRecord(await invokeGated<unknown>('load_studio_self_item', { path, ...charArgs() }));
+  return {
+    path: typeof raw.path === 'string' ? raw.path : path,
+    content: typeof raw.content === 'string' ? raw.content : '',
+    truncated: raw.truncated === true,
+    size: Number(raw.size) || 0,
+    revision: Number(raw.revision) || 0,
+  };
+}
+
+/** True when the error string carries the backend's 409 revision_conflict. */
+export function isStudioRevisionConflict(error: unknown): boolean {
+  return String(error).includes('409');
+}

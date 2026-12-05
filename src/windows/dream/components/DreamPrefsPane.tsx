@@ -37,6 +37,8 @@ import {
 import { Icon } from '../../../shared/ui/UIKit';
 import { DreamBackgroundCropper } from '../../../shared/images/DreamBackgroundCropper';
 import { useI18n } from '../../../shared/i18n';
+import { getUIPref, setUIPref } from '../../../shared/uiPreferences';
+import { DREAM_PRESENTATION_MODES, isDreamPresentationMode, type DreamPresentationMode } from '../dreamPresentation';
 import { MEMORY_ACCESS_LABELS, BOUNDARY_LEVEL_LABELS, LUCID_MODE_LABELS, SaveState, SettingRow, SelectPref, DynamicSelectPref, StatusItem } from './dreamPrefsShared';
 import { scenarioValue, formatDreamMode, getScenarioState, getMirrorState, MirrorStateGroup, ScenarioStateGroup, BackgroundImportCard } from './dreamStatusGroups';
 import { DREAM_COLOR_GROUPS, DreamColorTab } from './DreamColorTab';
@@ -45,11 +47,6 @@ import { DreamBehaviorSection } from './DreamBehaviorSection';
 import { DreamContextSection } from './DreamContextSection';
 import { DreamStatusSection } from './DreamStatusSection';
 import { JailbreakMultiPicker } from './JailbreakMultiPicker';
-
-
-
-
-
 
 type DreamPrefsTab = 'status' | 'context' | 'system' | 'world' | 'color' | 'other';
 
@@ -95,20 +92,7 @@ interface DreamPrefsPaneProps {
   onClose: () => void;
 }
 
-
-
-
-
-
-
-
-
-
-
-
 // ── Dream color editor ───────────────────────────────────────────────────────
-
-
 
 export function DreamPrefsPane({
   open,
@@ -144,6 +128,8 @@ export function DreamPrefsPane({
   const [backgroundError, setBackgroundError] = useState<string | null>(null);
   const backgroundFileRef = useRef<HTMLInputElement>(null);
   const backgroundFileToneRef = useRef<DreamBackgroundTone>('day');
+  const [presentationMode, setPresentationMode] = useState<DreamPresentationMode>(() => { const saved = getUIPref<unknown>('dream.presentationMode', 'live2d'); return isDreamPresentationMode(saved) ? saved : 'live2d'; });
+  const choosePresentationMode = (next: DreamPresentationMode) => { setPresentationMode(next); setUIPref('dream.presentationMode', next); };
 
   const isDreamActive = dreamState?.status === 'DREAM_ACTIVE' || dreamState?.status === 'DREAM_EXIT_REQUESTED';
 
@@ -366,6 +352,15 @@ export function DreamPrefsPane({
 
           {mode === 'single' && tab === 'context' && settingsLoading && !settings && (
             <div className="dream-prefs__placeholder">正在读取梦境上下文…</div>
+          )}
+
+          {tab === 'system' && (
+            <SettingRow label={t('v5.dream.presentationMode')} hint={t('v5.dream.presentationModeHint')} deferred={false}>
+              <SelectPref value={presentationMode} options={[...DREAM_PRESENTATION_MODES]} onChange={choosePresentationMode} labels={{
+                live2d: t('v5.dream.mode.live2d'), text: t('v5.dream.mode.text'),
+                three: t('v5.dream.mode.three'), video: t('v5.dream.mode.video'),
+              }} />
+            </SettingRow>
           )}
 
           {tab === 'system' && (

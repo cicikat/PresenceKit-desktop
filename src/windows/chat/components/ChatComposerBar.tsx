@@ -9,7 +9,8 @@ import { chatThemeFontSize } from '../../../shared/chatAppearance';
 export function ChatComposerBar(props: any) {
   const { archiveRequest, attachments, avatars, chatFontSize, compactLayout, controlRereadDates, currentHue, deleteTurn, deletedLocalIds, draftError, handleMicClick, hidden, hiddenTurns, input, isHud, isSideComposer, loading, messages, onClickAttach, onClickImage, onInputChange, onOpenRoom, pasteAttachments, preparing, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, send, setAttachments, setDeleteTurn, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, state, stopButtonMount, t, voice } = props;
   return (
-<div data-chat-region="composer" style={{ gridArea: 'composer', position: 'relative', minWidth: 0, padding: 18, borderTop: isSideComposer ? 'none' : '1px solid var(--paper-edge)', borderLeft: isSideComposer ? '1px solid var(--paper-edge)' : 'none', background: avatars.chatBackground?.dataUrl ? 'oklch(from var(--paper-2) l c h / 0.85)' : 'var(--paper-2)', ...(isSideComposer ? { overflowY: 'auto' } : {}), ...(isHud ? { borderRight: '1px solid var(--paper-edge)' } : {}) }}>
+<div data-chat-region="composer" style={{ gridArea: 'composer', position: 'relative', minWidth: 0, padding: '12px 24px 16px', borderTop: isSideComposer ? 'none' : '1px solid var(--paper-edge)', borderLeft: isSideComposer ? '1px solid var(--paper-edge)' : 'none', background: avatars.chatBackground?.dataUrl ? 'oklch(from var(--paper) l c h / 0.85)' : 'var(--paper)', ...(isSideComposer ? { overflowY: 'auto' } : {}), ...(isHud ? { borderRight: '1px solid var(--paper-edge)' } : {}) }}>
+        <div className="everyday-composer-inner">
         <ConversationControls stopButtonMount={stopButtonMount} archiveRequest={archiveRequest} pendingRequests={messages.filter(item=>item.delivery==='sending' || item.delivery==='processing').map(item=>item.id)}
           deleteTurn={deleteTurn} clearDelete={()=>setDeleteTurn(undefined)} onRefresh={()=>{controlRereadDates.current=true;refreshHistory.current();}}
           onStopped={requestId=>{retireStoppedRequest(requestId);refreshHistory.current();}}
@@ -91,28 +92,13 @@ export function ChatComposerBar(props: any) {
             ))}
           </div>
         )}
-        <div className={`chat-composer-row${compactLayout ? ' chat-composer-row--compact' : ''}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
-          <button onClick={() => void handleMicClick()} title={voice.isRecording ? '点击停止录音' : '语音输入 (Alt+1)'} aria-label={voice.isRecording ? '点击停止录音' : '语音输入 (Alt+1)'} style={{
-            width: 44, height: 44, borderRadius: 'var(--radius-md)',
-            background: voice.isRecording ? 'oklch(0.55 0.18 25)' : 'var(--paper)',
-            color: voice.isRecording ? '#fff' : 'var(--ink)',
-            border: '1px solid var(--paper-edge)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', transition: 'all 0.15s',
-            animation: voice.isRecording ? 'mic-pulse 1.2s ease-in-out infinite' : 'none',
-          }}>
-            <Icon name="mic" size={18} />
-          </button>
-          <button onClick={() => setShowAttachMenu(s => !s)} title="更多操作" aria-label="更多操作" style={{
-            width: 44, height: 44, borderRadius: 'var(--radius-md)',
-            background: showAttachMenu ? 'var(--ink)' : 'var(--paper)',
-            color: showAttachMenu ? 'var(--paper)' : 'var(--ink)',
-            border: '1px solid var(--paper-edge)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', transition: 'all 0.15s',
-          }}>
-            <Icon name="plus" size={18} />
-          </button>
+        <div className="everyday-composer-tools">
+          <button type="button" onClick={onClickAttach}><Icon name="attach" size={14} />{t('v5.chat.file')}</button>
+          <button type="button" onClick={onClickImage}><Icon name="attach" size={14} />{t('v5.chat.image')}</button>
+          <button type="button" onClick={() => void handleMicClick()} aria-pressed={voice.isRecording} aria-label={t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')}><Icon name="mic" size={14} />{t(voice.isRecording ? 'v5.chat.stopRecording' : 'v5.chat.voice')}</button>
+          <button type="button" onClick={() => setShowAttachMenu(s => !s)} aria-expanded={showAttachMenu} aria-label={t('v5.chat.more')}><Icon name="plus" size={14} /></button>
+        </div>
+        <div className={`everyday-composer-row chat-composer-row${compactLayout ? ' chat-composer-row--compact' : ''}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
           <textarea
             value={input}
             onChange={e => onInputChange(e.target.value)}
@@ -121,33 +107,34 @@ export function ChatComposerBar(props: any) {
               if (files.length) { e.preventDefault(); void pasteAttachments(files); }
             }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
-            placeholder="写点什么…"
+            placeholder={t('v5.chat.placeholder')}
             rows={1}
             style={{
               flex: 1, resize: 'none', width: '100%', minWidth: 0,
-              padding: '11px 14px', borderRadius: 'var(--radius-md)',
-              background: 'var(--paper)', border: '1px solid var(--paper-edge)',
-              color: 'var(--ink)', fontSize: chatFontSize, fontFamily: 'var(--font-serif)',
+              padding: '10px 13px', borderRadius: 10,
+              background: 'var(--paper-2)', border: '1px solid var(--paper-edge)',
+              color: 'var(--ink)', fontSize: chatFontSize, fontFamily: 'var(--font-sans)',
               outline: 'none', minHeight: 44, maxHeight: 120, lineHeight: 1.5,
             }}
           />
           <span ref={setStopButtonMount} style={{display:'contents'}} />
           <button onClick={() => void send()} disabled={preparing || (!input.trim() && !attachments.length)} style={{
-            height: 44, padding: '0 18px', borderRadius: 'var(--radius-md)',
-            background: 'var(--accent)', color: 'var(--paper)',
+            height: 44, padding: '0 18px', borderRadius: 9,
+            background: 'var(--forest)', color: 'var(--on-forest)',
             border: 'none', fontWeight: 600, cursor: 'pointer',
             fontFamily: 'inherit', fontSize: chatThemeFontSize(13),
             display: 'flex', alignItems: 'center', gap: 6, letterSpacing: 0.5,
           }}>
-            <Icon name="send" size={15} /> 寄出
+            <Icon name="send" size={15} /> {t('v5.chat.send')}
           </button>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
+        <div className="everyday-composer-foot">
           {state.wantToSpeak && (
             <span className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: `oklch(0.45 0.12 ${currentHue})`, letterSpacing: 1.2 }}>
-              · 他想说什么…
+              {t('v5.chat.wantToSpeak')}
             </span>
           )}
+        </div>
         </div>
       </div>
   );

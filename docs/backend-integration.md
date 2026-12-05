@@ -1262,3 +1262,23 @@ Reality 聊天新增 Session-scoped `/conversation/state`、精确 turn delete �
 补记（GPT 评审对接）：后端 `/chat-log` 的 `order()` 把工具条目排在整轮合并条目前（[tool, turn] 紧邻），桌面历史渲染不得照接口顺序直出。`entriesToMsgs` 拆分 user/assistant 后走同模块纯函数 `groupToolsIntoTurns`，按 `turn_id`（工具条目取 `tool_activity.turn_id`）把工具链插回同轮 user 之后、assistant 之前；未答轮次以条目级 `user_turn_id` 作只读分组键（保持独立字段、永不升为规范 `turn_id`，评审方案 1）；无归组的 autonomy 工具保持独立位置不动。
 
 观测：后端 executions/state/mutations 与 desktop archive。自动化覆盖 scoped 请求、真实取消、迟到/重连过滤、长按菜单；desktop 隔离组件浏览器验收不等于 native/双设备/真实模型验收。未安装新包、未生产部署。旧无可靠来源的 facts/identity 不做猜测批量删除，恢复向量待既有 missing-projection 修复，Dossier 源恢复后需重算。
+
+
+---
+
+## v5 第二批：能力状态与创作空间端点（2026-12-05）
+
+后端契约（权威）：后端仓 `docs/contracts/three-repo/desktop-v5-studio-and-capabilities.md`
+（后端 main `c3786665`）。桌面经新增 Tauri command（`src-tauri/src/commands/studio.rs`，
+reqwest `no_proxy()` + Bearer）转发，前端 API 层为 `src/shared/api/capabilities.ts` 与
+`src/shared/api/studio.ts`；全部端点接受 `char_id` 查询参数，缺省当前角色。
+
+| 端点 | Tauri command | scope | 桌面消费方 |
+| --- | --- | --- | --- |
+| `GET /capabilities/mcp` | `load_mcp_capabilities` | state.read | 「一起做事」首页 McpStatusGrid（只展示 name/display_name/category/connected/tool_count） |
+| `GET/POST /spaces`、`GET/PATCH/DELETE /spaces/{id}` | `list/create/get/update/delete_studio_space` | chat | StudioWindow 空间栏与画布 |
+| `POST /spaces/{id}/items`、`PATCH/DELETE /spaces/{id}/items/{item_id}` | `add/update/delete_studio_item` | chat | MuseCanvas（note/widget 的 PATCH 强制 `expected_revision`，冲突 409 `revision_conflict`） |
+| `GET /studio/library` | `load_studio_library` | memory.read | ArtifactLibraryView / PickExistingModal |
+| `GET /studio/self-item?path=` | `load_studio_self_item` | memory.read | self 文件正文查看（穿越 403、保留名 404） |
+
+后端未部署到当前环境时，上述界面呈现诚实未接入态（错误 + 重试），不放假数据。

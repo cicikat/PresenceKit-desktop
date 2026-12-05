@@ -30,7 +30,12 @@ export function ActivityWindow({ onClose }: ActivityWindowProps) {
         display: 'flex',
       } as CSSProperties}
     >
-      <div className="workspace-toolbar">
+      {/* v5 slim head (Phase 2.1): no toolbar bar — back pill + serif title
+          on the warm paper itself, preferences kept as a quiet text action. */}
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0,
+        padding: '12px 18px', borderBottom: '1px solid var(--paper-edge)', background: 'var(--paper)',
+      }}>
         <WorkspaceBackButton onClick={activeTab === 'home' ? onClose : () => setActiveTab('home')} label={t(activeTab === 'home' ? 'navigation.backChat' : 'navigation.backActivities')} />
         <div className="serif" style={{ flex: 1, fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>{t('activity.window.label')}</div>
         <button type="button" className="workspace-action" onClick={() => window.dispatchEvent(new Event('open-activity-preferences'))}>{t('navigation.preferences')}</button>

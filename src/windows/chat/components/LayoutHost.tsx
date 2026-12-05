@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { SLOT_IDS, type SlotId } from '../../../shared/layout/contract';
 import type { LayoutManifest } from '../../../shared/layout/types';
 
@@ -16,7 +16,7 @@ export function LayoutHost({ manifest, slots, sidebarSize }: LayoutHostProps) {
   return (
     <div
       className="chat-ui__layout"
-      style={{ width: '100%', height: '100%', display: 'flex', flex: '1 1 auto', minHeight: 0, minWidth: 0, flexDirection: manifest.direction, position: 'relative', containerType: 'inline-size', containerName: 'chat-layout' }}
+      style={{ '--layout-ribbon-width': `${manifest.slots.ribbon.size ?? 64}px`, width: '100%', height: '100%', display: 'flex', flex: '1 1 auto', minHeight: 0, minWidth: 0, flexDirection: manifest.direction, position: 'relative', containerType: 'inline-size', containerName: 'chat-layout' } as CSSProperties}
     >
       {orderedSlots.map(slotId => {
         const slot = manifest.slots[slotId];

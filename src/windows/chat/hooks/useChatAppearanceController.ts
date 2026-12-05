@@ -10,7 +10,7 @@ import type { LayoutRecord } from '../../../shared/layout/types';
 
 const SIDEBAR_MIN = 250;
 const SIDEBAR_MAX = 540;
-const SIDEBAR_DEFAULT = 340;
+const SIDEBAR_DEFAULT = 255;
 
 function getLayoutSidebarWidth(layout: LayoutRecord): number {
   const layoutDefault = layout.manifest.slots.sidebar.size ?? SIDEBAR_DEFAULT;

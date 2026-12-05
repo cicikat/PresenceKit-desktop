@@ -1,4 +1,7 @@
-﻿import { deferredComponent } from '../../shared/ui/deferredComponent';
+import '../../shared/theme/everyday-life.css';
+import { OtherPanel } from '../../windows/chat/components/OtherPanel';
+import type { OtherAction } from '../../windows/chat/components/OtherEntries';
+import { deferredComponent } from '../../shared/ui/deferredComponent';
 import { Suspense, useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { StateEngine } from '../../shared/state/store';
@@ -40,6 +43,7 @@ import { useI18n } from '../../shared/i18n';
 
 const { Component: ActivityWindow, preload: loadActivity } = deferredComponent(() => import('../../windows/activity/ActivityWindow').then(m => ({ default: m.ActivityWindow })));
 const { Component: PrivateSpaceWindow, preload: loadPrivateSpace } = deferredComponent(() => import('../../windows/private/PrivateSpaceWindow').then(m => ({ default: m.PrivateSpaceWindow })));
+const { Component: StudioWindow, preload: loadStudio } = deferredComponent(() => import('../../windows/studio/StudioWindow').then(m => ({ default: m.StudioWindow })));
 const { Component: DreamWindow, preload: loadDream } = deferredComponent(() => import('../../windows/dream/DreamWindow').then(m => ({ default: m.DreamWindow })), <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>);
 const { Component: PreferencesPanel, preload: loadPreferences } = deferredComponent(() => import('../../windows/chat/components/preferences/PreferencesPanel').then(m => ({ default: m.PreferencesPanel })), <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>);
 // Retain settings state after first opening; do not load or mount it on startup.
@@ -54,6 +58,7 @@ const warmPreferences = () => {
 };
 const warmActivity = () => { void loadActivity().catch(() => {}); };
 const warmPrivateSpace = () => { void loadPrivateSpace().catch(() => {}); };
+const warmStudio = () => { void loadStudio().catch(() => {}); };
 const warmDream = () => { void loadDream().catch(() => {}); };
 
 export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToyOpen?: () => void; onRoomOpen?: () => void; isCovered?: boolean } = {}) {
@@ -70,9 +75,10 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
   const navigation = useChatWindowNavigation();
   const { t } = useI18n();
   const [activityOpen, setActivityOpen] = useState(false);
-  const [mainView, setMainView] = useState<'chat' | 'private'>('chat');
+  const [mainView, setMainView] = useState<'chat' | 'private' | 'studio'>('chat');
   const [privateNavOpen, setPrivateNavOpen] = useState(() => getUIPref('private.navOpen', true));
-  const [studioNoticeOpen, setStudioNoticeOpen] = useState(false);
+  const [studioNavOpen, setStudioNavOpen] = useState(() => getUIPref('studio.navOpen', true));
+  const [otherOpen, setOtherOpen] = useState(false);
   const [archiveRequest, setArchiveRequest] = useState(0);
   const [documentVisible, setDocumentVisible] = useState(() => !document.hidden);
   useEffect(() => {
@@ -86,7 +92,7 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
-  const visualPaused = isCovered || activityOpen || mainView === 'private' || navigation.dreamWindowOpen || !documentVisible;
+  const visualPaused = isCovered || activityOpen || mainView !== 'chat' || navigation.dreamWindowOpen || !documentVisible;
 
   const appearanceController = useChatAppearanceController(engine);
   const petController = usePetController(engine, onToyOpen);
@@ -120,6 +126,21 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
     });
   }, [mainView, navigation]);
 
+  const handleStudioOpen = useCallback(() => {
+    warmStudio();
+    if (mainView !== 'studio') {
+      setMainView('studio');
+      setActivityOpen(false);
+      navigation.setGroupView(null);
+      return;
+    }
+    setStudioNavOpen(open => {
+      const next = !open;
+      setUIPref('studio.navOpen', next);
+      return next;
+    });
+  }, [mainView, navigation]);
+
   const togglePrivateNav = useCallback(() => {
     setPrivateNavOpen(open => {
       const next = !open;
@@ -129,8 +150,9 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
   }, []);
 
   // Preferences "other" entries: real actions, never placeholders.
-  const handleOtherAction = useCallback((action: 'archive' | 'spec' | 'group' | 'toy') => {
+  const handleOtherAction = useCallback((action: OtherAction) => {
     navigation.setPrefsOpen(false);
+    setOtherOpen(false);
     if (action === 'spec') {
       navigation.setSpecOpen(true);
       return;
@@ -141,13 +163,16 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
     }
     setMainView('chat');
     setActivityOpen(false);
-    if (action === 'group') {
+    if (action === 'status') {
+      navigation.setGroupView(null);
+      appearanceController.onSidebarTab('status');
+    } else if (action === 'group') {
       navigation.setGroupView('list');
     } else {
       navigation.setGroupView(null);
       setArchiveRequest(value => value + 1);
     }
-  }, [navigation, onToyOpen]);
+  }, [navigation, onToyOpen, appearanceController]);
   const [presenceNagEnabled, setPresenceNagEnabledState] = useState(() => isPresenceNagEnabled());
   const [proactiveGapHours, setProactiveGapHours] = useState(0.75);
   const [characterAvatarDataUrl, setCharacterAvatarDataUrl] = useState<string | null>(null);
@@ -264,11 +289,12 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
         } as CSSProperties}
       >
         <DesignModHost
-          nativePage={activityOpen || mainView === 'private' || navigation.groupView !== null}
+          presentersCovered={isCovered || activityOpen || mainView === 'studio' || navigation.groupView !== null}
+          nativePage={activityOpen || mainView !== 'chat' || navigation.groupView !== null}
           engine={engine}
           presenters={presenters}
           toolStatus={toolStatus}
-          isCovered={isCovered || activityOpen || mainView === 'private' || navigation.groupView !== null}
+          isCovered={isCovered || activityOpen || mainView !== 'chat' || navigation.groupView !== null}
           dreamActive={navigation.dreamWindowOpen}
           navigation={{ groupView: navigation.groupView, sidebarTab: appearanceController.sidebarTab, sidebarOpen: appearanceController.sidebarOpen }}
           commands={{
@@ -289,10 +315,14 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
           sidebarSize={appearanceController.sidebarWidth}
           slots={{
             ribbon: <DesignAwareRegion id="chat.ribbon"><Ribbon
+              otherOpen={otherOpen}
+              onOtherOpen={() => setOtherOpen(open => !open)}
               view={mainView}
               sidebarOpen={!activityOpen && appearanceController.sidebarOpen}
               onChatOpen={handleChatOpen}
-              onStudioOpen={() => setStudioNoticeOpen(true)}
+              onStudioOpen={handleStudioOpen}
+              studioNavOpen={studioNavOpen}
+              onStudioIntent={warmStudio}
               privateNavOpen={privateNavOpen}
               onPrivateOpen={handlePrivateOpen}
               petVisible={petController.petVisible}
@@ -336,9 +366,11 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
           )}
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}>
               {!isCovered && !activityOpen && mainView === 'chat' && navigation.groupView === null && !navigation.dreamWindowOpen && <AgentSessionIndicator />}
-              <ChatPanel archiveRequest={archiveRequest} hidden={activityOpen || mainView === 'private' || navigation.groupView !== null} key={charSwitchKey} engine={engine} chatRectRef={chatRectRef} headerVisible={appearanceController.chatHeaderVisible} chatFontSize={appearanceController.appearance.chatFontSize} chatOpacity={appearanceController.appearance.chatOpacity} showEmotionAccent={appearanceController.appearance.showEmotionAccent} showEmotionLabel={appearanceController.appearance.showEmotionLabel} dreamActive={navigation.dreamWindowOpen} characterAvatarDataUrl={characterAvatarDataUrl} mainLayout={appearanceController.activeLayout.manifest.mainLayout} onOpenRoom={onRoomOpen} onOpenPrefs={() => navigation.setPrefsOpen(true)} />
+              <ChatPanel archiveRequest={archiveRequest} hidden={activityOpen || mainView !== 'chat' || navigation.groupView !== null} key={charSwitchKey} engine={engine} chatRectRef={chatRectRef} headerVisible={appearanceController.chatHeaderVisible} chatFontSize={appearanceController.appearance.chatFontSize} chatOpacity={appearanceController.appearance.chatOpacity} showEmotionAccent={appearanceController.appearance.showEmotionAccent} showEmotionLabel={appearanceController.appearance.showEmotionLabel} dreamActive={navigation.dreamWindowOpen} characterAvatarDataUrl={characterAvatarDataUrl} mainLayout={appearanceController.activeLayout.manifest.mainLayout} onOpenRoom={onRoomOpen} onOpenPrefs={() => navigation.setPrefsOpen(true)} />
             {mainView === 'private' ? (
               <Suspense fallback={<LoadingSurface />}><PrivateSpaceWindow presenters={presenters} navOpen={privateNavOpen} onToggleNav={togglePrivateNav} characterAvatarDataUrl={characterAvatarDataUrl} /></Suspense>
+            ) : mainView === 'studio' ? (
+              <Suspense fallback={<LoadingSurface />}><StudioWindow onAskBuild={() => { setMainView('chat'); setActivityOpen(false); navigation.setGroupView(null); }} /></Suspense>
             ) : activityOpen ? (
               <Suspense fallback={<LoadingSurface />}><ActivityWindow onClose={() => setActivityOpen(false)} /></Suspense>
             ) : navigation.groupView === null ? (
@@ -379,6 +411,7 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
         onClose={navigation.closeDreamAfterglow}
       />
       <PaneHost />
+      {otherOpen && <OtherPanel onClose={() => setOtherOpen(false)} onAction={handleOtherAction} playModeEnabled={petController.playModeEnabled} />}
       <SpecPanel open={navigation.specOpen} onClose={() => navigation.setSpecOpen(false)} />
       <RetainedPreferences
         open={navigation.prefsOpen}
@@ -426,21 +459,6 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
         onCharacterAvatarChange={setCharacterAvatarDataUrl}
         onCharacterSwitched={() => setCharSwitchKey(k => k + 1)} />
       {navigation.yandereOpen && <YandereOverlay onClose={() => navigation.setYandereOpen(false)} />}
-      {studioNoticeOpen && (
-        <div onClick={() => setStudioNoticeOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 170, background: 'rgba(23,29,26,0.45)', display: 'flex' }}>
-          <div onClick={e => e.stopPropagation()} role="dialog" aria-label={t('v5.studio.noticeTitle')} style={{
-            margin: 'auto', width: 'min(380px, 90vw)', background: 'var(--paper)', color: 'var(--ink)',
-            border: '1px solid var(--paper-edge)', borderRadius: 12, padding: 20,
-            boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
-          }}>
-            <div className="serif" style={{ fontSize: 16, fontWeight: 600 }}>{t('v5.studio.noticeTitle')}</div>
-            <div style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.7, marginTop: 8 }}>{t('v5.studio.noticeBody')}</div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
-              <button type="button" onClick={() => setStudioNoticeOpen(false)} style={{ padding: '6px 12px', borderRadius: 7, border: '1px solid var(--paper-edge)', background: 'var(--paper-2)', color: 'var(--ink)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>{t('chat.control.close')}</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

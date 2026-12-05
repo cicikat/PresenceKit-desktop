@@ -7,14 +7,14 @@ import { DreamSidebar } from './components/DreamSidebar';
 import { DreamStatusSidebar } from './components/DreamStatusSidebar';
 import { DreamPrefsPane } from './components/DreamPrefsPane';
 import { DreamHelpPanel } from './components/DreamHelpPanel';
-import { DreamControlBar } from './components/DreamControlBar';
-import { DreamChatPanel } from './components/DreamChatPanel';
 import { DreamReplaySidebar } from './components/DreamReplaySidebar';
 import { DreamReplayTranscript } from './components/DreamReplayTranscript';
-import { RpgDreamPanel } from './components/RpgDreamPanel';
+import { DreamTextStage } from './components/DreamTextStage';
+import { DreamLive2DStage } from './components/DreamLive2DStage';
+import { DreamFutureStage } from './components/DreamFutureStage';
+import { isDreamPresentationMode, type DreamPresentationMode } from './dreamPresentation';
 import { isCurrentReplayRequest } from './replaySelection';
 import { SubHiddenStatePanel } from './components/SubHiddenStatePanel';
-import { Icon } from '../../shared/ui/UIKit';
 import { classifyHttpError } from '../../shared/api/httpError';
 import { getUIPref, setUIPref } from '../../shared/uiPreferences';
 import { avatarStore } from '../../shared/avatars/store';
@@ -37,10 +37,6 @@ type DreamSideTab = 'flow' | 'status' | 'subconscious' | 'replay';
 type DreamModal = 'prefs' | 'help' | null;
 type DreamTone = 'day' | 'night';
 
-const SIDEBAR_MIN = 250;
-const SIDEBAR_MAX = 480;
-const SIDEBAR_DEFAULT = 380;
-
 interface DreamWindowProps {
   mode?: 'single' | 'group';
   groupId?: string | null;
@@ -55,10 +51,9 @@ export function DreamWindow({ mode = 'single', groupId = null, groupRoster = {},
   const { dreamState, stateError, refresh: refreshState } = useDreamState(mode, groupId);
   const [phase, setPhase] = useState<WindowPhase>('loading');
   const [phaseError, setPhaseError] = useState<string | null>(null);
-  const [sideOpen, setSideOpen] = useState(true);
+  const [sideOpen, setSideOpen] = useState(false);
   const [sideTab, setSideTab] = useState<DreamSideTab>('flow');
   const [openModal, setOpenModal] = useState<DreamModal>(null);
-  const [sidebarWidth, setSidebarWidth] = useState(() => getUIPref('dream.sidebarWidth', SIDEBAR_DEFAULT));
   const [tone, setTone] = useState<DreamTone>(() => getUIPref('dream.tone', 'night'));
   const [entryMode, setEntryMode] = useState<DreamEntryMode>(() => getUIPref<DreamEntryMode>('dream.entryMode', 'sandbox'));
   const [scenarioScriptId, setScenarioScriptId] = useState(() => getUIPref('dream.scenarioScriptId', 'prison_demo'));
@@ -74,12 +69,26 @@ export function DreamWindow({ mode = 'single', groupId = null, groupRoster = {},
   const [replayDetail, setReplayDetail] = useState<DreamArchiveDetailResponse | null>(null);
   const [replayLoading, setReplayLoading] = useState(false);
   const [replayError, setReplayError] = useState(false);
-  const shellRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef(false);
   const replayRequestRef = useRef(0);
   const observedDreamRef = useRef<ObservedDreamStatus | null>(null);
   const closeIssuedRef = useRef(false);
   const replayActive = replayViewActive;
+  const [presentationMode, setPresentationMode] = useState<DreamPresentationMode>(() => {
+    const saved = getUIPref<unknown>('dream.presentationMode', 'live2d');
+    return isDreamPresentationMode(saved) ? saved : 'live2d';
+  });
+
+  // DreamPrefsPane writes dream.presentationMode; pick it up when the modal closes.
+  useEffect(() => {
+    if (openModal !== null) return;
+    const saved = getUIPref<unknown>('dream.presentationMode', 'live2d');
+    if (isDreamPresentationMode(saved)) setPresentationMode(saved);
+  }, [openModal ]);
+
+  const switchPresentationMode = useCallback((next: DreamPresentationMode) => {
+    setPresentationMode(next);
+    setUIPref('dream.presentationMode', next);
+  }, []);
 
   const updateAppearance = useCallback((patch: Partial<DreamAppearance>) => {
     setAppearance(current => {
@@ -395,48 +404,11 @@ export function DreamWindow({ mode = 'single', groupId = null, groupRoster = {},
     return () => window.removeEventListener('keydown', onKey);
   }, [closeReplay, handleWake, openModal, replayActive]);
 
-  useEffect(() => {
-    const onMove = (e: MouseEvent) => {
-      if (!dragRef.current || !shellRef.current) return;
-      const left = shellRef.current.getBoundingClientRect().left + 56;
-      const next = e.clientX - left;
-      const clamped = Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, next));
-      setSidebarWidth(clamped);
-      setUIPref('dream.sidebarWidth', clamped);
-    };
-    const onUp = () => {
-      dragRef.current = false;
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-    return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-    };
-  }, []);
-
-  const toggleSideTab = (tab: DreamSideTab) => {
-    if (sideOpen && sideTab === tab) {
-      setSideOpen(false);
-      return;
-    }
-    setSideTab(tab);
-    setSideOpen(true);
-  };
-
-  const startDividerDrag = () => {
-    dragRef.current = true;
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-  };
-
   const inputDisabled = phase !== 'active'
     || chatLoading
     || retentionText !== null
     || dreamState?.status === 'DREAM_EXIT_REQUESTED';
-  const sidebarPixels = sideOpen ? sidebarWidth : 0;
+  const isRpgDream = (dreamState?.dream_mode ?? dreamState?.mode) === 'rpg';
   const backgroundDataUrl = backgrounds[tone].dataUrl;
   const herAvatarDataUrl = characterAvatarDataUrl ?? defaultHerAvatarDataUrl;
 
@@ -464,46 +436,7 @@ export function DreamWindow({ mode = 'single', groupId = null, groupRoster = {},
       <div className="dream-theme__canvas" />
       <div className="dream-theme__mist" />
 
-      <div
-        ref={shellRef}
-        className="dream-theme__shell"
-        style={{
-          '--dream-sidebar-w': `${sidebarPixels}px`,
-          '--dream-divider-w': sideOpen ? '5px' : '0px',
-        } as CSSProperties}
-      >
-        <DreamRibbon
-          sideOpen={sideOpen}
-          sideTab={sideTab}
-          openModal={openModal}
-          tone={tone}
-          onTab={toggleSideTab}
-          onModal={setOpenModal}
-          onToneToggle={() => setTone(t => { const next = t === 'day' ? 'night' : 'day'; setUIPref('dream.tone', next); return next; })}
-        />
-
-        {sideOpen && (
-          <>
-            <DreamSidePane
-              tab={sideTab}
-              dreamState={dreamState}
-              mode={mode}
-              groupId={groupId}
-              roster={groupRoster}
-              herDataUrl={herAvatarDataUrl}
-              selectedReplayDreamId={replayDreamId}
-              onReplaySelect={openReplay}
-              onClose={() => setSideOpen(false)}
-            />
-            <div
-              className="dream-theme__divider"
-              onMouseDown={startDividerDrag}
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="调整梦境侧栏宽度"
-            />
-          </>
-        )}
+      <div className="dream-theme__shell">
 
         <section
           className="dream-theme__chat"
@@ -516,7 +449,16 @@ export function DreamWindow({ mode = 'single', groupId = null, groupRoster = {},
               aria-hidden="true"
             />
           )}
-          {!replayActive && <DreamControlBar dreamState={dreamState} phase={phase} herDataUrl={herAvatarDataUrl} onWake={handleWake} />}
+          {!replayActive && (
+            <div className="dream-float-head">
+              <span className="dream-float-head__pill">{dreamState?.scene_label || t('v5.dream.title')}</span>
+              <span className="dream-float-head__actions">
+                <button type="button" className="dream-ghost-btn" aria-pressed={sideOpen} onClick={() => setSideOpen(open => !open)}>{t('v5.dream.drawer')}</button>
+                <button type="button" className="dream-ghost-btn" aria-label={t('v5.dream.settings')} onClick={() => setOpenModal(openModal === 'prefs' ? null : 'prefs')}>⚙</button>
+                <button type="button" className="dream-ghost-btn dream-ghost-btn--wake" onClick={handleWake}>{t('v5.dream.wake')} ✕</button>
+              </span>
+            </div>
+          )}
 
           {/* State-specific content */}
           {replayActive ? (
@@ -590,18 +532,33 @@ export function DreamWindow({ mode = 'single', groupId = null, groupRoster = {},
 
           {!replayActive && (phase === 'active' || phase === 'ended') && (
             <>
-              {(dreamState?.dream_mode ?? dreamState?.mode) === 'rpg' ? <RpgDreamPanel disabled={phase === 'ended' || retentionText !== null} /> : <DreamChatPanel
-                messages={messages}
-                loading={chatLoading}
-                streamingActive={streamingActive}
-                inputDisabled={inputDisabled || retentionText !== null}
-                herDataUrl={herAvatarDataUrl}
-                mode={mode}
-                roster={groupRoster}
-                speakerName={dreamCharacterName}
-                onSend={send}
-                endedMessage={phase === 'ended' ? '梦境已关闭。按 WAKE 醒来。' : undefined}
-              />}
+              {presentationMode === 'three' || presentationMode === 'video' ? (
+                <DreamFutureStage mode={presentationMode} onBackToLive2D={() => switchPresentationMode('live2d')} />
+              ) : presentationMode === 'live2d' && !isRpgDream ? (
+                <DreamLive2DStage
+                  dreamState={dreamState}
+                  backgroundUrl={backgroundDataUrl}
+                  messages={messages}
+                  streamingActive={streamingActive}
+                  speakerName={dreamCharacterName}
+                  inputDisabled={inputDisabled || retentionText !== null}
+                  onSend={send}
+                />
+              ) : (
+                <DreamTextStage
+                  isRpg={isRpgDream}
+                  messages={messages}
+                  loading={chatLoading}
+                  streamingActive={streamingActive}
+                  inputDisabled={inputDisabled || retentionText !== null}
+                  herDataUrl={herAvatarDataUrl}
+                  mode={mode}
+                  roster={groupRoster}
+                  speakerName={dreamCharacterName}
+                  onSend={send}
+                  endedMessage={phase === 'ended' ? '梦境已关闭。按 WAKE 醒来。' : undefined}
+                />
+              )}
               {retentionText !== null && (
                 <div className="dream-theme__retention-bar">
                   <button
@@ -624,6 +581,44 @@ export function DreamWindow({ mode = 'single', groupId = null, groupRoster = {},
           )}
         </section>
       </div>
+
+      {sideOpen && (
+        <div className="dream-drawer">
+          <div className="dream-drawer__tabs" role="tablist" aria-label={t('v5.dream.drawer')}>
+            {(['flow', 'status', 'subconscious', 'replay'] as DreamSideTab[]).map(tab => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={sideTab === tab}
+                className={`dream-drawer__tab${sideTab === tab ? ' is-active' : ''}`}
+                onClick={() => setSideTab(tab)}
+              >
+                {tab === 'flow' ? '动向' : tab === 'status' ? '状态' : tab === 'subconscious' ? '潜意识' : t('dreamReplay.title')}
+              </button>
+            ))}
+          </div>
+          <DreamSidePane
+            tab={sideTab}
+            dreamState={dreamState}
+            mode={mode}
+            groupId={groupId}
+            roster={groupRoster}
+            herDataUrl={herAvatarDataUrl}
+            selectedReplayDreamId={replayDreamId}
+            onReplaySelect={openReplay}
+            onClose={() => setSideOpen(false)}
+          />
+          <div className="dream-drawer__foot">
+            <button type="button" className="dream-drawer__foot-btn" onClick={() => setTone(current => { const next = current === 'day' ? 'night' : 'day'; setUIPref('dream.tone', next); return next; })}>
+              {tone === 'day' ? '夜间' : '日间'}
+            </button>
+            <button type="button" className="dream-drawer__foot-btn" onClick={() => setOpenModal(openModal === 'help' ? null : 'help')}>
+              帮助
+            </button>
+          </div>
+        </div>
+      )}
 
       <DreamPrefsPane
         open={openModal === 'prefs'}
@@ -650,68 +645,6 @@ export function DreamWindow({ mode = 'single', groupId = null, groupRoster = {},
         onClose={() => setOpenModal(null)}
       />
     </div>
-  );
-}
-
-function DreamRibbon({
-  sideOpen,
-  sideTab,
-  openModal,
-  tone,
-  onTab,
-  onModal,
-  onToneToggle,
-}: {
-  sideOpen: boolean;
-  sideTab: DreamSideTab;
-  openModal: DreamModal;
-  tone: DreamTone;
-  onTab: (tab: DreamSideTab) => void;
-  onModal: (modal: DreamModal) => void;
-  onToneToggle: () => void;
-}) {
-  const { t } = useI18n();
-
-  return (
-    <nav className="dream-ribbon" aria-label="梦境导航">
-      <RibbonButton label="聊天" icon="chat" iconSize={16} active decorative compact />
-      <div className="dream-ribbon__separator" />
-      <div className="dream-ribbon__group">
-        <RibbonButton label="动向" icon="wind" active={sideOpen && sideTab === 'flow'} onClick={() => onTab('flow')} />
-        <RibbonButton label="状态" icon="pulse" active={sideOpen && sideTab === 'status'} onClick={() => onTab('status')} />
-        <RibbonButton label="潜意识" icon="sparkle" active={sideOpen && sideTab === 'subconscious'} onClick={() => onTab('subconscious')} />
-        <RibbonButton label={t('dreamReplay.title')} icon="bookmark" active={sideOpen && sideTab === 'replay'} onClick={() => onTab('replay')} />
-      </div>
-      <div className="dream-ribbon__spacer" />
-      <div className="dream-ribbon__group">
-        <RibbonButton label="偏好" icon="settings" active={openModal === 'prefs'} onClick={() => onModal(openModal === 'prefs' ? null : 'prefs')} />
-        <RibbonButton label="帮助" icon="spec" active={openModal === 'help'} onClick={() => onModal(openModal === 'help' ? null : 'help')} />
-        <RibbonButton label={tone === 'day' ? '夜间' : '日间'} icon={tone === 'day' ? 'mood' : 'sparkle'} active={false} onClick={onToneToggle} />
-      </div>
-    </nav>
-  );
-}
-
-function RibbonButton({ label, icon, iconSize = 18, active, decorative = false, compact = false, onClick }: {
-  label: string;
-  icon: string;
-  iconSize?: number;
-  active: boolean;
-  decorative?: boolean;
-  compact?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`dream-ribbon__button${active ? ' is-active' : ''}${compact ? ' is-compact' : ''}`}
-      aria-label={label}
-      title={label}
-      aria-disabled={decorative || undefined}
-      onClick={onClick}
-    >
-      <Icon name={icon} size={iconSize} />
-    </button>
   );
 }
 

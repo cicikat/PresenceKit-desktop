@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { wsClient } from '../../shared/api/ws';
-import { isSingleRealityMessage } from '../../shared/api/realityMessageScope';
-import { getActiveCharacterInfo } from '../../shared/activeCharacter';
+import { wsClient } from '../api/ws';
+import { isSingleRealityMessage } from '../api/realityMessageScope';
+import { getActiveCharacterInfo } from '../activeCharacter';
 import {
   startTurn,
   forceFinish,
@@ -12,9 +12,9 @@ import {
   applySegmentsToTurn,
   checkWatchdog,
   effectiveParts,
-} from '../../shared/room/turnIngest';
-import type { AssistantTurn } from '../../shared/room/turnIngest';
-import { setCallPerform, clearCallPerform } from '../../shared/room3d/callDirectiveLayers';
+} from '../room/turnIngest';
+import type { AssistantTurn } from '../room/turnIngest';
+import { setCallPerform, clearCallPerform } from '../room3d/callDirectiveLayers';
 
 // ── constants (see cc-tasks/06-room-vn-bubble-stream-reveal.md) ────────────────
 

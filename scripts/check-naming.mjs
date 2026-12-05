@@ -19,7 +19,6 @@ const SCAN_EXTS = new Set(['.ts', '.tsx', '.css']);
 const WHITELIST = [
   { file: 'shared/api/dream-types.ts', match: 'yexuan_tension' },
   { file: 'windows/dream/components/DreamSidebar.tsx', match: 'yexuan_tension' },
-  { file: 'windows/dream/components/DreamControlBar.tsx', match: 'yexuan_tension' },
 ];
 
 function isWhitelisted(relPath, line) {

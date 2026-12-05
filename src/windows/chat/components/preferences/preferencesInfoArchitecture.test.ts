@@ -8,7 +8,7 @@ import {
 describe('preferences information architecture', () => {
   it('keeps backend policy editors out of desktop preferences', () => {
     expect(CHAT_PREFERENCE_TABS.map(tab => tab.key)).toEqual([
-      'general', 'interface', 'characterChat', 'petInteraction', 'advanced', 'other',
+      'general', 'interface', 'local', 'petInteraction', 'other',
     ]);
   });
 
@@ -23,8 +23,8 @@ describe('preferences information architecture', () => {
   });
 
   it('collects rail-less legacy entries under other and keeps general ids aligned with rendering', () => {
-    expect(CHAT_PREFERENCE_SECTION_IDS.other).toEqual(['archive', 'spec', 'group', 'toy']);
-    expect(CHAT_PREFERENCE_SECTION_IDS.general).toEqual(expect.arrayContaining(['computerUse', 'deviceFileAgent', 'credentialVault']));
+    expect(CHAT_PREFERENCE_SECTION_IDS.other).toEqual(['archive', 'spec', 'group', 'toy', 'status', 'characterChat', 'advanced']);
+    expect(CHAT_PREFERENCE_SECTION_IDS.local).toEqual(expect.arrayContaining(['visualPerception', 'computerUse', 'deviceFileAgent', 'credentialVault']));
     expect(CHAT_PREFERENCE_SECTION_IDS.general).not.toContain('adminPanelBridge');
   });
 
