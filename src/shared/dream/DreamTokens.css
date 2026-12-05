@@ -285,7 +285,7 @@
 
 .dream-theme__chat {
   position: absolute;
-  inset: 0 0 0 calc(var(--dream-ribbon-w) + var(--dream-sidebar-w) + var(--dream-divider-w));
+  inset: 0;
   z-index: 1;
   height: 100%;
   box-sizing: border-box;
@@ -2358,4 +2358,144 @@
   .dream-flow-sidebar__stardust {
     animation: none;
   }
+}
+
+/* ── v5 Phase 4: floating head + right drawer ─────────────────────────────
+ * The left ribbon is gone: the chat is full-bleed, the scene pill and
+ * actions float over it, and the four side panes live in a right-hand
+ * drawer that is closed by default. */
+.dream-theme__chat > .dream-float-head {
+  position: absolute;
+  top: 18px;
+  left: 22px;
+  right: 22px;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.dream-float-head__pill {
+  pointer-events: auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgb(20 26 24 / 0.55);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: calc(13px * var(--dream-theme-font-scale, 1));
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dream-float-head__actions {
+  pointer-events: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.dream-ghost-btn {
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: rgb(20 26 24 / 0.55);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font-family: inherit;
+  font-size: calc(12px * var(--dream-theme-font-scale, 1));
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.dream-ghost-btn:hover {
+  background: rgb(20 26 24 / 0.72);
+}
+
+.dream-ghost-btn--wake {
+  background: rgb(255 255 255 / 0.88);
+  color: #23202b;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.dream-ghost-btn--wake:hover {
+  background: #fff;
+}
+
+.dream-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 7;
+  width: min(340px, 92vw);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -18px 0 44px rgb(10 8 16 / 0.28);
+}
+
+.dream-drawer .dream-theme__sidebar {
+  position: relative;
+  inset: auto;
+  width: auto;
+  height: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.dream-drawer__tabs {
+  display: flex;
+  gap: 4px;
+  padding: 12px 14px 0;
+  background: rgb(47 42 56 / 0.96);
+}
+
+.dream-theme--night .dream-drawer__tabs {
+  background: rgb(18 26 46 / 0.96);
+}
+
+.dream-drawer__tab {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: transparent;
+  color: rgb(237 225 242 / 0.75);
+  font-family: inherit;
+  font-size: calc(11.5px * var(--dream-theme-font-scale, 1));
+  cursor: pointer;
+}
+
+.dream-drawer__tab.is-active {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+
+.dream-drawer__foot {
+  display: flex;
+  gap: 8px;
+  padding: 12px 14px;
+  background: rgb(47 42 56 / 0.96);
+  border-top: 1px solid rgb(255 255 255 / 0.10);
+}
+
+.dream-theme--night .dream-drawer__foot {
+  background: rgb(18 26 46 / 0.96);
+}
+
+.dream-drawer__foot-btn {
+  flex: 1;
+  padding: 8px 0;
+  border-radius: 9px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: rgb(255 255 255 / 0.06);
+  color: rgb(237 225 242 / 0.9);
+  font-family: inherit;
+  font-size: calc(12px * var(--dream-theme-font-scale, 1));
+  cursor: pointer;
 }
