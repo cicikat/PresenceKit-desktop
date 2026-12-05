@@ -977,20 +977,12 @@ ensure/show/destroy commands through the coordinator. Token onboarding adds no
 IPC command; its timeout and cancellation boundary is local to the React
 gate.
 
-## Brief 194: native admin-panel bridge
+## 管理面板入口边界
 
-The General preferences connection page can open the backend admin panel through
-`open_admin_panel`. The command creates one temporary `127.0.0.1` listener on
-an OS-assigned port and opens a capability-bearing loopback URL in the system
-browser. The browser receives no backend token and does not choose the upstream
-URL. Rust validates the saved `backendBase`, uses a `reqwest` client with
-`no_proxy()`, and forwards only the bounded admin HTTP allowlist.
-
-`admin_bridge_status` and `stop_admin_bridge` expose the local lifecycle to the
-settings page. Reopening reuses the single bridge for the same saved backend;
-changing connection settings, explicit stop, application exit, or 15 minutes of
-listener idleness invalidates the capability and releases the port. This is a
-desktop-only transport convenience, not a new backend authentication boundary.
+桌面不再提供打开后端管理面板的入口或本地转发服务。原 open_admin_panel、
+admin_bridge_status、stop_admin_bridge IPC 及原生 listener 已移除；连接配置保存不再操作 bridge。
+后端管理服务、认证和手机行为不变。聊天附件统一从一个文件选择器选取，仍使用既有
+图片/文档分类、大小限制及上传/发送接口，未合并后端协议。
 
 ## Design satellite teardown (Brief 62)
 

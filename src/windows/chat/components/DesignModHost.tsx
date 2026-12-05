@@ -47,7 +47,6 @@ interface DesignModHostProps {
     closeSidebar: () => void;
     setSidebarTab: (tab: string) => void;
     openPrefs: () => void;
-    openAdminPanel: () => void;
     restoreDefault: () => void;
   };
   renderSidebar: (tab: 'flow' | 'garden' | 'diary' | 'status') => ReactNode;
@@ -81,58 +80,6 @@ function useViewportSignals(isCovered: boolean, paused: boolean) {
   }, [isCovered, paused]);
 }
 
-function DesignModRecoveryOverlay({
-  diagnostic,
-  phase,
-  open,
-  onToggle,
-  onOpenPreferences,
-  onOpenAdminPanel,
-  t,
-}: {
-  diagnostic: DesignModDiagnostic;
-  phase: DesignModHostPhase;
-  open: boolean;
-  onToggle: () => void;
-  onOpenPreferences: () => void;
-  onOpenAdminPanel: () => void;
-  t: (key: any) => string;
-}) {
-  const status = t('designMod.hostRecoveryHint').replace('{status}', diagnostic.message);
-  return (
-    <div className="design-mod-system-overlay" data-design-mod-system-overlay="true">
-      <div className="design-mod-recovery" data-design-mod-needs-recovery={phase === 'builtin-default' ? 'false' : 'true'}>
-        {open && (
-          <div className="design-mod-recovery__panel" role="dialog" aria-label={t('designMod.hostMenu')}>
-            <div className="design-mod-recovery__status">{status}</div>
-            <div className="design-mod-recovery__actions">
-              <button type="button" className="design-mod-recovery__action" onClick={onOpenPreferences}>
-                {t('designMod.hostOpenPreferences')}
-              </button>
-              <button type="button" className="design-mod-recovery__action" onClick={onOpenAdminPanel}>
-                {t('designMod.hostOpenAdminPanel')}
-              </button>
-              <button type="button" className="design-mod-recovery__action" onClick={() => window.location.reload()}>
-                {t('designMod.hostReloadPage')}
-              </button>
-            </div>
-          </div>
-        )}
-        <button
-          type="button"
-          className="design-mod-recovery__trigger"
-          aria-label={t('designMod.hostMenu')}
-          aria-expanded={open}
-          title={t('designMod.hostMenu')}
-          onClick={onToggle}
-        >
-          {open ? '×' : '⋯'}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export function DesignModHost({ nativePage = false, presentersCovered, engine, presenters, toolStatus, isCovered, dreamActive, navigation, commands, renderSidebar, renderChat, children }: DesignModHostProps) {
   const { t } = useI18n();
   const [selectedId, setSelectedId] = useState(getSelectedDesignModId);
@@ -142,7 +89,6 @@ export function DesignModHost({ nativePage = false, presentersCovered, engine, p
   const [surfaceDiagnostics, setSurfaceDiagnostics] = useState<DesignSatelliteDiagnostic[]>([]);
   const [active, setActive] = useState(false);
   const [fps, setFps] = useState(0);
-  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [coordinator] = useState(() => new DesignRuntimeCoordinator());
   const attachmentsRef = useRef(new ComponentAttachmentRegistry());
   const geometryRef = useRef(new GeometryRegistry());
@@ -656,19 +602,13 @@ export function DesignModHost({ nativePage = false, presentersCovered, engine, p
             height: viewport.height,
             devicePixelRatio: viewport.devicePixelRatio,
           },
-          recoveryEntry: {
-            visible: true,
-            open: recoveryOpen,
-            canOpenPreferences: true,
-            canRestoreDefault: true,
-          },
         },
       });
     };
     publishHostDiagnostics();
     const unsubscribe = viewportStore.subscribe(publishHostDiagnostics);
     return () => { unsubscribe(); };
-  }, [attached, hostLayout.defaultShellVisible, hostLayout.modLayerVisible, hostPhase, recoveryOpen]);
+  }, [attached, hostLayout.defaultShellVisible, hostLayout.modLayerVisible, hostPhase]);
 
   useEffect(() => {
     const publishPresenterDiagnostics = () => publishDesignModDiagnostics({ presenters: presenters.getDiagnostics() });
@@ -702,14 +642,5 @@ export function DesignModHost({ nativePage = false, presentersCovered, engine, p
         </DesignAwareRegion>
       ) : null)}
     </div>}
-    <DesignModRecoveryOverlay
-      diagnostic={diagnostic}
-      phase={hostPhase}
-      open={recoveryOpen}
-      onToggle={() => setRecoveryOpen(value => !value)}
-      onOpenPreferences={commands.openPrefs}
-      onOpenAdminPanel={commands.openAdminPanel}
-      t={t}
-    />
   </div>;
 }

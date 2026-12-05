@@ -172,8 +172,8 @@ Host 仍负责 portal、公开 Host API、scene/satellite/snapshot 服务构造�
 先作废旧代次，再按既有 disposer-before-service 顺序清理。`cleanup()` 不增加代次，
 避免 activate 开头的资源释放把当前请求判成过期。公开 `updateBounds` 行为不变。
 
-宿主另有一个 click-through 的 system overlay，层级高于 Mod 舞台，提供打开 Preferences 和管理面板的轻量入口。
-它不是强制系统栏，不遮挡正常聊天或 Mod 交互；Mod 不得成为唯一的设置入口。
+宿主不再渲染右下角 system overlay 或管理面板入口。偏好设置由 Ribbon 进入，
+builtin-default 恢复保留在偏好「界面」的 Design Mod 设置中。内部 diagnostics 不再发布已移除入口的 recoveryEntry。
 
 `host.signals` 提供同步读取 + 订阅：
 

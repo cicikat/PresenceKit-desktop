@@ -1,4 +1,5 @@
 import '../../shared/theme/everyday-life.css';
+import '../../shared/theme/chat-responsive.css';
 import { OtherPanel } from '../../windows/chat/components/OtherPanel';
 import type { OtherAction } from '../../windows/chat/components/OtherEntries';
 import { deferredComponent } from '../../shared/ui/deferredComponent';
@@ -12,7 +13,6 @@ import { controlComputerUse } from '../../shared/api/computer-use';
 import { AgentSessionIndicator } from '../../shared/computer-use/AgentSessionIndicator';
 import { getActiveCharacterInfo, subscribeActiveCharacter, updateActiveCharacterFromAssets } from '../../shared/activeCharacter';
 import { getCharacterAvatar, getPromptAssets } from '../../shared/api/backend';
-import { openAdminPanel } from '../../shared/api/adminBridge';
 import { isPresenceNagEnabled, patchPresenceNagEnabled } from '../../shared/presenceNag';
 import { getProactiveGapHours, patchProactiveGapHours } from '../../shared/proactiveGap';
 import { YandereOverlay } from '../../windows/chat/components/YandereOverlay';
@@ -301,11 +301,6 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
             closeSidebar: appearanceController.closeSidebar,
             setSidebarTab: appearanceController.onSidebarTab,
             openPrefs: () => navigation.setPrefsOpen(true),
-            openAdminPanel: () => {
-              void openAdminPanel().catch(error => {
-                console.error('打开管理面板失败', error);
-              });
-            },
             restoreDefault: () => { setSelectedDesignModId('builtin-default'); navigation.setPrefsOpen(true); },
           }}
           renderSidebar={tab => <SidebarCapability presenters={presenters} sidebarRectRef={sidebarRectRef} tab={tab} />}

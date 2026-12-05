@@ -89,7 +89,6 @@ interface Context {
   hiddenTurns: RefObject<Set<string>>;
   input: string;
   onClickAttach: () => Promise<void>;
-  onClickImage: () => Promise<void>;
   onInputChange: (v: string) => void;
   onOpenRoom: any;
   pasteAttachments: (files: File[]) => Promise<void>;
@@ -107,7 +106,7 @@ interface Context {
   voice: VoiceInputHandle;
   isDraggingOver: boolean;
 }
-export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFontSize, compactLayout, mainLayout, hidden, rootRef, headerVisible, engine, language, onOpenPrefs, messages, historyStatus, artifactNotice, chatOpacity, chatRequests, historyRetryCountdown, init, isLoadingMore, loadMore, loadMoreError, loading, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, artifactPreview, setArtifactPreview, ctxMenu, onReplyToMsg, setDeleteTurn, setCtxMenu, onCopyMsg, archiveRequest, attachments, controlRereadDates, deleteTurn, deletedLocalIds, draftError, handleMicClick, hiddenTurns, input, onClickAttach, onClickImage, onInputChange, onOpenRoom, pasteAttachments, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, setAttachments, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, stopButtonMount, voice, isDraggingOver }: Context) {
+export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFontSize, compactLayout, mainLayout, hidden, rootRef, headerVisible, engine, language, onOpenPrefs, messages, historyStatus, artifactNotice, chatOpacity, chatRequests, historyRetryCountdown, init, isLoadingMore, loadMore, loadMoreError, loading, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, artifactPreview, setArtifactPreview, ctxMenu, onReplyToMsg, setDeleteTurn, setCtxMenu, onCopyMsg, archiveRequest, attachments, controlRereadDates, deleteTurn, deletedLocalIds, draftError, handleMicClick, hiddenTurns, input, onClickAttach, onInputChange, onOpenRoom, pasteAttachments, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, setAttachments, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, stopButtonMount, voice, isDraggingOver }: Context) {
   const currentHue = MOOD_HUE[state.mood];
   const herDataUrl = characterAvatarDataUrl ?? avatars.her.dataUrl;
   const youDataUrl = avatars.you.dataUrl;
@@ -210,7 +209,7 @@ export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFont
       )}
 
       {/* INPUT */}
-      {designRegion('chat.composer', <ChatComposerBar {...{ archiveRequest, attachments, avatars, chatFontSize, compactLayout, controlRereadDates, currentHue, deleteTurn, deletedLocalIds, draftError, handleMicClick, hidden, hiddenTurns, input, isHud, isSideComposer, loading, messages, onClickAttach, onClickImage, onInputChange, onOpenRoom, pasteAttachments, preparing, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, send, setAttachments, setDeleteTurn, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, state, stopButtonMount, t, voice }} />)}
+      {designRegion('chat.composer', <ChatComposerBar {...{ archiveRequest, attachments, avatars, chatFontSize, compactLayout, controlRereadDates, currentHue, deleteTurn, deletedLocalIds, draftError, handleMicClick, hidden, hiddenTurns, input, isHud, isSideComposer, loading, messages, onClickAttach, onInputChange, onOpenRoom, pasteAttachments, preparing, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, send, setAttachments, setDeleteTurn, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, state, stopButtonMount, t, voice }} />)}
 
       {isDraggingOver && (
         <div style={{
