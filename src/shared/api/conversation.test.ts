@@ -23,3 +23,8 @@ it('one stop targets the running request and leaves later queued inputs alone',(
  expect(selectExecutionToStop([queued,running])).toBe(running);
  expect(selectExecutionToStop([{...running,state:'committing'}])).toBeUndefined();
 });
+
+it('keeps the transcript reference when a poll does not hide any messages', () => {
+ const rows = [{ id: 'a', turnId: 'kept' }];
+ expect(visibleConversationMessages(rows, new Set(['other']), new Set())).toBe(rows);
+});

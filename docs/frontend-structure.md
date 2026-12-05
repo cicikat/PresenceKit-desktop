@@ -108,6 +108,14 @@ src/windows/chat/
 | `specOpen` / `prefsOpen` | 帮助/偏好浮层 |
 | `dreamWindowOpen` / `dreamAfterglow` | 控制 DreamWindow 显示和醒后余韵横幅 |
 
+### 输入与空间的响应路径
+
+- `ChatInputState` 是单个 ChatPanel 的内存草稿，只由输入区订阅；发送与语音通过同一对象同步读写，普通按键不会重绘历史列表。历史区域使用 memo，未变化的会话可见性快照保留原数组引用，避免后台对账反复重建聊天树。
+- `RetainedView` 首次显示轻量反馈，以 transition 挂载页面内容；私密空间与创作空间首次访问后保留实例和滚动/编辑状态。隐藏页暂停只读轮询和 presenter 消费，角色或连接配置变化以原 charSwitchKey 丢弃实例；活动页退出仍卸载活动内容。
+- 今日动向与记忆摘要只在窗口内复用按读取器区分的 ReadCache（默认 60 秒），并发请求合并；重连或显式重试可刷新，角色、连接配置和鉴权变化清空缓存并拒收旧代际结果。日记/花园 presenter 在有效期内恢复时沿用投影，连接/身份变化立即失效。
+- 创作空间列表及详情使用 60 秒新鲜期，详情至多保留 32 个空间；返回先显示已有内容，再按需刷新。写操作后强制回读并让旧读失效；保留 expected_revision 和冲突处理。作品库失败不会自动形成重试循环，只响应显式重试。
+- 这些状态都不落盘，不新增后端配置或手机设置，不更改 IPC/REST/WS 契约。
+
 ## DreamWindow（正式 Dream 入口）
 
 文件：`src/windows/dream/`

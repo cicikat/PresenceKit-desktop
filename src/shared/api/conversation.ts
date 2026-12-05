@@ -19,7 +19,8 @@ export const operationId = () => crypto.randomUUID();
 export const getConversationState = () => conversationRequest<ConversationState>('state');
 export const getConversationMutations = (after: number) => conversationRequest<ConversationMutations>('mutations', '', { after });
 export function visibleConversationMessages<T extends {turnId?: string; id: string; wsMsgId?: string}>(messages: T[], hidden: Set<string>, retired: Set<string>): T[] {
-  return messages.filter(item => !(item.turnId && hidden.has(item.turnId)) && !retired.has(item.id) && !(item.wsMsgId && retired.has(item.wsMsgId)));
+  const visible = messages.filter(item => !(item.turnId && hidden.has(item.turnId)) && !retired.has(item.id) && !(item.wsMsgId && retired.has(item.wsMsgId)));
+  return visible.length === messages.length ? messages : visible;
 }
 
 export function selectExecutionToStop(executions: Execution[]): Execution | undefined {

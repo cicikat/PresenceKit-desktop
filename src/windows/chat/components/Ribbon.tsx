@@ -129,7 +129,7 @@ function EmblemEditor({ onClose }: { onClose: () => void }) {
 
 export function Ribbon({
   view, sidebarOpen, onChatOpen, onStudioOpen, otherOpen, onOtherOpen, studioNavOpen, onStudioIntent,
-  privateNavOpen, onPrivateOpen,
+  privateNavOpen, onPrivateOpen, onPrivateIntent,
   petVisible, onPetToggle, petBusy, petError, onPetRetry,
   onOpenPrefs, onPrefsIntent,
   dreamWindowOpen, onDreamToggle, onDreamIntent,
@@ -185,7 +185,7 @@ export function Ribbon({
         <StudioGlyph />
       </RailBtn>
 
-      <RailBtn label={t('v5.nav.privateToggle')} active={view === 'private'} onClick={onPrivateOpen}>
+      <RailBtn label={t('v5.nav.privateToggle')} active={view === 'private'} onClick={onPrivateOpen} onIntent={onPrivateIntent}>
         <HomeGlyph />
       </RailBtn>
 

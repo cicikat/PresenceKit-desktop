@@ -1,3 +1,4 @@
+import { memo } from 'react';
 // Message transcript region (extracted from ChatPanel.tsx, Phase 2).
 // Receives the panel scope as props; markup is verbatim.
 import { Bubble } from './ChatBubble';
@@ -9,7 +10,7 @@ import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { TypingDots } from '../../../shared/ui/TypingDots';
 import { canResendChat } from '../chatReconciliation';
 
-export function ChatMessageList(props: any) {
+export const ChatMessageList = memo(function ChatMessageList(props: any) {
   const { artifactNotice, avatars, chatOpacity, chatRequests, currentHue, engine, fontSizes, herDataUrl, hidden, historyRetryCountdown, historyStatus, init, isHud, isLoadingMore, loadMore, loadMoreError, loading, messages, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, youDataUrl, youVisible } = props;
   return (
 <div
@@ -128,4 +129,4 @@ export function ChatMessageList(props: any) {
         </div>
       </div>
   );
-}
+});

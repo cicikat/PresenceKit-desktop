@@ -5,6 +5,10 @@
 > 本篇头部原叠加的施工/验收记录已整段移出；移出内容曾归档于 docs/history/backend-integration-head-records.md，该归档件已随同日删除审计移出当前树，原文可由 git 历史找回。
 
 
+## 只读投影的窗口内复用
+
+桌面对今日动向、记忆摘要及创作空间读取做短期内存复用与并发去重，隐藏页不继续轮询。已有内容可先显示，再在新鲜期结束、重连或显式重试时更新；空间写入后强制回读。角色、连接配置或鉴权变化会清空旧投影，旧请求不能重新填入新代际缓存。所有请求仍走既有 API/Tauri 桥与 owner/char/realm、scope 和 revision 校验；不缓存或重放写操作，不新增 IPC、REST、WS 字段、落盘状态、管理开关或手机设置。
+
 ## 314 隔离浏览器预览（current / observe）
 
 Windows文件poll的 `operations` 增加 `browser`，后端响应增加 `browser_tasks`。原生executor通过原grant/revision/epoch/nonce/lease/ACK处理 `action.op=browser` 和JSON query，任务冻结inspect；失联、新server epoch、任务不再列出或撤权时释放worker及Windows Job中的子进程。丢ACK不重放click，不把未知结果当完成。完整合同以相邻后端 `docs/device-file-agent-contract.md` 的314节为准。
