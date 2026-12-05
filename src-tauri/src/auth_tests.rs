@@ -111,3 +111,29 @@ fn http_client_has_timeout() {
     assert!(llm_http_client().is_ok());
 }
 
+
+#[test]
+fn structured_suffix_preserves_partial_detail_fields() {
+    // E0-05: only a code present — must survive without message/retryable.
+    let body = serde_json::json!({"detail": {"code": "sandbox.worker_unavailable"}});
+    assert_eq!(
+        crate::http_client::structured_error_suffix(&body).as_deref(),
+        Some("|code=sandbox.worker_unavailable")
+    );
+    let body = serde_json::json!({"detail": {"retryable": false}});
+    assert_eq!(
+        crate::http_client::structured_error_suffix(&body).as_deref(),
+        Some("|retryable=false")
+    );
+}
+
+#[test]
+fn structured_suffix_reads_new_envelope_and_drops_absent_fields() {
+    let body = serde_json::json!({"error": {"code": "llm.provider_unavailable", "message": "down", "retryable": true}});
+    assert_eq!(
+        crate::http_client::structured_error_suffix(&body).as_deref(),
+        Some("|code=llm.provider_unavailable|retryable=true|message=down")
+    );
+    let body = serde_json::json!({"detail": "plain string"});
+    assert_eq!(crate::http_client::structured_error_suffix(&body), None);
+}

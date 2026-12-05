@@ -18,6 +18,7 @@ import { isPresenceNagEnabled } from '../presenceNag';
 import { getActiveCharacterInfo } from '../activeCharacter';
 import { actionType, actionParams, stringParam } from './wsActionParams';
 import { createAvatarDirectiveGate } from './avatarDirectiveGate';
+import { WsDiagnostics, type WsDiagnosticsSnapshot } from './wsDiagnostics';
 
 const acceptAvatarDirective = createAvatarDirectiveGate();
 
@@ -57,6 +58,12 @@ class WSClient {
   private authFailed = false;
   private listenersPromise: Promise<void> | null = null;
   private handlers = new Map<string, Set<(payload: any) => void>>();
+  private diagnostics = new WsDiagnostics();
+
+  /** E0-06: bounded WS diagnostics snapshot (counts and close categories only). */
+  getDiagnostics(): WsDiagnosticsSnapshot {
+    return this.diagnostics.snapshot();
+  }
 
   on<K extends keyof EventMap>(event: K, handler: (payload: EventMap[K]) => void): () => void {
     if (!this.handlers.has(event)) this.handlers.set(event, new Set());
@@ -120,7 +127,7 @@ class WSClient {
         }),
         listen<NativeCloseEvent>('client-ws-close', event => {
           if (event.payload.connectionId !== this.connectionId) return;
-          this._handleClose(event.payload.replacedByNewConnection);
+          this._handleClose(event.payload.replacedByNewConnection, event.payload.code);
         }),
       ]).then(() => undefined);
     }
@@ -170,6 +177,7 @@ class WSClient {
     try {
       msg = JSON.parse(data);
     } catch {
+      this.diagnostics.recordMalformedFrame();
       return;
     }
 
@@ -239,7 +247,8 @@ class WSClient {
     }
   }
 
-  private _handleClose(replacedByNewConnection: boolean) {
+  private _handleClose(replacedByNewConnection: boolean, code?: number) {
+    if (typeof code === 'number') this.diagnostics.recordClose(code);
     this._clearTimers();
     this.connectionId = null;
     if (replacedByNewConnection) {
@@ -261,9 +270,14 @@ class WSClient {
 
   private _send(msg: ClientMessage) {
     if (this.connectionId === null) return;
+    // E0-06: a rejected native_ws_send must not vanish into an unhandled
+    // rejection — count it in diagnostics and warn (message type only).
     void invoke('native_ws_send', {
       connectionId: this.connectionId,
       message: JSON.stringify(msg),
+    }).catch(() => {
+      this.diagnostics.recordSendFailure();
+      console.warn('[ws] native_ws_send rejected:', msg.type);
     });
   }
 

@@ -42,3 +42,48 @@ describe('classifyHttpError', () => {
     expect(result.retryable).toBe(true);
   });
 });
+
+describe('classifyHttpError (E0-05 extensions)', () => {
+  it('classifies 403 as forbidden, 422 as validation, 502 as upstream, 504 as timeout', () => {
+    expect(classifyHttpError('HTTP 403: scope').kind).toBe('forbidden');
+    expect(classifyHttpError('HTTP 422: bad').kind).toBe('validation');
+    expect(classifyHttpError('HTTP 502: bad gateway').kind).toBe('upstream');
+    expect(classifyHttpError('HTTP 504: gateway timeout').kind).toBe('timeout');
+  });
+
+  it('does not call every status-less local error network', () => {
+    expect(classifyHttpError('request timed out after 30s').kind).toBe('timeout');
+    expect(classifyHttpError('连接失败，请检查后端地址').kind).toBe('network');
+    expect(classifyHttpError('本地状态损坏').kind).toBe('unknown');
+  });
+
+  it('preserves partial structured fields (code only, retryable only)', () => {
+    const onlyCode = classifyHttpError('HTTP 500|code=sandbox.worker_unavailable');
+    expect(onlyCode.code).toBe('sandbox.worker_unavailable');
+    expect(onlyCode.retryable).toBeNull();
+    const onlyRetryable = classifyHttpError('HTTP 500|retryable=false');
+    expect(onlyRetryable.code).toBeNull();
+    expect(onlyRetryable.retryable).toBe(false);
+    expect(onlyRetryable.message).not.toContain('retryable');
+  });
+
+  it('keeps a safe message and code on a 500 with structured detail', () => {
+    const result = classifyHttpError('HTTP 500|code=llm.provider_unavailable|retryable=true|message=模型服务暂时不可用');
+    expect(result.code).toBe('llm.provider_unavailable');
+    expect(result.retryable).toBe(true);
+    expect(result.message).toBe('模型服务暂时不可用');
+  });
+});
+
+describe('isTerminalForPolling', () => {
+  it('stops on retryable=false, 403 and validation; continues on network/429/5xx', async () => {
+    const { isTerminalForPolling } = await import('./httpError');
+    expect(isTerminalForPolling(classifyHttpError('HTTP 500|retryable=false'))).toBe(true);
+    expect(isTerminalForPolling(classifyHttpError('HTTP 403: scope'))).toBe(true);
+    expect(isTerminalForPolling(classifyHttpError('HTTP 422: bad'))).toBe(true);
+    expect(isTerminalForPolling(classifyHttpError('HTTP 409|code=X|retryable=true|message=Y'))).toBe(false);
+    expect(isTerminalForPolling(classifyHttpError('连接失败'))).toBe(false);
+    expect(isTerminalForPolling(classifyHttpError('HTTP 429: 慢一点|retry_after=5'))).toBe(false);
+    expect(isTerminalForPolling(classifyHttpError('HTTP 503: down'))).toBe(false);
+  });
+});

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { classifyHttpError, type ClassifiedHttpError } from './httpError';
+import { classifyHttpError, isTerminalForPolling, type ClassifiedHttpError } from './httpError';
 
 // 通用"轮询 + 指数退避"调度器，替换 ChatPanel/useDreamState 里各自手写的固定间隔
 // setInterval(fn, 5000/8000) 重试（cc-tasks/35 §2 "统一重试策略...不许各调用点自己写"）：
@@ -81,6 +81,13 @@ export function usePollingBackoff(
           clearTimers();
           setBackoffSeconds(null);
           onUnauthorizedRef.current?.();
+          return;
+        }
+        // E0-05: retryable=false / 403 / 不可重试 4xx 停止自动轮询，
+        // 只保留手动 retryNow；网络/超时/可重试 429 与 5xx 才继续退避。
+        if (isTerminalForPolling(classified)) {
+          clearTimers();
+          setBackoffSeconds(null);
           return;
         }
         const next = classified.retryAfterSeconds !== null
