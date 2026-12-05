@@ -35,8 +35,11 @@ import { usePetController } from '../../windows/chat/hooks/usePetController';
 import { useChatWindowNavigation } from '../../windows/chat/hooks/useChatWindowNavigation';
 import { LoadingSurface } from '../../shared/window/LoadingSurface';
 import { preloadPreferenceTab } from '../../windows/chat/components/preferences/deferredPages';
+import { getUIPref, setUIPref } from '../../shared/uiPreferences';
+import { useI18n } from '../../shared/i18n';
 
 const { Component: ActivityWindow, preload: loadActivity } = deferredComponent(() => import('../../windows/activity/ActivityWindow').then(m => ({ default: m.ActivityWindow })));
+const { Component: PrivateSpaceWindow, preload: loadPrivateSpace } = deferredComponent(() => import('../../windows/private/PrivateSpaceWindow').then(m => ({ default: m.PrivateSpaceWindow })));
 const { Component: DreamWindow, preload: loadDream } = deferredComponent(() => import('../../windows/dream/DreamWindow').then(m => ({ default: m.DreamWindow })), <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>);
 const { Component: PreferencesPanel, preload: loadPreferences } = deferredComponent(() => import('../../windows/chat/components/preferences/PreferencesPanel').then(m => ({ default: m.PreferencesPanel })), <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>);
 // Retain settings state after first opening; do not load or mount it on startup.
@@ -50,6 +53,7 @@ const warmPreferences = () => {
   preloadPreferenceTab('interface');
 };
 const warmActivity = () => { void loadActivity().catch(() => {}); };
+const warmPrivateSpace = () => { void loadPrivateSpace().catch(() => {}); };
 const warmDream = () => { void loadDream().catch(() => {}); };
 
 export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToyOpen?: () => void; onRoomOpen?: () => void; isCovered?: boolean } = {}) {
@@ -64,7 +68,11 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
   const toolStatusController = toolStatusRef.current;
   const [toolStatus, setToolStatus] = useState<ToolStatusOverlayState | null>(() => toolStatusController.get());
   const navigation = useChatWindowNavigation();
+  const { t } = useI18n();
   const [activityOpen, setActivityOpen] = useState(false);
+  const [mainView, setMainView] = useState<'chat' | 'private'>('chat');
+  const [privateNavOpen, setPrivateNavOpen] = useState(() => getUIPref('private.navOpen', true));
+  const [studioNoticeOpen, setStudioNoticeOpen] = useState(false);
   const [archiveRequest, setArchiveRequest] = useState(0);
   const [documentVisible, setDocumentVisible] = useState(() => !document.hidden);
   useEffect(() => {
@@ -78,10 +86,68 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
-  const visualPaused = isCovered || activityOpen || navigation.dreamWindowOpen || !documentVisible;
+  const visualPaused = isCovered || activityOpen || mainView === 'private' || navigation.dreamWindowOpen || !documentVisible;
 
   const appearanceController = useChatAppearanceController(engine);
   const petController = usePetController(engine, onToyOpen);
+
+  // v5 rail navigation: the chat button returns to chat from any other view,
+  // and toggles the (flow-only) sidebar when already in chat.
+  const handleChatOpen = useCallback(() => {
+    if (mainView !== 'chat' || activityOpen || navigation.groupView !== null) {
+      setMainView('chat');
+      setActivityOpen(false);
+      navigation.setGroupView(null);
+      if (!appearanceController.sidebarOpen) appearanceController.onSidebarTab('flow');
+      return;
+    }
+    if (appearanceController.sidebarOpen) appearanceController.closeSidebar();
+    else appearanceController.onSidebarTab('flow');
+  }, [mainView, activityOpen, navigation, appearanceController]);
+
+  const handlePrivateOpen = useCallback(() => {
+    warmPrivateSpace();
+    if (mainView !== 'private') {
+      setMainView('private');
+      setActivityOpen(false);
+      navigation.setGroupView(null);
+      return;
+    }
+    setPrivateNavOpen(open => {
+      const next = !open;
+      setUIPref('private.navOpen', next);
+      return next;
+    });
+  }, [mainView, navigation]);
+
+  const togglePrivateNav = useCallback(() => {
+    setPrivateNavOpen(open => {
+      const next = !open;
+      setUIPref('private.navOpen', next);
+      return next;
+    });
+  }, []);
+
+  // Preferences "other" entries: real actions, never placeholders.
+  const handleOtherAction = useCallback((action: 'archive' | 'spec' | 'group' | 'toy') => {
+    navigation.setPrefsOpen(false);
+    if (action === 'spec') {
+      navigation.setSpecOpen(true);
+      return;
+    }
+    if (action === 'toy') {
+      onToyOpen?.();
+      return;
+    }
+    setMainView('chat');
+    setActivityOpen(false);
+    if (action === 'group') {
+      navigation.setGroupView('list');
+    } else {
+      navigation.setGroupView(null);
+      setArchiveRequest(value => value + 1);
+    }
+  }, [navigation, onToyOpen]);
   const [presenceNagEnabled, setPresenceNagEnabledState] = useState(() => isPresenceNagEnabled());
   const [proactiveGapHours, setProactiveGapHours] = useState(0.75);
   const [characterAvatarDataUrl, setCharacterAvatarDataUrl] = useState<string | null>(null);
@@ -198,11 +264,11 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
         } as CSSProperties}
       >
         <DesignModHost
-          nativePage={activityOpen || navigation.groupView !== null}
+          nativePage={activityOpen || mainView === 'private' || navigation.groupView !== null}
           engine={engine}
           presenters={presenters}
           toolStatus={toolStatus}
-          isCovered={isCovered || activityOpen || navigation.groupView !== null}
+          isCovered={isCovered || activityOpen || mainView === 'private' || navigation.groupView !== null}
           dreamActive={navigation.dreamWindowOpen}
           navigation={{ groupView: navigation.groupView, sidebarTab: appearanceController.sidebarTab, sidebarOpen: appearanceController.sidebarOpen }}
           commands={{
@@ -223,17 +289,17 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
           sidebarSize={appearanceController.sidebarWidth}
           slots={{
             ribbon: <DesignAwareRegion id="chat.ribbon"><Ribbon
+              view={mainView}
               sidebarOpen={!activityOpen && appearanceController.sidebarOpen}
-              sidebarTab={appearanceController.sidebarTab}
-              onSidebarTab={appearanceController.onSidebarTab}
-              onCloseSidebar={appearanceController.closeSidebar}
-              onOpenArchive={() => setArchiveRequest(value => value + 1)}
+              onChatOpen={handleChatOpen}
+              onStudioOpen={() => setStudioNoticeOpen(true)}
+              privateNavOpen={privateNavOpen}
+              onPrivateOpen={handlePrivateOpen}
               petVisible={petController.petVisible}
               onPetToggle={petController.togglePet}
               petBusy={petController.petBusy}
               petError={petController.petError}
               onPetRetry={petController.retryPet}
-              onOpenSpec={() => navigation.setSpecOpen(true)}
               onOpenPrefs={() => navigation.setPrefsOpen(true)}
               onPrefsIntent={warmPreferences}
               onActivityIntent={warmActivity}
@@ -241,13 +307,9 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
               dreamWindowOpen={navigation.dreamWindowOpen}
               onDreamToggle={navigation.toggleDreamWindow}
               activityActive={activityOpen}
-              groupActive={navigation.groupView !== null}
-              onActivityOpen={() => { navigation.setGroupView(null); setActivityOpen(value => !value); }}
-              onToyOpen={onToyOpen}
-              playModeEnabled={petController.playModeEnabled}
-              onGroupOpen={() => { setActivityOpen(false); navigation.setGroupView(value => value === null ? 'list' : null); }}
+              onActivityOpen={() => { setMainView('chat'); navigation.setGroupView(null); setActivityOpen(value => !value); }}
             /></DesignAwareRegion>,
-            sidebar: !activityOpen && appearanceController.sidebarOpen ? <div style={{ display: 'flex', height: '100%', minWidth: 0, flex: 1 }}>
+            sidebar: mainView === 'chat' && !activityOpen && appearanceController.sidebarOpen ? <div style={{ display: 'flex', height: '100%', minWidth: 0, flex: 1 }}>
               {appearanceController.sidebarOnRight && <Divider onDrag={appearanceController.onDividerDrag} />}
               <div style={{ flex: 1, minWidth: 0 }}><SidebarPanel
                 engine={engine}
@@ -273,9 +335,11 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
             <VideoBg src={appearanceController.appearance.backgroundVideoPath} blur={appearanceController.appearance.backgroundBlur} paused={visualPaused} />
           )}
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}>
-              {!isCovered && !activityOpen && navigation.groupView === null && !navigation.dreamWindowOpen && <AgentSessionIndicator />}
-              <ChatPanel archiveRequest={archiveRequest} hidden={activityOpen || navigation.groupView !== null} key={charSwitchKey} engine={engine} chatRectRef={chatRectRef} headerVisible={appearanceController.chatHeaderVisible} chatFontSize={appearanceController.appearance.chatFontSize} chatOpacity={appearanceController.appearance.chatOpacity} showEmotionAccent={appearanceController.appearance.showEmotionAccent} showEmotionLabel={appearanceController.appearance.showEmotionLabel} dreamActive={navigation.dreamWindowOpen} characterAvatarDataUrl={characterAvatarDataUrl} mainLayout={appearanceController.activeLayout.manifest.mainLayout} onOpenRoom={onRoomOpen} onOpenPrefs={() => navigation.setPrefsOpen(true)} />
-            {activityOpen ? (
+              {!isCovered && !activityOpen && mainView === 'chat' && navigation.groupView === null && !navigation.dreamWindowOpen && <AgentSessionIndicator />}
+              <ChatPanel archiveRequest={archiveRequest} hidden={activityOpen || mainView === 'private' || navigation.groupView !== null} key={charSwitchKey} engine={engine} chatRectRef={chatRectRef} headerVisible={appearanceController.chatHeaderVisible} chatFontSize={appearanceController.appearance.chatFontSize} chatOpacity={appearanceController.appearance.chatOpacity} showEmotionAccent={appearanceController.appearance.showEmotionAccent} showEmotionLabel={appearanceController.appearance.showEmotionLabel} dreamActive={navigation.dreamWindowOpen} characterAvatarDataUrl={characterAvatarDataUrl} mainLayout={appearanceController.activeLayout.manifest.mainLayout} onOpenRoom={onRoomOpen} onOpenPrefs={() => navigation.setPrefsOpen(true)} />
+            {mainView === 'private' ? (
+              <Suspense fallback={<LoadingSurface />}><PrivateSpaceWindow presenters={presenters} navOpen={privateNavOpen} onToggleNav={togglePrivateNav} characterAvatarDataUrl={characterAvatarDataUrl} /></Suspense>
+            ) : activityOpen ? (
               <Suspense fallback={<LoadingSurface />}><ActivityWindow onClose={() => setActivityOpen(false)} /></Suspense>
             ) : navigation.groupView === null ? (
               null
@@ -358,9 +422,25 @@ export function ChatWindow({ onToyOpen, onRoomOpen, isCovered = false }: { onToy
         petRippleEnabled={petController.petRippleEnabled}
         onPetRippleToggle={petController.togglePetRipple}
         onYandereOpen={navigation.openYandere}
+        onOtherAction={handleOtherAction}
         onCharacterAvatarChange={setCharacterAvatarDataUrl}
         onCharacterSwitched={() => setCharSwitchKey(k => k + 1)} />
       {navigation.yandereOpen && <YandereOverlay onClose={() => navigation.setYandereOpen(false)} />}
+      {studioNoticeOpen && (
+        <div onClick={() => setStudioNoticeOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 170, background: 'rgba(23,29,26,0.45)', display: 'flex' }}>
+          <div onClick={e => e.stopPropagation()} role="dialog" aria-label={t('v5.studio.noticeTitle')} style={{
+            margin: 'auto', width: 'min(380px, 90vw)', background: 'var(--paper)', color: 'var(--ink)',
+            border: '1px solid var(--paper-edge)', borderRadius: 12, padding: 20,
+            boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
+          }}>
+            <div className="serif" style={{ fontSize: 16, fontWeight: 600 }}>{t('v5.studio.noticeTitle')}</div>
+            <div style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.7, marginTop: 8 }}>{t('v5.studio.noticeBody')}</div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
+              <button type="button" onClick={() => setStudioNoticeOpen(false)} style={{ padding: '6px 12px', borderRadius: 7, border: '1px solid var(--paper-edge)', background: 'var(--paper-2)', color: 'var(--ink)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>{t('chat.control.close')}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

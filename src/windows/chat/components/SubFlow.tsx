@@ -1,8 +1,6 @@
-/* SubFlow — Live Feed 面板 (Phase 2d.1) */
+/* SubFlow — v5「今天的动向」：暖灰时间线 + 一句话摘录（原型 side-feed）。
+ * 数据仍来自 FlowPresenter（StateEngine + tool overlay），只换呈现骨架。 */
 
-import { Tag, MicroLabel } from '../../../shared/ui/UIKit';
-import { MOOD_HUE, MOOD_LABEL_EN, FOCUS_LABEL_EN } from '../../../shared/ui/UIKit';
-import { MOOD_TABLE } from '../../../shared/state/store';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { useI18n } from '../../../shared/i18n';
 import { translateLegacyText } from '../../../shared/i18n/legacy';
@@ -10,12 +8,9 @@ import { usePresenterSnapshot } from '../../../shared/design-mod/presenters/reac
 import type { FlowPresenter } from '../../../shared/design-mod/presenters/types';
 import { DesignAwareRegion } from '../../../shared/design-mod/regions';
 
-function formatAgo(timestamp: number): string {
-  const dt = Math.max(0, Date.now() - timestamp);
-  if (dt < 60_000) return `${Math.floor(dt / 1000)}s ago`;
-  if (dt < 3_600_000) return `${Math.floor(dt / 60_000)}m ago`;
-  if (dt < 86_400_000) return `${Math.floor(dt / 3_600_000)}h ago`;
-  return `${Math.floor(dt / 86_400_000)}d ago`;
+function formatTime(timestamp: number): string {
+  const d = new Date(timestamp);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 function toolStatusNarrative(status: NonNullable<ReturnType<FlowPresenter['get']>['toolStatus']>, translate: (key: any) => string): string {
@@ -31,33 +26,47 @@ function toolStatusNarrative(status: NonNullable<ReturnType<FlowPresenter['get']
 export function SubFlow({ presenter }: { presenter: FlowPresenter }) {
   const { language, t } = useI18n();
   const snapshot = usePresenterSnapshot(presenter, 'official.sidebar.flow');
-  const hue = snapshot.mood.hue ?? MOOD_HUE[snapshot.mood.id] ?? 70;
-  const moodCfg = MOOD_TABLE[snapshot.mood.id] ?? MOOD_TABLE['平静'];
   const narrative = snapshot.toolStatus ? toolStatusNarrative(snapshot.toolStatus, t) : snapshot.narrative;
   const localizedNarrative = language === 'en-US' ? translateLegacyText(narrative) : narrative;
 
   return (
-    <div data-sidebar-capability="flow" style={{ padding: '12px 14px 18px', overflowY: 'auto', height: '100%' }}>
-      {snapshot.error && <div className="mono" style={{ color: 'var(--on-forest-2)', fontSize: chatThemeFontSize(10), marginBottom: 8 }}>{snapshot.error}</div>}
+    <div data-sidebar-capability="flow" style={{ padding: 16, overflowY: 'auto', height: '100%' }}>
+      {snapshot.error && <div style={{ color: 'var(--ink-3)', fontSize: chatThemeFontSize(11), marginBottom: 10 }}>{snapshot.error}</div>}
       <DesignAwareRegion id="chat.sidebar.flow.now">
-        <div style={{ padding: '16px 18px', background: `radial-gradient(ellipse at 80% 20%, oklch(0.55 0.18 ${hue} / 0.28), transparent 55%), linear-gradient(160deg, oklch(0.27 0.05 168), oklch(0.32 0.06 ${(hue + 168) / 2}))`, border: `1px solid oklch(0.50 0.10 ${hue} / 0.35)`, borderRadius: 8, marginBottom: 14, position: 'relative', overflow: 'hidden', transition: 'border-color 3s ease' }}>
-          <div className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--on-forest-2)', letterSpacing: 1.4, marginBottom: 6 }}>NOW · 此刻</div>
-          <div className="serif" style={{ fontSize: chatThemeFontSize(19), lineHeight: 1.6, color: 'var(--on-forest)', fontStyle: 'italic', marginBottom: 12 }}>{language === 'en-US' ? `“${localizedNarrative}”` : `「${localizedNarrative}」`}</div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><Tag hue={hue}>{snapshot.mood.id}</Tag><Tag variant="outline" hue={hue}>{snapshot.focus.label || FOCUS_LABEL_EN[snapshot.focus.id] || snapshot.focus.id}</Tag><Tag variant="outline">{snapshot.presence.id.toUpperCase()}</Tag></div>
-          <span style={{ position: 'absolute', right: 16, top: 16, width: 8, height: 8, borderRadius: '50%', background: `oklch(0.82 0.18 ${hue})`, boxShadow: `0 0 12px oklch(0.82 0.18 ${hue} / 0.7)`, animation: `flowPulse ${moodCfg.breathePeriod}ms ease-in-out infinite` }} />
+        <div style={{
+          padding: 12, borderLeft: '2px solid var(--accent-2)',
+          background: 'var(--green-soft)', borderRadius: '0 8px 8px 0', marginBottom: 16,
+        }}>
+          <div className="mono" style={{ fontSize: chatThemeFontSize(9), color: 'var(--ink-3)', letterSpacing: 1.2, marginBottom: 4 }}>{t('v5.flow.nowLabel')}</div>
+          <div className="serif" style={{ fontSize: chatThemeFontSize(12.5), lineHeight: 1.75, color: 'var(--ink-2)', fontStyle: 'italic' }}>
+            {language === 'en-US' ? `“${localizedNarrative}”` : `「${localizedNarrative}」`}
+          </div>
         </div>
       </DesignAwareRegion>
 
-      <style>{`@keyframes flowPulse { 0%,100%{transform:scale(1);opacity:.85} 50%{transform:scale(1.4);opacity:1} }`}</style>
-
       <DesignAwareRegion id="chat.sidebar.flow.timeline">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}><MicroLabel style={{ color: 'var(--on-forest-2)' }}>近期动向</MicroLabel><div style={{ flex: 1, height: 1, background: 'var(--forest-line)' }} /></div>
-        <div style={{ display: 'grid', gap: 0 }}>
-          {snapshot.timeline.length === 0 && <div className="serif" style={{ fontSize: chatThemeFontSize(13), color: 'var(--on-forest-2)', fontStyle: 'italic', padding: '6px 4px' }}>暂无记录</div>}
-          {snapshot.timeline.map((entry, index) => {
-            const entryHue = MOOD_HUE[entry.mood] ?? 70;
-            return <div key={entry.id} style={{ display: 'flex', gap: 12, padding: '8px 4px', position: 'relative', borderLeft: index === 0 ? `2px solid oklch(0.62 0.13 ${entryHue})` : '2px solid var(--forest-line)', paddingLeft: 12, marginLeft: 4 }}><span style={{ position: 'absolute', left: -5, top: 11, width: 8, height: 8, borderRadius: '50%', background: index === 0 ? `oklch(0.78 0.16 ${entryHue})` : `oklch(0.55 0.10 ${entryHue})`, border: '2px solid var(--forest)' }} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><div className="serif" style={{ fontSize: chatThemeFontSize(13.5), color: 'var(--on-forest)', fontWeight: index === 0 ? 600 : 500 }}>{entry.text}</div><Tag hue={entryHue} size="sm">{MOOD_LABEL_EN[entry.mood] ?? entry.mood}</Tag></div><div className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--on-forest-2)', letterSpacing: 1.2, marginTop: 2 }}>{formatAgo(entry.timestamp)}</div></div></div>;
-          })}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <span className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--ink-3)', letterSpacing: 1.2 }}>{t('v5.flow.recent')}</span>
+          <div style={{ flex: 1, height: 1, background: 'var(--paper-edge)' }} />
+        </div>
+        <div style={{ display: 'grid' }}>
+          {snapshot.timeline.length === 0 && (
+            <div className="serif" style={{ fontSize: chatThemeFontSize(13), color: 'var(--ink-3)', fontStyle: 'italic', padding: '8px 2px' }}>{t('v5.flow.empty')}</div>
+          )}
+          {snapshot.timeline.map((entry, index) => (
+            <div key={entry.id} style={{
+              display: 'flex', gap: 12, padding: '10px 2px',
+              borderBottom: index < snapshot.timeline.length - 1 ? '1px solid var(--paper-edge)' : 'none',
+            }}>
+              <div className="mono" style={{ fontSize: chatThemeFontSize(10.5), color: 'var(--ink-3)', paddingTop: 2, flexShrink: 0, minWidth: 38 }}>
+                {formatTime(entry.timestamp)}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: chatThemeFontSize(13), color: 'var(--ink)', fontWeight: index === 0 ? 600 : 500, lineHeight: 1.5 }}>{entry.text}</div>
+                {entry.mood && <div style={{ fontSize: chatThemeFontSize(10.5), color: 'var(--ink-3)', marginTop: 2 }}>{entry.mood}</div>}
+              </div>
+            </div>
+          ))}
         </div>
       </DesignAwareRegion>
     </div>

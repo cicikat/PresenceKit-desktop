@@ -3,28 +3,33 @@
  * 运行期主题由 shared/theme/loader.ts 注入；这里保留 paper 作为 JS 执行前兜底。
  * ============================================================ */
 :root {
-  --paper:        oklch(0.945 0.018 75);
-  --paper-2:      oklch(0.918 0.022 72);
-  --paper-3:      oklch(0.885 0.026 70);
-  --paper-edge:   oklch(0.78  0.030 65);
+  /* v5 Everyday Life day tokens (prototype truth: surface #f5f3ee / paper
+   * #faf9f6 / surface-2 #eceae2 / rail #343e39 / ink #353a36 / line #dce0d5). */
+  --paper:        #faf9f6;
+  --paper-2:      #f5f3ee;
+  --paper-3:      #eceae2;
+  --paper-edge:   #dce0d5;
 
-  --ink:          oklch(0.22  0.018 55);
-  --ink-2:        oklch(0.38  0.018 55);
-  --ink-3:        oklch(0.55  0.020 60);
-  --ink-4:        oklch(0.70  0.020 60);
+  --ink:          #353a36;
+  --ink-2:        #5e6c61;
+  --ink-3:        #879388;
+  --ink-4:        #aeb8ad;
 
-  --forest:       oklch(0.320 0.048 168);
-  --forest-1:     oklch(0.270 0.048 168);
-  --forest-2:     oklch(0.395 0.055 168);
-  --forest-3:     oklch(0.48  0.060 168);
-  --forest-line:  oklch(0.43  0.040 168);
-  --on-forest:    oklch(0.94  0.025 95);
-  --on-forest-2:  oklch(0.74  0.060 95);
+  --forest:       #343e39;
+  --forest-1:     #2b342f;
+  --forest-2:     #435147;
+  --forest-3:     #6f8672;
+  --forest-line:  #445249;
+  --on-forest:    #f3f5ed;
+  --on-forest-2:  #a9b8aa;
 
-  --accent:       oklch(0.60  0.165 30);
-  --accent-2:     oklch(0.72  0.130 78);
-  --accent-3:     oklch(0.55  0.090 145);
+  --accent:       #b17c58;
+  --accent-2:     #97aa90;
+  --accent-3:     #758e90;
   --danger:       oklch(0.58  0.180 25);
+  --green-soft:   #e3eadf;
+  --copper-soft:  #f2e7dc;
+  --blue-soft:    #e4eceb;
 
   --paper-grain-1: oklch(0.95 0.02 60 / 0.6);
   --paper-grain-2: oklch(0.90 0.03 50 / 0.5);
@@ -432,3 +437,8 @@ input, textarea { font-family: inherit; }
 /* Preserve ribbon width while retaining wheel, touch and keyboard scrolling. */
 .chat-ribbon__scroll { scrollbar-width: none; }
 .chat-ribbon__scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* v5 private space: the memories grid collapses to one column on narrow windows. */
+@media (max-width: 900px) {
+  .v5-private-grid { grid-template-columns: 1fr !important; }
+}

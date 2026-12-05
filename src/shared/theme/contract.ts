@@ -46,7 +46,9 @@ export const MOTION_TOKENS = [
 ] as const;
 
 export const REQUIRED_TOKENS = [...CORE_TOKENS, ...GAME_TOKENS, ...SHAPE_TOKENS] as const;
-export const OPTIONAL_TOKENS = [...FONT_TOKENS, ...DREAM_TOKENS, ...MOTION_TOKENS] as const;
+export const V5_TOKENS = ['--green-soft', '--copper-soft', '--blue-soft'] as const;
+
+export const OPTIONAL_TOKENS = [...FONT_TOKENS, ...DREAM_TOKENS, ...MOTION_TOKENS, ...V5_TOKENS] as const;
 export const ALL_TOKENS = [...REQUIRED_TOKENS, ...OPTIONAL_TOKENS] as const;
 
 export type TokenName = (typeof ALL_TOKENS)[number];

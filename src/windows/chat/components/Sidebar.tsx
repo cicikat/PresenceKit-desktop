@@ -1,5 +1,10 @@
 /* ============================================================
- * Sidebar — 左副栏内容区
+ * Sidebar — v5 对话副栏：原生壳只留「今天的动向」（SubFlow）。
+ * 日记 / 花园已迁入私密空间（src/windows/private/），状态只在私密空间
+ * 「生活与纪念日」里以轻提示呈现，不再有 TELEMETRY 数值墙。
+ * 注意：DesignMod 能力契约（shell=false 的 SidebarCapability）仍按 tab
+ * 提供 flow/garden/diary/status 四个 presenter 表面，工单红线要求完整
+ * 保留 DesignModHost 契约，所以只有原生壳强制 flow。
  * ============================================================ */
 
 import { useEffect, useRef } from 'react';
@@ -10,14 +15,8 @@ import { SubFlow } from './SubFlow';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { ErrorBoundary } from '../../../shared/ui/ErrorBoundary';
 import { useDesignMounts } from '../../../shared/design-mod/mounts';
+import { useI18n } from '../../../shared/i18n';
 import type { SidebarPresenters } from '../../../shared/design-mod/presenters';
-
-const SIDEBAR_HEADER: Record<string, { title: string; subtitle: string }> = {
-  flow:   { title: '动向',     subtitle: 'LIVE FEED · 他现在在做什么' },
-  diary:  { title: '他的日记', subtitle: 'DIARY · 来自他自己的笔' },
-  status: { title: '状态',     subtitle: 'TELEMETRY · 持续状态信号' },
-  garden: { title: '陪伴花园', subtitle: 'GARDEN · 他在你不看的时候也在生长' },
-};
 
 export function SidebarPanel({ engine, toolStatus, presenters, sidebarRectRef, tab, onClose, paused = false }: any) {
   const { active } = useDesignMounts();
@@ -27,6 +26,7 @@ export function SidebarPanel({ engine, toolStatus, presenters, sidebarRectRef, t
 
 export function SidebarCapability({ presenters, sidebarRectRef, tab, onClose, shell = false }: { presenters: SidebarPresenters; sidebarRectRef: any; tab: 'flow' | 'garden' | 'diary' | 'status'; onClose?: () => void; shell?: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
 
   useEffect(() => {
     const update = () => {
@@ -38,15 +38,15 @@ export function SidebarCapability({ presenters, sidebarRectRef, tab, onClose, sh
     return () => { window.removeEventListener('resize', update); clearInterval(h); };
   }, []);
 
-  const meta = SIDEBAR_HEADER[tab] || SIDEBAR_HEADER.flow;
-
+  // Native shell (v5): only today's moments, whatever legacy tab arrives.
+  const effectiveTab = shell ? 'flow' : tab;
   const content = (
-    <ErrorBoundary fallbackLabel={meta.title}>
-      {tab === 'flow' ? (
+    <ErrorBoundary fallbackLabel={t('v5.flow.title')}>
+      {effectiveTab === 'flow' ? (
         <SubFlow presenter={presenters.flow} />
-      ) : tab === 'garden' ? (
+      ) : effectiveTab === 'garden' ? (
         <SubGarden presenter={presenters.garden} />
-      ) : tab === 'diary' ? (
+      ) : effectiveTab === 'diary' ? (
         <SubDiary presenter={presenters.diary} />
       ) : (
         <SubStatus presenter={presenters.status} />
@@ -54,32 +54,46 @@ export function SidebarCapability({ presenters, sidebarRectRef, tab, onClose, sh
     </ErrorBoundary>
   );
 
+  if (!shell) {
+    return (
+      <div ref={rootRef} style={{
+        height: '100%', background: 'var(--forest)', color: 'var(--on-forest)',
+        display: 'flex', flexDirection: 'column',
+      }}>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>{content}</div>
+      </div>
+    );
+  }
+
   return (
     <div ref={rootRef} style={{
-      height: '100%', background: 'var(--forest)', color: 'var(--on-forest)',
+      height: '100%', background: 'var(--paper-3)', color: 'var(--ink)',
       display: 'flex', flexDirection: 'column',
-      borderRight: shell ? '1px solid var(--forest-1)' : undefined,
+      borderRight: '1px solid var(--paper-edge)',
     }}>
-      {shell && <div style={{
-        padding: '14px 16px 10px', borderBottom: '1px solid var(--forest-line)',
-        display: 'flex', alignItems: 'flex-start', gap: 8,
+      <div style={{
+        padding: '20px 18px 15px', borderBottom: '1px solid var(--paper-edge)',
+        display: 'flex', alignItems: 'flex-start', gap: 8, position: 'relative',
       }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="serif" style={{ fontSize: chatThemeFontSize(19), fontWeight: 600, color: 'var(--on-forest)', letterSpacing: -0.3 }}>
-            {meta.title}
+          <div className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--ink-3)', letterSpacing: 1.2 }}>
+            {t('v5.flow.kicker')}
           </div>
-          <div className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--on-forest-2)', letterSpacing: 1.3, marginTop: 2 }}>
-            {meta.subtitle}
+          <div className="serif" style={{ fontSize: chatThemeFontSize(20), fontWeight: 600, color: 'var(--ink)', margin: '5px 0 4px' }}>
+            {t('v5.flow.title')}
+          </div>
+          <div style={{ fontSize: chatThemeFontSize(11), lineHeight: 1.65, color: 'var(--ink-2)' }}>
+            {t('v5.flow.description')}
           </div>
         </div>
-        <button onClick={onClose} title="收起" style={{
-          width: 26, height: 26, borderRadius: 4,
-          background: 'transparent', border: '1px solid var(--forest-line)',
-          color: 'var(--on-forest-2)', cursor: 'pointer',
+        <button onClick={onClose} title={t('v5.flow.collapse')} aria-label={t('v5.flow.collapse')} style={{
+          width: 26, height: 26, borderRadius: 7, flexShrink: 0,
+          background: 'transparent', border: '1px solid var(--paper-edge)',
+          color: 'var(--ink-2)', cursor: 'pointer',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontSize: chatThemeFontSize(14), lineHeight: 1, fontFamily: 'inherit',
-        }}>×</button>
-      </div>}
+        }}>«</button>
+      </div>
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         {content}
       </div>
