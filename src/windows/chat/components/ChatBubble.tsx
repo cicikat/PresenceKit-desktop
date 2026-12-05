@@ -77,7 +77,7 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
       <div className="everyday-bubble-row everyday-bubble-user" {...longPress} onContextMenu={e => { e.preventDefault(); onBubbleContextMenu?.(msg, e.clientX, e.clientY); }} style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: youVisible ? 10 : 0, padding: 0 }}>
         <div className="everyday-bubble-copy" style={{ maxWidth: '80%' }}>
           {msg.replyTo && <div className="chat-sent-quote">{truncateForPreview((msg.replyTo.focusText ?? msg.replyTo.text), 200)}</div>}
-          <div style={{
+          <div className="bubble-you" style={{
             padding: '10px 14px',
             background: `color-mix(in srgb, var(--green-soft) ${chatOpacity * 100}%, transparent)`, color: 'var(--ink)',
             borderRadius: '13px 13px 4px 13px',
@@ -195,7 +195,7 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
               e.preventDefault();
               onBubbleContextMenu?.(msg, e.clientX, e.clientY);
             }}
-            style={{
+            className="bubble-her" style={{
               padding: stickerOnly ? 5 : '11px 15px',
               background: `color-mix(in srgb, var(--paper-3) ${chatOpacity * 100}%, transparent)`,
               borderLeft: showEmotionAccent ? `3px solid oklch(0.55 0.13 ${hue})` : 'none',

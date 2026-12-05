@@ -57,27 +57,27 @@ function RailBtn({ label, active, onClick, onIntent, children }: any) {
       onFocus={onIntent}
       onPointerDown={onIntent}
       onMouseLeave={() => setHover(false)}>
-      <button ref={buttonRef} type="button" aria-label={label} aria-pressed={Boolean(active)} onClick={onClick} style={{
+      <button ref={buttonRef} className="chat-rail-button" type="button" aria-label={label} aria-pressed={Boolean(active)} onClick={onClick} style={{
         width: 42, height: 42, borderRadius: 11,
-        background: active ? '#e6eadf' : 'transparent',
-        color: active ? '#283c30' : '#a9b8aa',
+        background: active ? 'var(--green-soft)' : 'transparent',
+        color: active ? 'var(--ink)' : 'var(--on-forest-2)',
         border: 'none', cursor: 'pointer',
         display: 'grid', placeItems: 'center',
         position: 'relative', flexShrink: 0,
         transition: 'background 0.16s, color 0.16s',
       }}
-        onMouseEnter={e => { if (!active) { e.currentTarget.style.background = '#435147'; e.currentTarget.style.color = '#f3f5ed'; } }}
-        onMouseLeave={e => { if (!active) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#a9b8aa'; } }}
+        onMouseEnter={e => { if (!active) { e.currentTarget.style.background = 'var(--forest-2)'; e.currentTarget.style.color = 'var(--on-forest)'; } }}
+        onMouseLeave={e => { if (!active) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--on-forest-2)'; } }}
       >
         {children}
         {active && (
-          <span aria-hidden="true" style={{ position: 'absolute', left: -11, top: 11, width: 3, height: 20, borderRadius: '0 3px 3px 0', background: '#d1dcc9' }} />
+          <span aria-hidden="true" style={{ position: 'absolute', left: -11, top: 11, width: 3, height: 20, borderRadius: '0 3px 3px 0', background: 'var(--accent-2)' }} />
         )}
       </button>
       {hover && typeof document !== 'undefined' && createPortal(
         <div style={{
           position: 'fixed', left: tipPos.left, top: tipPos.top, transform: 'translateY(-50%)',
-          background: '#2c3930', color: '#f3f3e9', border: '1px solid #48584b', borderRadius: 7,
+          background: 'var(--forest-1)', color: 'var(--on-forest)', border: '1px solid var(--forest-line)', borderRadius: 7,
           padding: '5px 9px', fontSize: 11, whiteSpace: 'nowrap', pointerEvents: 'none',
           zIndex: 300, boxShadow: '0 8px 20px rgba(0,0,0,0.25)',
         }}>{label}</div>, document.body)}

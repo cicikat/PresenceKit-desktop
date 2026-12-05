@@ -109,7 +109,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
         onChange={e => { const f = e.target.files?.[0]; if (f) handleFileChange('you', f); e.target.value = ''; }} />
       <input ref={bgFileRef} type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }}
         onChange={e => { const f = e.target.files?.[0]; if (f) handleBgFileChange(f); e.target.value = ''; }} />
-      <div onClick={onClose} style={{
+      <div className="everyday-prefs-backdrop" onClick={onClose} style={{
         position: 'fixed', inset: 0, background: 'oklch(0.20 0.04 60 / 0.45)',
         backdropFilter: 'blur(6px)', zIndex: 160, display: 'flex',
       }}>

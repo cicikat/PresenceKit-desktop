@@ -46,6 +46,8 @@ moodReactive 覆盖层 → Dream 窗口内 dreamAppearance 覆盖。
 
 ---
 
+内置夜间主题 `dark` 使用深靛紫背景、紫灰表面与柔和紫色选中态；磁盘包与 `builtinThemes.ts` 的 token 保持一致，避免发行资源与无 IPC 兜底配色分叉。导航、聊天气泡、设置和私密空间复用同一套语义颜色；夜间装饰限定在 `data-theme="dark"` 下，不覆盖其他 Mod 的配色。此配色调整无跨端影响。
+
 ## 3. Token 契约（写 theme.json 就是填这张表）
 
 权威定义在 `src/shared/theme/contract.ts`，此处是语义速查：
