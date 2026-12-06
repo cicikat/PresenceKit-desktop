@@ -23,7 +23,14 @@ export class GardenPresenterController extends PresenterController<GardenPresent
       this.setSnapshot({ ...this.snapshot, garden: null, lastUpdated: null, source: 'empty', loading: true, error: null, updatedAt: this.now() });
       if (this.consumerCount > 0 && !this.isPaused) void this.refresh();
     };
-    this.identityOff = [onClientConfigChange(invalidate), onAuthInvalidChange(invalidate), subscribeActiveCharacter(info => {
+    this.identityOff = [onClientConfigChange(invalidate), onAuthInvalidChange(invalid => {
+      if (invalid) {
+        this.run++;
+        this.setSnapshot({ ...this.snapshot, garden: null, lastUpdated: null, source: 'empty', loading: false, error: null, updatedAt: this.now() });
+        return;
+      }
+      invalidate();
+    }), subscribeActiveCharacter(info => {
       if (info.id !== character) { character = info.id; invalidate(); }
     })];
     void this.engine;

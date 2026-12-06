@@ -7,10 +7,10 @@
  * ============================================================ */
 
 import { useState, type CSSProperties } from 'react';
-import type { StudioItem, StudioLibraryArtifact, StudioSpace } from '../../../shared/api/studio';
+import { readStudioSpaceFile, type StudioItem, type StudioLibraryArtifact, type StudioSpace } from '../../../shared/api/studio';
 import { previewChatArtifact, previewChatImage } from '../../../shared/api/chatArtifacts';
 import { useI18n } from '../../../shared/i18n';
-import { asChecklist, asTable, itemFallbackTitle, noteText, widgetArtifactId, widgetKind } from '../studioModel';
+import { asChecklist, asTable, fileExtension, fileMetadata, formatFileSize, isHtmlFileName, itemFallbackTitle, noteText, widgetArtifactId, widgetKind } from '../studioModel';
 
 export interface MuseCanvasProps {
   space: StudioSpace;
@@ -20,6 +20,7 @@ export interface MuseCanvasProps {
   onAddNote: (text: string) => Promise<boolean>;
   onRemoveItem: (item: StudioItem) => Promise<void>;
   onSaveNote: (item: StudioItem, text: string) => Promise<boolean>;
+  onSaveFile?: (item: StudioItem, text: string) => Promise<boolean>;
   onToggleChecklist: (item: StudioItem, index: number) => Promise<boolean>;
   onViewSelfItem: (path: string) => void;
   onOpenDiary: (date: string) => void;
@@ -42,13 +43,16 @@ type PreviewState =
   | { kind: 'loading' }
   | { kind: 'html'; html: string }
   | { kind: 'image'; src: string }
+  | { kind: 'file'; content: string; truncated: boolean; loadingMore: boolean; renderHtml: boolean }
   | { kind: 'error' };
 
-function ItemCard({ item, artifact, onRemoveItem, onSaveNote, onToggleChecklist, onViewSelfItem, onOpenDiary }: {
+function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFile, onToggleChecklist, onViewSelfItem, onOpenDiary }: {
+  spaceId: string;
   item: StudioItem;
   artifact: StudioLibraryArtifact | undefined;
   onRemoveItem: (item: StudioItem) => Promise<void>;
   onSaveNote: (item: StudioItem, text: string) => Promise<boolean>;
+  onSaveFile?: (item: StudioItem, text: string) => Promise<boolean>;
   onToggleChecklist: (item: StudioItem, index: number) => Promise<boolean>;
   onViewSelfItem: (path: string) => void;
   onOpenDiary: (date: string) => void;
@@ -63,12 +67,29 @@ function ItemCard({ item, artifact, onRemoveItem, onSaveNote, onToggleChecklist,
   const kind = widgetKind(item);
   const checklist = item.type === 'widget' && kind === 'structured' ? asChecklist(item.data?.value) : null;
   const table = item.type === 'widget' && kind === 'structured' && !checklist ? asTable(item.data?.value) : null;
+  const fileExt = fileExtension(item);
+  const fileMeta = fileMetadata(item);
+  const isHtmlFile = item.type === 'file' && isHtmlFileName(item.ref);
   const previewArtifactId = item.type === 'artifact_ref' ? item.ref : widgetArtifactId(item);
   const previewMime = item.type === 'artifact_ref' ? (artifact?.mime ?? '') : 'text/html';
   const canPreview = !!previewArtifactId && (previewMime.includes('html') || previewMime.startsWith('image/'));
 
   const togglePreview = async () => {
-    if (preview.kind !== 'none') { setPreview({ kind: 'none' }); return; }
+    if (preview.kind !== 'none') {
+      setEditing(false);
+      setPreview({ kind: 'none' });
+      return;
+    }
+    if (item.type === 'file') {
+      setPreview({ kind: 'loading' });
+      try {
+        const res = await readStudioSpaceFile(spaceId, item.id, 0);
+        setPreview({ kind: 'file', content: res.content, truncated: res.truncated, loadingMore: false, renderHtml: false });
+      } catch {
+        setPreview({ kind: 'error' });
+      }
+      return;
+    }
     if (!previewArtifactId) return;
     setPreview({ kind: 'loading' });
     try {
@@ -82,6 +103,20 @@ function ItemCard({ item, artifact, onRemoveItem, onSaveNote, onToggleChecklist,
     }
   };
 
+  const loadMoreFile = async () => {
+    if (preview.kind !== 'file' || !preview.truncated || preview.loadingMore) return;
+    const offset = preview.content.length;
+    setPreview({ ...preview, loadingMore: true });
+    try {
+      const res = await readStudioSpaceFile(spaceId, item.id, offset);
+      setPreview(prev => prev.kind === 'file'
+        ? { ...prev, content: prev.content + res.content, truncated: res.truncated, loadingMore: false }
+        : prev);
+    } catch {
+      setPreview(prev => prev.kind === 'file' ? { ...prev, loadingMore: false } : prev);
+    }
+  };
+
   const smallBtn: CSSProperties = {
     padding: '4px 9px', borderRadius: 7, border: '1px solid var(--paper-edge)',
     background: 'var(--paper-2)', color: 'var(--ink-2)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11.5,
@@ -91,13 +126,14 @@ function ItemCard({ item, artifact, onRemoveItem, onSaveNote, onToggleChecklist,
     <article style={item.type === 'note' ? { ...cardStyle, background: 'var(--copper-soft)' } : cardStyle}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span className="serif" style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {title || t('v5.studio.widget.structured')}
+          {title || (item.type === 'file' ? t('v5.studio.file.badge') : t('v5.studio.widget.structured'))}
         </span>
         {item.type === 'note' && <TypeTag background="var(--paper)">✎</TypeTag>}
         {item.type === 'widget' && <TypeTag background="var(--green-soft)">{kind === 'structured' ? t('v5.studio.widget.structured') : 'HTML'}</TypeTag>}
         {item.type === 'artifact_ref' && <TypeTag background="var(--blue-soft)">{artifact?.mime ?? ''}</TypeTag>}
         {item.type === 'self_ref' && <TypeTag background="var(--green-soft)">{t('v5.studio.pick.selfItems')}</TypeTag>}
         {item.type === 'diary_ref' && <TypeTag background="var(--copper-soft)">{item.ref ?? ''}</TypeTag>}
+        {item.type === 'file' && <TypeTag background="var(--blue-soft)">{fileExt || t('v5.studio.file.badge')}</TypeTag>}
         <button type="button" aria-label={t('v5.studio.item.remove')} title={t('v5.studio.item.remove')}
           onClick={() => { if (confirmingRemove) { void onRemoveItem(item); } else { setConfirmingRemove(true); window.setTimeout(() => setConfirmingRemove(false), 2600); } }}
           style={{ ...smallBtn, color: confirmingRemove ? '#b3402e' : 'var(--ink-3)', borderColor: confirmingRemove ? '#b3402e' : 'var(--paper-edge)' }}>
@@ -167,6 +203,33 @@ function ItemCard({ item, artifact, onRemoveItem, onSaveNote, onToggleChecklist,
         </div>
       )}
 
+      {item.type === 'file' && (
+        <>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--ink-3)' }}>
+            {item.title && item.ref && item.title !== item.ref && (
+              <span className="mono" style={{ color: 'var(--ink-2)' }}>{item.ref}</span>
+            )}
+            {fileMeta.sizeBytes !== null && <span>{formatFileSize(fileMeta.sizeBytes)}</span>}
+            {fileMeta.chars !== null && <span>{fileMeta.chars} {t('v5.studio.file.charsSuffix')}</span>}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" style={smallBtn} onClick={() => void togglePreview()}>
+              {preview.kind === 'none' ? t('v5.studio.widget.openPreview') : t('v5.studio.widget.closePreview')}
+            </button>
+            {preview.kind === 'file' && isHtmlFile && !editing && (
+              <button type="button" style={smallBtn} onClick={() => setPreview(prev => prev.kind === 'file' ? { ...prev, renderHtml: !prev.renderHtml } : prev)}>
+                {preview.renderHtml ? t('v5.studio.file.viewSource') : t('v5.studio.file.renderHtml')}
+              </button>
+            )}
+            {preview.kind === 'file' && !preview.truncated && onSaveFile && !editing && (
+              <button type="button" style={smallBtn} onClick={() => { setDraft(preview.content); setEditing(true); }}>
+                {t('v5.studio.note.edit')}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
       {canPreview && (
         <div>
           <button type="button" style={smallBtn} onClick={() => void togglePreview()}>
@@ -175,7 +238,54 @@ function ItemCard({ item, artifact, onRemoveItem, onSaveNote, onToggleChecklist,
         </div>
       )}
       {preview.kind === 'loading' && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{t('common.loading')}…</div>}
-      {preview.kind === 'error' && <div style={{ fontSize: 12, color: 'var(--ink-2)' }}>{t('v5.studio.widget.previewUnavailable')}</div>}
+      {preview.kind === 'error' && (
+        <div style={{ fontSize: 12, color: 'var(--ink-2)' }}>
+          {item.type === 'file' ? t('v5.studio.file.previewUnavailable') : t('v5.studio.widget.previewUnavailable')}
+        </div>
+      )}
+      {preview.kind === 'file' && editing && (
+        <>
+          <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={8} autoFocus style={{
+            width: '100%', padding: '8px 10px', border: '1px solid var(--paper-edge)', borderRadius: 8,
+            background: 'var(--paper-2)', color: 'var(--ink)', fontFamily: 'var(--font-mono, monospace)', fontSize: 12, lineHeight: 1.65, resize: 'vertical',
+          }} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" style={smallBtn} onClick={async () => {
+              if (onSaveFile && await onSaveFile(item, draft)) {
+                setPreview(prev => prev.kind === 'file' ? { ...prev, content: draft, truncated: false } : prev);
+                setEditing(false);
+              }
+            }}>{t('v5.studio.note.saveEdit')}</button>
+            <button type="button" style={smallBtn} onClick={() => setEditing(false)}>{t('v5.studio.cancel')}</button>
+          </div>
+        </>
+      )}
+      {preview.kind === 'file' && !editing && preview.renderHtml && (
+        <iframe
+          sandbox=""
+          referrerPolicy="no-referrer"
+          title={title}
+          srcDoc={preview.content}
+          style={{ width: '100%', height: 340, border: '1px solid var(--paper-edge)', borderRadius: 9, background: '#fff' }}
+        />
+      )}
+      {preview.kind === 'file' && !editing && !preview.renderHtml && (
+        <>
+          <pre style={{
+            margin: 0, padding: '10px 12px', borderRadius: 9, border: '1px solid var(--paper-edge)',
+            background: 'var(--paper-2)', fontSize: 12, lineHeight: 1.65, color: 'var(--ink-2)',
+            whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 320, overflow: 'auto',
+          }}>{preview.content}</pre>
+          {preview.truncated && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: 'var(--ink-3)' }}>
+              <span>{t('v5.studio.file.truncatedNotice')}</span>
+              <button type="button" style={smallBtn} disabled={preview.loadingMore} onClick={() => void loadMoreFile()}>
+                {preview.loadingMore ? `${t('common.loading')}…` : t('v5.studio.file.loadMore')}
+              </button>
+            </div>
+          )}
+        </>
+      )}
       {preview.kind === 'image' && <img src={preview.src} alt={title} style={{ width: '100%', borderRadius: 9, border: '1px solid var(--paper-edge)' }} />}
       {preview.kind === 'html' && (
         <iframe
@@ -232,10 +342,12 @@ export function MuseCanvas(props: MuseCanvasProps) {
           {items.map(item => (
             <ItemCard
               key={item.id}
+              spaceId={space.id}
               item={item}
               artifact={item.ref ? props.artifactById.get(item.ref) : undefined}
               onRemoveItem={props.onRemoveItem}
               onSaveNote={props.onSaveNote}
+              onSaveFile={props.onSaveFile}
               onToggleChecklist={props.onToggleChecklist}
               onViewSelfItem={props.onViewSelfItem}
               onOpenDiary={props.onOpenDiary}

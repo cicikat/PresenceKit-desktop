@@ -7,7 +7,7 @@ import { getActiveCharacterInfo } from '../activeCharacter';
  * currently active character, matching the diary presenter pattern. */
 
 export type StudioLayout = 'canvas' | 'grid' | 'list';
-export type StudioItemType = 'artifact_ref' | 'self_ref' | 'diary_ref' | 'note' | 'widget';
+export type StudioItemType = 'artifact_ref' | 'self_ref' | 'diary_ref' | 'note' | 'widget' | 'file';
 
 export interface StudioSpace {
   id: string;
@@ -73,6 +73,14 @@ function asRecord(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 }
 
+function normalizeTimestamp(raw: unknown): string {
+  if (typeof raw === 'string') return raw;
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    return new Date(raw * 1000).toISOString();
+  }
+  return '';
+}
+
 function normalizeSpace(raw: unknown): StudioSpace | null {
   const rec = asRecord(raw);
   const id = typeof rec.id === 'string' ? rec.id : '';
@@ -86,27 +94,29 @@ function normalizeSpace(raw: unknown): StudioSpace | null {
     name: typeof rec.name === 'string' ? rec.name : '',
     layout,
     revision: Number(rec.revision) || 0,
-    created_at: typeof rec.created_at === 'string' ? rec.created_at : '',
-    updated_at: typeof rec.updated_at === 'string' ? rec.updated_at : '',
+    created_at: normalizeTimestamp(rec.created_at),
+    updated_at: normalizeTimestamp(rec.updated_at),
     item_count: Number(rec.item_count) || (items ? items.length : 0),
     ...(items ? { items } : {}),
   };
 }
 
+const STUDIO_ITEM_TYPES = new Set<StudioItemType>(['artifact_ref', 'self_ref', 'diary_ref', 'note', 'widget', 'file']);
+
 function normalizeItem(raw: unknown): StudioItem | null {
   const rec = asRecord(raw);
   const id = typeof rec.id === 'string' ? rec.id : '';
   const type = rec.type;
-  if (!id || (type !== 'artifact_ref' && type !== 'self_ref' && type !== 'diary_ref' && type !== 'note' && type !== 'widget')) return null;
+  if (!id || typeof type !== 'string' || !STUDIO_ITEM_TYPES.has(type as StudioItemType)) return null;
   return {
     id,
-    type,
+    type: type as StudioItemType,
     ref: typeof rec.ref === 'string' ? rec.ref : null,
     title: typeof rec.title === 'string' ? rec.title : null,
     data: rec.data && typeof rec.data === 'object' ? (rec.data as Record<string, unknown>) : null,
     revision: Number(rec.revision) || 0,
-    created_at: typeof rec.created_at === 'string' ? rec.created_at : '',
-    updated_at: typeof rec.updated_at === 'string' ? rec.updated_at : '',
+    created_at: normalizeTimestamp(rec.created_at),
+    updated_at: normalizeTimestamp(rec.updated_at),
   };
 }
 
@@ -187,6 +197,34 @@ export async function loadStudioSelfItem(path: string): Promise<StudioSelfItemCo
     truncated: raw.truncated === true,
     size: Number(raw.size) || 0,
     revision: Number(raw.revision) || 0,
+  };
+}
+
+export interface StudioSpaceFileContent {
+  item: StudioItem | null;
+  content: string;
+  truncated: boolean;
+  size: number;
+  chars: number;
+}
+
+export async function readStudioSpaceFile(
+  spaceId: string,
+  itemId: string,
+  offset = 0,
+): Promise<StudioSpaceFileContent> {
+  const raw = asRecord(await invokeGated<unknown>('read_studio_space_file', {
+    spaceId,
+    itemId,
+    ...(offset > 0 ? { offset } : {}),
+    ...charArgs(),
+  }));
+  return {
+    item: normalizeItem(raw.item),
+    content: typeof raw.content === 'string' ? raw.content : '',
+    truncated: raw.truncated === true,
+    size: Number(raw.size) || 0,
+    chars: Number(raw.chars) || 0,
   };
 }
 

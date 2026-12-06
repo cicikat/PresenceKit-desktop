@@ -83,6 +83,41 @@ export function asTable(value: unknown): SimpleTable | null {
   return null;
 }
 
+export interface FileMetadata {
+  sizeBytes: number | null;
+  chars: number | null;
+}
+
+export function fileExtension(item: StudioItem): string {
+  if (item.type !== 'file') return '';
+  const name = (item.ref ?? '').trim();
+  const dot = name.lastIndexOf('.');
+  if (dot <= 0 || dot === name.length - 1) return '';
+  return name.slice(dot + 1).toUpperCase();
+}
+
+export function fileMetadata(item: StudioItem): FileMetadata {
+  if (item.type !== 'file' || !item.data) return { sizeBytes: null, chars: null };
+  const rawSize = item.data.size;
+  const rawChars = item.data.chars;
+  return {
+    sizeBytes: typeof rawSize === 'number' && Number.isFinite(rawSize) && rawSize >= 0 ? rawSize : null,
+    chars: typeof rawChars === 'number' && Number.isFinite(rawChars) && rawChars >= 0 ? rawChars : null,
+  };
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function isHtmlFileName(filename: string | null | undefined): boolean {
+  const lower = (filename ?? '').trim().toLowerCase();
+  return lower.endsWith('.html') || lower.endsWith('.htm');
+}
+
 /** Fallback card title for an item before any localized label is applied. */
 export function itemFallbackTitle(item: StudioItem): string {
   if (item.title) return item.title;
@@ -97,6 +132,7 @@ export function itemFallbackTitle(item: StudioItem): string {
       const base = ref.split('/').pop() ?? ref;
       return base || ref;
     }
+    case 'file':
     case 'diary_ref':
       return item.ref ?? '';
     case 'widget':

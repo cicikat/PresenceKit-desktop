@@ -233,6 +233,8 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
     }
   }, [selectedId, loadDetail, flashNotice, t]);
 
+  const handleSaveFile = handleSaveNote;
+
   const handleToggleChecklist = useCallback(async (item: StudioItem, index: number): Promise<boolean> => {
     if (!selectedId) return false;
     const nextValue = toggleChecklistEntry(item.data?.value, index);
@@ -396,6 +398,7 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
             onAddNote={handleAddNote}
             onRemoveItem={handleRemoveItem}
             onSaveNote={handleSaveNote}
+            onSaveFile={handleSaveFile}
             onToggleChecklist={handleToggleChecklist}
             onViewSelfItem={path => void viewSelfItem(path)}
             onOpenDiary={date => void openDiaryDetail(date)}

@@ -178,3 +178,25 @@ pub async fn load_studio_self_item(
     })
     .await
 }
+
+#[tauri::command]
+pub async fn read_studio_space_file(
+    app: tauri::AppHandle,
+    space_id: String,
+    item_id: String,
+    offset: Option<usize>,
+    char_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    studio_send(app, |cfg, client| {
+        let request = client.get(studio_url(
+            cfg,
+            &format!("/spaces/{space_id}/items/{item_id}/file"),
+        ));
+        let request = match offset {
+            Some(offset) if offset > 0 => request.query(&[("offset", offset)]),
+            _ => request,
+        };
+        with_char_id(request, char_id)
+    })
+    .await
+}

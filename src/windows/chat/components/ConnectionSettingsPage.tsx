@@ -99,6 +99,7 @@ export function ConnectionSettingsPage() {
   }, []);
 
   async function handleTest() {
+    if (testing) return;
     if (!tokenInput.trim()) {
       setTestResult({ ok: false, msg: '请先在上方粘贴 token 再测试（出于安全考虑，已保存的 token 不会回显，无法直接用它测试）' });
       return;
@@ -116,6 +117,7 @@ export function ConnectionSettingsPage() {
   }
 
   async function doSave() {
+    if (saving) return;
     setSaving(true);
     setSaveResult(null);
     try {

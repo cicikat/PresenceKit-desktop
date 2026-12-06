@@ -19,6 +19,10 @@ export function testBackendAuth(backendBase: string, adminToken: string): Promis
   return invoke<WhoamiResult>('test_backend_auth', { backendBase, adminToken });
 }
 
+export function verifySavedToken(): Promise<WhoamiResult> {
+  return invoke<WhoamiResult>('verify_saved_token');
+}
+
 // adminToken 为 undefined 时保留文件中已有的 token（不会被清空或覆盖）。
 export function saveClientConfig(
   backendBase: string,

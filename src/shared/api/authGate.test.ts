@@ -95,3 +95,11 @@ it('coalesces simultaneous capture and refuses frozen media after invalidation',
   await expect(invokeGated('transcribe_audio', {}, first)).rejects.toThrow();
   expect(state.invoke.mock.calls.some(([cmd]) => cmd === 'transcribe_audio')).toBe(false);
 });
+
+it('blocks both reality and non-reality commands once authInvalid is set', async () => {
+  const { invokeGated, setAuthInvalid } = await import('./authGate');
+  setAuthInvalid(true);
+  await expect(invokeGated('load_garden_state')).rejects.toThrow('auth_invalid');
+  await expect(invokeGated('send_chat', { message: 'hi' })).rejects.toThrow('auth_invalid');
+  expect(state.invoke).not.toHaveBeenCalled();
+});

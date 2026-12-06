@@ -197,8 +197,8 @@ Rust/Tauri HTTP client 统一显式禁用代理并设置超时：普通请求 15
 | `src/windows/chat/components/SubDiary.tsx` | 消费 `DiaryPresenter` 展示日记列表并调用独立详情窗口 |
 | `src/windows/chat/components/SubStatus.tsx` / `SubFlow.tsx` | 消费 `StatusPresenter` / `FlowPresenter`；不自行建立 HTTP、WS 或 sensor 轮询 |
 | `src/features/app/ChatWindow.tsx` | Chat 偏好「世界」页读取并保存 Reality Prompt Assets |
-| `src/shared/api/connectionSettings.ts` | `getTokenStatus()`、`testBackendAuth()`、`saveClientConfig()`，由偏好面板「系统设置」tab 的 `ConnectionSettingsPage` 调用 |
-| `src-tauri/src/client_config.rs` | `get_token_status`、`test_backend_auth`、`save_client_config` |
+| `src/shared/api/connectionSettings.ts` | `getTokenStatus()`、`testBackendAuth()`、`verifySavedToken()`、`saveClientConfig()`，由引导门禁与偏好面板「系统设置」调用 |
+| `src-tauri/src/client_config.rs` | `get_token_status`、`test_backend_auth`、`verify_saved_token`、`save_client_config` |
 
 ---
 
@@ -1275,7 +1275,8 @@ reqwest `no_proxy()` + Bearer）转发，前端 API 层为 `src/shared/api/capab
 | --- | --- | --- | --- |
 | `GET /capabilities/mcp` | `load_mcp_capabilities` | state.read | 「一起做事」首页 McpStatusGrid（只展示 name/display_name/category/connected/tool_count） |
 | `GET /spaces`、`GET/PATCH/DELETE /spaces/{id}` | `list/get/update/delete_studio_space` | chat | StudioWindow 空间栏与画布 |
-| `POST /spaces/{id}/items`、`PATCH/DELETE /spaces/{id}/items/{item_id}` | `add/update/delete_studio_item` | chat | MuseCanvas（note/widget 的 PATCH 强制 `expected_revision`，冲突 409 `revision_conflict`） |
+| `POST /spaces/{id}/items`、`PATCH/DELETE /spaces/{id}/items/{item_id}` | `add/update/delete_studio_item` | chat | MuseCanvas（note/widget/file 的 PATCH 强制 `expected_revision`，冲突 409 `revision_conflict`） |
+| `GET /spaces/{id}/items/{item_id}/file` | `read_studio_space_file` | chat | MuseCanvas `file` 卡片预览（后端 `core.studio_spaces.read_file_item` 已就绪，`admin/routers/studio.py` 待补路由暴露） |
 | `GET /studio/library` | `load_studio_library` | memory.read | ArtifactLibraryView / PickExistingModal |
 | `GET /studio/self-item?path=` | `load_studio_self_item` | memory.read | self 文件正文查看（穿越 403、保留名 404） |
 

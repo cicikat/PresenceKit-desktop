@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StudioItem } from '../../shared/api/studio';
-import { asChecklist, asTable, itemFallbackTitle, noteText, toggleChecklistEntry, widgetArtifactId } from './studioModel';
+import { asChecklist, asTable, fileExtension, fileMetadata, formatFileSize, isHtmlFileName, itemFallbackTitle, noteText, toggleChecklistEntry, widgetArtifactId } from './studioModel';
 
 function item(partial: Partial<StudioItem>): StudioItem {
   return {
@@ -44,6 +44,17 @@ describe('studioModel', () => {
   it('falls back to basenames and refs for reference items', () => {
     expect(itemFallbackTitle(item({ type: 'self_ref', ref: 'notes/today.md' }))).toBe('today.md');
     expect(itemFallbackTitle(item({ type: 'diary_ref', ref: '2026-12-01' }))).toBe('2026-12-01');
+    expect(itemFallbackTitle(item({ type: 'file', ref: '清单.md' }))).toBe('清单.md');
     expect(itemFallbackTitle(item({ type: 'note', title: 'Named', data: { text: 'x' } }))).toBe('Named');
+  });
+
+  it('extracts file extension, metadata, and formatted sizes', () => {
+    const fileItem = item({ type: 'file', ref: 'notes.md', data: { size: 2048, chars: 512 } });
+    expect(fileExtension(fileItem)).toBe('MD');
+    expect(fileMetadata(fileItem)).toEqual({ sizeBytes: 2048, chars: 512 });
+    expect(formatFileSize(512)).toBe('512 B');
+    expect(formatFileSize(2048)).toBe('2.0 KB');
+    expect(isHtmlFileName('preview.HTML')).toBe(true);
+    expect(isHtmlFileName('notes.md')).toBe(false);
   });
 });

@@ -49,4 +49,24 @@ describe('garden presenter loading and retry state', () => {
     const after = presenter.acquire('new-backend'); await vi.waitFor(() => expect(presenter.get().loading).toBe(false));
     expect(backend.loadGardenState).toHaveBeenCalledTimes(2); after(); presenter.dispose();
   });
+
+  it('does not trigger a refresh when authInvalid becomes true', async () => {
+    const backend = await import('../../api/backend');
+    const { setAuthInvalid } = await import('../../api/authGate');
+    vi.mocked(backend.loadGardenState).mockResolvedValue({ slots: [], harvest_count: 1, vase_count: 0 });
+    const presenter = new GardenPresenterController(new StateEngine(), () => 2_000);
+    const release = presenter.acquire('visible');
+    await vi.waitFor(() => expect(presenter.get().loading).toBe(false));
+    expect(backend.loadGardenState).toHaveBeenCalledTimes(1);
+
+    setAuthInvalid(true);
+    await Promise.resolve();
+    expect(backend.loadGardenState).toHaveBeenCalledTimes(1);
+    expect(presenter.get().loading).toBe(false);
+
+    setAuthInvalid(false);
+    await vi.waitFor(() => expect(backend.loadGardenState).toHaveBeenCalledTimes(2));
+    release();
+    presenter.dispose();
+  });
 });

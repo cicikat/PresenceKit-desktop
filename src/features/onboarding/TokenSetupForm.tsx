@@ -20,18 +20,23 @@ const primaryBtn: CSSProperties = {
 
 export interface TokenSetupFormProps {
   onSuccess: () => void;
+  initialError?: string | null;
 }
 
 // 首启引导门禁（cc-tasks/34 §1, 35 §1）的 token 校验/保存表单；梦境等其余入口的 401
 // 都并入同一份 authGate 全局门禁,不再各自维护表单（cc-tasks/37）。
-export function TokenSetupForm({ onSuccess }: TokenSetupFormProps) {
+export function TokenSetupForm({ onSuccess, initialError = null }: TokenSetupFormProps) {
   const { t } = useI18n();
   const [backendBase, setBackendBase] = useState('');
   const [websocketBase, setWebsocketBase] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
+
+  useEffect(() => {
+    if (initialError) setError(prev => prev ?? initialError);
+  }, [initialError]);
 
   useEffect(() => {
     let mounted = true;
@@ -45,6 +50,7 @@ export function TokenSetupForm({ onSuccess }: TokenSetupFormProps) {
   }, []);
 
   async function handleSubmit() {
+    if (submitting) return;
     const token = tokenInput.trim();
     if (!token) {
       setError(t('onboarding.errorEmpty'));

@@ -86,6 +86,7 @@ function preparationError(error: unknown): SessionPreparationError {
 export async function invokeGated<T>(cmd: string, args?: Record<string, unknown>, frozen?: RealitySessionSnapshot): Promise<T> {
   let scope: RealitySessionSnapshot | undefined;
   try {
+    if (authInvalid) throw new Error('auth_invalid');
     if (realityCommands.has(cmd)) {
       try {
         scope = frozen ?? await captureRealitySession();

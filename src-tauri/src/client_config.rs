@@ -435,21 +435,21 @@ pub struct WhoamiResult {
     pub scopes: Vec<String>,
 }
 
-#[tauri::command]
-pub async fn test_backend_auth(
-    backend_base: String,
-    admin_token: String,
+async fn probe_backend_auth(
+    backend_base: &str,
+    admin_token: &str,
+    timeout: std::time::Duration,
 ) -> Result<WhoamiResult, String> {
     let client = reqwest::Client::builder()
         .no_proxy()
-        .timeout(std::time::Duration::from_secs(10))
+        .timeout(timeout)
         .build()
         .map_err(|_| "无法创建后端连接".to_string())?;
 
     let url = format!("{}/auth/whoami", backend_base.trim_end_matches('/'));
     let resp = client
         .get(&url)
-        .bearer_auth(&admin_token)
+        .bearer_auth(admin_token)
         .send()
         .await
         .map_err(|_| "连接失败，请检查后端地址".to_string())?;
@@ -458,6 +458,28 @@ pub async fn test_backend_auth(
         return Err(whoami_error_body(resp).await);
     }
     resp.json::<WhoamiResult>().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn test_backend_auth(
+    backend_base: String,
+    admin_token: String,
+) -> Result<WhoamiResult, String> {
+    probe_backend_auth(&backend_base, &admin_token, std::time::Duration::from_secs(10)).await
+}
+
+#[tauri::command]
+pub async fn verify_saved_token(app: tauri::AppHandle) -> Result<WhoamiResult, String> {
+    let cfg = load_client_config(&app);
+    if is_placeholder_token(&cfg.admin_token) {
+        return Err("HTTP 401: token 未配置".to_string());
+    }
+    probe_backend_auth(
+        &cfg.backend_base,
+        &cfg.admin_token,
+        std::time::Duration::from_secs(5),
+    )
+    .await
 }
 
 fn merge_client_config_json(
