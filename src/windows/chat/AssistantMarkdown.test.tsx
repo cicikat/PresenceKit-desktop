@@ -73,15 +73,28 @@ describe('assistant Markdown display', () => {
     expect(inline).toContain('&lt;hl&gt;keep&lt;/hl&gt;');
     expect(inline).toContain('<strong>bold</strong>');
 
-    const normalized = renderToStaticMarkup(<AssistantMarkdown normalizeActions text={'*挥手* **重点** `*code*`'} />);
+    const normalized = renderToStaticMarkup(<AssistantMarkdown normalizeActions text={'*挥手* **重点** `*code*` ***动作***'} />);
     expect(normalized).toContain('（挥手）');
     expect(normalized).toContain('<strong>重点</strong>');
     expect(normalized).toContain('<code>*code*</code>');
+    expect(normalized).toContain('<em><strong>动作</strong></em>');
     expect(normalizeActionOutsideCode('*a* `b *c*`')).toBe('（a） `b *c*`');
   });
 
   it('strips Markdown markers for single-line plain excerpts without breaking math', () => {
     expect(stripMarkdownSyntax('# 标题\n\n> **重点** [链接](https://example.com) `tag` ~~旧~~\n- 第一条\n2 * 3 = 6'))
       .toBe('标题 重点 链接 tag 旧 第一条 2 * 3 = 6');
+  });
+
+  it('renders literal \\n newlines, soft breaks, and spaced/mismatched *** delimiters outside code', () => {
+    const html = renderToStaticMarkup(
+      <AssistantMarkdown variant="document" text={'## 标题\\n\\n第一行\\n第二行\n\n- *** 列表重点 ***\n- ***补全**\n\n`keep\\nliteral`'} />,
+    );
+    expect(html).toContain('<h2>标题</h2>');
+    expect(html).toMatch(/第一行<br\s*\/?>\s*第二行/);
+    expect(html).toContain('<em><strong>列表重点</strong></em>');
+    expect(html).toContain('<em><strong>补全</strong></em>');
+    expect(html).toContain('<code>keep\\nliteral</code>');
+    expect(html).not.toContain('***');
   });
 });

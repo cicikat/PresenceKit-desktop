@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { Plugin } from 'unified';
 import type { Root } from 'mdast';
-import { normalizeActionOutsideCode } from './chatDisplay';
+import { normalizeActionOutsideCode, normalizeMarkdownSource } from './chatDisplay';
 import './assistantMarkdown.css';
 
 type Node = {
@@ -101,6 +101,29 @@ const remarkLegacy: Plugin<[], Root> = function () {
   return tree => visit(tree as unknown as Node);
 };
 
+// Convert single newlines inside text nodes (e.g. tight list items or paragraphs)
+// into explicit <br /> breaks without altering code blocks or inter-element gaps.
+const remarkSoftBreaks: Plugin<[], Root> = function () {
+  function visit(parent: Node) {
+    if (!parent.children) return;
+    const next: Node[] = [];
+    for (const child of parent.children) {
+      if (child.type === 'text' && typeof child.value === 'string' && child.value.includes('\n')) {
+        const lines = child.value.split('\n');
+        lines.forEach((line, idx) => {
+          if (line) next.push({ type: 'text', value: line });
+          if (idx < lines.length - 1) next.push({ type: 'break' });
+        });
+        continue;
+      }
+      if (child.type !== 'code' && child.type !== 'inlineCode') visit(child);
+      next.push(child);
+    }
+    parent.children = next;
+  }
+  return tree => visit(tree as unknown as Node);
+};
+
 export function safeMarkdownUrl(value: string): string {
   if (/^presence-inline:(hl|big|sm)$/.test(value)) return value;
   if (!/^https?:\/\//i.test(value) || /[\s\u0000-\u001f]/.test(value)) return '';
@@ -127,12 +150,14 @@ export const AssistantMarkdown = memo(function AssistantMarkdown({
   normalizeActions = false,
   className,
 }: AssistantMarkdownProps) {
-  const source = useMemo(
-    () => (normalizeActions ? normalizeActionOutsideCode(text) : text),
-    [text, normalizeActions],
-  );
+  const source = useMemo(() => {
+    const normalized = normalizeMarkdownSource(text);
+    return normalizeActions ? normalizeActionOutsideCode(normalized) : normalized;
+  }, [text, normalizeActions]);
   const plugins = useMemo(
-    () => (allowTags ? [remarkCjkAttention, remarkGfm, remarkLegacy] : [remarkCjkAttention, remarkGfm]),
+    () => (allowTags
+      ? [remarkCjkAttention, remarkGfm, remarkLegacy, remarkSoftBreaks]
+      : [remarkCjkAttention, remarkGfm, remarkSoftBreaks]),
     [allowTags],
   );
   const classes = ['chat-markdown', variant === 'document' ? 'is-document' : '', inline ? 'is-inline' : '', className ?? '']
