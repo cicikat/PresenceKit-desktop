@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AssistantMarkdown } from '../../shared/chat/AssistantMarkdown';
+import { normalizeActionOutsideCode, stripMarkdownSyntax } from '../../shared/chat/chatDisplay';
 import { historyAssistantParts } from './chatHistory';
 
 describe('assistant Markdown display', () => {
@@ -57,5 +58,30 @@ describe('assistant Markdown display', () => {
     const entry = {assistant:'before\n```text\na\nb\n```\n| A |\n|---|\n| B |'};
     expect(historyAssistantParts(entry as never).map(p=>p.text)).toEqual([entry.assistant]);
     expect(historyAssistantParts({assistant:'    literal code'} as never)[0].text).toBe('    literal code');
+  });
+
+  it('supports document, inline, allowTags=false, and normalizeActions modes', () => {
+    const doc = renderToStaticMarkup(<AssistantMarkdown variant="document" text={'# 大标题\n\n## 小标题\n\n- **物品** `slot`'} />);
+    expect(doc).toContain('is-document');
+    expect(doc).toContain('<h1>大标题</h1>');
+    expect(doc).toContain('<h2>小标题</h2>');
+    expect(doc).toContain('<strong>物品</strong>');
+    expect(doc).toContain('<code>slot</code>');
+
+    const inline = renderToStaticMarkup(<AssistantMarkdown inline allowTags={false} text={'<hl>keep</hl> **bold**'} />);
+    expect(inline).toMatch(/^<span class="chat-markdown is-inline">/);
+    expect(inline).toContain('&lt;hl&gt;keep&lt;/hl&gt;');
+    expect(inline).toContain('<strong>bold</strong>');
+
+    const normalized = renderToStaticMarkup(<AssistantMarkdown normalizeActions text={'*挥手* **重点** `*code*`'} />);
+    expect(normalized).toContain('（挥手）');
+    expect(normalized).toContain('<strong>重点</strong>');
+    expect(normalized).toContain('<code>*code*</code>');
+    expect(normalizeActionOutsideCode('*a* `b *c*`')).toBe('（a） `b *c*`');
+  });
+
+  it('strips Markdown markers for single-line plain excerpts without breaking math', () => {
+    expect(stripMarkdownSyntax('# 标题\n\n> **重点** [链接](https://example.com) `tag` ~~旧~~\n- 第一条\n2 * 3 = 6'))
+      .toBe('标题 重点 链接 tag 旧 第一条 2 * 3 = 6');
   });
 });

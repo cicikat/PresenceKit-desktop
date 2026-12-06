@@ -6,8 +6,7 @@ import { VoiceMessageBar } from '../../../shared/voice/VoiceMessageBar';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { useI18n } from '../../../shared/i18n';
 import { ChatArtifactPayload } from '../../../shared/api/types';
-import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
-import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
+import { normalizeChatDisplayText, stripMarkdownSyntax } from '../../../shared/chat/chatDisplay';
 import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import { BreathingAvatar, ChatAvatar } from './ChatAvatar';
 import { renderStreamingContent } from './renderStreamingContent';
@@ -82,7 +81,7 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
     return (
       <div className="everyday-bubble-row everyday-bubble-user" {...longPress} onContextMenu={e => { e.preventDefault(); onBubbleContextMenu?.(msg, e.clientX, e.clientY); }} style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: youVisible ? 10 : 0, padding: 0 }}>
         <div className="everyday-bubble-copy" style={{ maxWidth: '80%' }}>
-          {msg.replyTo && <div className="chat-sent-quote">{truncateForPreview((msg.replyTo.focusText ?? msg.replyTo.text), 200)}</div>}
+          {msg.replyTo && <div className="chat-sent-quote">{truncateForPreview(stripMarkdownSyntax(msg.replyTo.focusText ?? msg.replyTo.text), 200)}</div>}
           <div className="bubble-you" style={{
             padding: '10px 14px',
             background: `color-mix(in srgb, var(--green-soft) ${chatOpacity * 100}%, transparent)`, color: 'var(--ink)',
@@ -103,9 +102,9 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
                   {msg.attachmentPreview ? <img src={msg.attachmentPreview} alt={attachFilename!} style={{ width: 140, maxHeight: 140, objectFit: 'contain', borderRadius: 4 }} /> : <Icon name={iconForFilename(attachFilename!)} size={16} />}
                   <span style={{ fontSize: userFontSize - 1, fontWeight: 500, opacity: 0.9 }}>{attachFilename}</span>
                 </div>
-                {attachNote && <div style={{ fontSize: userFontSize }}>{renderInlineStyled(attachNote, { allowTags: false, normalizeActions: true })}</div>}
+                {attachNote && <div style={{ fontSize: userFontSize }}><AssistantMarkdown text={attachNote} allowTags={false} normalizeActions /></div>}
               </div>
-            ) : renderInlineStyled(msg.text, { allowTags: false, normalizeActions: true })}
+            ) : <AssistantMarkdown text={msg.text} allowTags={false} normalizeActions />}
           </div>
           <div className="everyday-bubble-meta">{time}</div>
         </div>

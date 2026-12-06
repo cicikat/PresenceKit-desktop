@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { renderInlineStyled } from '../chat/inlineStyle';
+import { AssistantMarkdown } from '../chat/AssistantMarkdown';
 
 interface VnBubbleProps {
   name: string;
@@ -78,7 +79,10 @@ export function VnBubble({
           wordBreak: 'break-all',
           textAlign: isRight ? 'right' : 'left',
         }}>
-          {renderInlineStyled(text, { normalizeActions: true })}
+          {streaming
+            ? renderInlineStyled(text, { normalizeActions: true })
+            : <AssistantMarkdown inline normalizeActions text={text} />
+          }
           {streaming && (
             <span style={{
               display: 'inline-block',

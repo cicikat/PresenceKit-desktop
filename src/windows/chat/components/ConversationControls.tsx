@@ -5,6 +5,7 @@ import { decideConversationRefresh } from '../conversationRefresh';
 import { wsClient } from '../../../shared/api/ws';
 import { getActiveCharacterInfo } from '../../../shared/activeCharacter';
 import { useI18n } from '../../../shared/i18n';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 
 const button = {border: '1px solid var(--paper-edge)', borderRadius: 8, background: 'var(--paper)', color: 'var(--ink)', padding: '6px 12px', cursor: 'pointer', font: 'inherit'};
 const overlay = {position: 'fixed' as const, inset: 0, zIndex: 100, background: '#0006', display: 'grid', placeItems: 'center', padding: 24};
@@ -161,8 +162,8 @@ export function ConversationControls({pendingRequests, stopButtonMount, archiveR
         })}>{t(['repair_pending','applying','prepared'].includes(row.state)?'chat.control.repair':'chat.control.restore')}</button>}
       </div>)}
       {nextBefore!==null && <button style={button} disabled={busy} onClick={()=>void run(()=>load(true))}>{t('chat.control.more')}</button>}
-      {detail && <div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',marginTop:16,padding:16,background:'var(--paper-2)',borderRadius:8}}>
-        {(detail.history.length ? detail.history.map(item=>typeof item.entry.content==='string'?item.entry.content:JSON.stringify(item.entry.content)) : detail.stopped.length ? detail.stopped.flatMap(item=>[item.user_text,item.assistant_text]) : detail.events.map(item=>item.visible_text)).map((text,i)=><p key={i}>{text}</p>)}
+      {detail && <div style={{overflowWrap:'anywhere',marginTop:16,padding:16,background:'var(--paper-2)',borderRadius:8,display:'grid',gap:10}}>
+        {(detail.history.length ? detail.history.map(item=>typeof item.entry.content==='string'?item.entry.content:JSON.stringify(item.entry.content)) : detail.stopped.length ? detail.stopped.flatMap(item=>[item.user_text,item.assistant_text]) : detail.events.map(item=>item.visible_text)).map((text,i)=><AssistantMarkdown key={i} variant="document" text={text} />)}
       </div>}
     </section></div>,document.body)}
   </>;

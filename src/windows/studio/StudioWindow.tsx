@@ -22,7 +22,8 @@ import { useI18n } from '../../shared/i18n';
 import { MuseCanvas } from './components/MuseCanvas';
 import { PickExistingModal } from './components/PickExistingModal';
 import { ArtifactLibraryView } from './components/ArtifactLibraryView';
-import { toggleChecklistEntry } from './studioModel';
+import { isProsePreviewFile, toggleChecklistEntry } from './studioModel';
+import { AssistantMarkdown } from '../../shared/chat/AssistantMarkdown';
 
 type ViewState = 'loading' | 'ready' | 'error';
 type StudioView = 'space' | 'library';
@@ -423,7 +424,13 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
               <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selfViewer.path}</span>
               <button type="button" onClick={() => setSelfViewer(null)} style={{ padding: '5px 11px', borderRadius: 7, border: '1px solid var(--paper-edge)', background: 'var(--paper-2)', color: 'var(--ink)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>{t('v5.studio.selfItem.close')}</button>
             </div>
-            <pre style={{ margin: 0, padding: '16px 18px', overflowY: 'auto', fontSize: 12.5, lineHeight: 1.75, whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--ink-2)' }}>{selfViewer.content}</pre>
+            {isProsePreviewFile(selfViewer.path) ? (
+              <div style={{ padding: '16px 18px', overflowY: 'auto', fontSize: 13, lineHeight: 1.8, color: 'var(--ink)' }}>
+                <AssistantMarkdown variant="document" text={selfViewer.content} />
+              </div>
+            ) : (
+              <pre style={{ margin: 0, padding: '16px 18px', overflowY: 'auto', fontSize: 12.5, lineHeight: 1.75, whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--ink-2)' }}>{selfViewer.content}</pre>
+            )}
           </div>
         </div>
       )}

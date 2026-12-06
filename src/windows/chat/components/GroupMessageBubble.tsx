@@ -4,6 +4,7 @@
 import { memo } from 'react';
 import { TypingDots } from '../../../shared/ui/TypingDots';
 import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -28,12 +29,11 @@ export interface RosterEntry {
 
 function renderStreamingContent(text: string, isDone: boolean) {
   if (!text) return isDone ? null : <TypingDots color="var(--ink-3)" />;
+  if (isDone) return <AssistantMarkdown text={text} normalizeActions />;
   return (
     <>
       {renderInlineStyled(text, { normalizeActions: true })}
-      {!isDone && (
-        <span style={{ opacity: 0.6, animation: 'streaming-cursor-blink 0.8s step-end infinite' }}>▌</span>
-      )}
+      <span style={{ opacity: 0.6, animation: 'streaming-cursor-blink 0.8s step-end infinite' }}>▌</span>
     </>
   );
 }
@@ -96,7 +96,7 @@ export const GroupBubble = memo(function GroupBubble({
           fontSize, lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word',
           boxShadow: '0 2px 8px oklch(0.25 0.04 60 / 0.14)',
         }}>
-          {renderInlineStyled(msg.text, { allowTags: false, normalizeActions: true })}
+          <AssistantMarkdown text={msg.text} allowTags={false} normalizeActions />
         </div>
       </div>
     );
@@ -128,7 +128,7 @@ export const GroupBubble = memo(function GroupBubble({
         }}>
           {msg.isStreaming
             ? renderStreamingContent(msg.text, msg.streamingDone ?? false)
-            : renderInlineStyled(msg.text, { normalizeActions: true })
+            : <AssistantMarkdown text={msg.text} normalizeActions />
           }
         </div>
       </div>

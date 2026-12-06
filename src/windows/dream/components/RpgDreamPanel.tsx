@@ -3,6 +3,7 @@ import { dreamRpgState, dreamRpgTranscript, dreamRpgTurn, dreamRpgCorrection } f
 import type { RpgState, RpgTranscriptEntry } from '../../../shared/api/dream-types';
 import { useI18n } from '../../../shared/i18n';
 import { classifyHttpError } from '../../../shared/api/httpError';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 
 export function RpgDreamPanel({ disabled = false }: { disabled?: boolean }) {
   const { t } = useI18n();
@@ -57,7 +58,7 @@ export function RpgDreamPanel({ disabled = false }: { disabled?: boolean }) {
     } finally { setBusy(false); }
   };
   const laneEntries = (name: string) => entries.filter(entry => entry.lane === name);
-  const renderEntry = (entry: RpgTranscriptEntry, index: number) => <div key={`${entry.correlation_id ?? index}`} style={{ padding: '7px 10px', borderBottom: '1px solid var(--dt-border-soft)' }}>{String(entry.content ?? entry.text ?? '')}</div>;
+  const renderEntry = (entry: RpgTranscriptEntry, index: number) => <div key={`${entry.correlation_id ?? index}`} style={{ padding: '7px 10px', borderBottom: '1px solid var(--dt-border-soft)' }}><AssistantMarkdown normalizeActions text={String(entry.content ?? entry.text ?? '')} /></div>;
   return <div className="dream-rpg" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', minHeight: 0, flex: 1 }}>
     <section><div className="mono" style={{ padding: 10 }}>{t('dream.rpg.character')}</div>{laneEntries('character').map(renderEntry)}</section>
     <section><div className="mono" style={{ padding: 10 }}>{t('dream.rpg.kp')}</div>{laneEntries('kp').map(renderEntry)}</section>

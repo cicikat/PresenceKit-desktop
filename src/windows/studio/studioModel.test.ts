@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StudioItem } from '../../shared/api/studio';
-import { asChecklist, asTable, fileExtension, fileMetadata, formatFileSize, isHtmlFileName, itemFallbackTitle, noteText, toggleChecklistEntry, widgetArtifactId } from './studioModel';
+import { asChecklist, asTable, fileExtension, fileMetadata, formatFileSize, isHtmlFileName, isProsePreviewFile, isTextArtifactMime, itemFallbackTitle, noteText, toggleChecklistEntry, widgetArtifactId } from './studioModel';
 
 function item(partial: Partial<StudioItem>): StudioItem {
   return {
@@ -56,5 +56,11 @@ describe('studioModel', () => {
     expect(formatFileSize(2048)).toBe('2.0 KB');
     expect(isHtmlFileName('preview.HTML')).toBe(true);
     expect(isHtmlFileName('notes.md')).toBe(false);
+    expect(isProsePreviewFile('随身储物格.md')).toBe(true);
+    expect(isProsePreviewFile('notes.txt')).toBe(true);
+    expect(isProsePreviewFile('config.json')).toBe(false);
+    expect(isProsePreviewFile('index.html')).toBe(false);
+    expect(isTextArtifactMime('text/markdown')).toBe(true);
+    expect(isTextArtifactMime('text/html')).toBe(false);
   });
 });

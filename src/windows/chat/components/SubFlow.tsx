@@ -4,6 +4,7 @@ import { loadTodayMoments } from '../../../shared/api/privateSpace';
 import { usePrivateSpaceRead } from '../../../shared/api/usePrivateSpaceRead';
 import type { FlowPresenter } from '../../../shared/design-mod/presenters/types';
 import { DesignAwareRegion } from '../../../shared/design-mod/regions';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 
 /** Keeps the Design Mod surface ids; the official feed reads real server events only. */
 export function SubFlow(_props: { presenter: FlowPresenter }) {
@@ -19,7 +20,7 @@ export function SubFlow(_props: { presenter: FlowPresenter }) {
       {!read.loading && !read.error && !moments.length && <p className="private-memory-empty">{t('private.moments.empty')}</p>}
       {moments.map((moment, index) => <article className="today-moment" key={moment.kind + ':' + moment.ref + ':' + index}>
         <time dateTime={new Date(moment.at).toISOString()}>{new Date(moment.at).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}</time>
-        <div className="today-moment-copy"><strong>{moment.title}</strong><p>{moment.summary}</p><small>{t(('private.moments.source.' + moment.kind) as any)}</small></div>
+        <div className="today-moment-copy"><strong>{moment.title}</strong><AssistantMarkdown text={moment.summary} /><small>{t(('private.moments.source.' + moment.kind) as any)}</small></div>
       </article>)}
     </div></DesignAwareRegion>
   </div>;

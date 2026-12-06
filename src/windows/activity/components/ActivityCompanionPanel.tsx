@@ -7,7 +7,7 @@ import {
 } from '../../../shared/api/activity-api';
 import { getActiveCharacterName } from '../../../shared/activeCharacter';
 import { armHttpPseudoStream } from '../../../shared/api/pseudoStreamText';
-import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 
 let _msgId = 0;
 function newMsgId() { return `ac-${Date.now()}-${++_msgId}`; }
@@ -294,7 +294,11 @@ export function ActivityCompanionPanel({ activityId, sessionId, sessionActive, s
               fontSize: 12.5, lineHeight: 1.6,
               whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere',
             }}>
-              {renderInlineStyled(msg.text, { allowTags: msg.role === 'assistant', normalizeActions: true })}
+              <AssistantMarkdown
+                text={msg.text}
+                allowTags={msg.role === 'assistant'}
+                normalizeActions
+              />
             </div>
             {msg.role === 'assistant' && !msg.error && (
               <GroundingHint activityId={activityId} grounding={msg.grounding} />

@@ -31,7 +31,7 @@ export function useChatDraftState({ t, messages }: Context) {
   const [preparing, setPreparing] = useState(false);
   const preparingRef = useRef(false);
   const [replyTarget, setReplyTarget] = useState<ReplyQuote | null>(null);
-  const [artifactPreview, setArtifactPreview] = useState<{ filename: string; html: string } | null>(null);
+  const [artifactPreview, setArtifactPreview] = useState<{ filename: string; kind: 'html' | 'markdown'; content: string } | null>(null);
   const [artifactNotice, setArtifactNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -83,8 +83,13 @@ export function useChatDraftState({ t, messages }: Context) {
   const onPreviewArtifact = useCallback(async (item: ChatArtifactPayload) => {
     setArtifactNotice(null);
     try {
-      const html = await previewChatArtifact(item.id);
-      setArtifactPreview({ filename: item.filename, html: injectPreviewZoom(html, loadChatAppearance().themeFontSize) });
+      const content = await previewChatArtifact(item.id);
+      const isHtml = item.mime.toLowerCase().includes('html') || /\.(html?|svg)$/i.test(item.filename);
+      setArtifactPreview(
+        isHtml
+          ? { filename: item.filename, kind: 'html', content: injectPreviewZoom(content, loadChatAppearance().themeFontSize) }
+          : { filename: item.filename, kind: 'markdown', content },
+      );
     } catch {
       setArtifactNotice(t('chat.artifacts.previewFailed'));
     }

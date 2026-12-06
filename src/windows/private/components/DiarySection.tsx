@@ -2,6 +2,7 @@ import { usePresenterSnapshot } from '../../../shared/design-mod/presenters/reac
 import type { DiaryPresenter } from '../../../shared/design-mod/presenters/types';
 import { useI18n } from '../../../shared/i18n';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
+import { stripMarkdownSyntax } from '../../../shared/chat/chatDisplay';
 
 /** 私人日记（私密空间版）：消费现有 diary presenter（/diary/list），
  * 信纸式浅色阅读列表；点击仍走既有 commands.openEntry 打开独立日记详情窗。 */
@@ -49,7 +50,7 @@ export function DiarySection({ presenter }: { presenter: DiaryPresenter }) {
               </div>
               <div className="serif" style={{ fontSize: 15.5, fontWeight: 600, marginBottom: 4 }}>{item.title}</div>
               <div className="serif" style={{ fontSize: 12.5, color: 'var(--ink-2)', fontStyle: 'italic', lineHeight: 1.7 }}>
-                {(item.feeling || '').trim() || t('diary.noFeeling')}
+                {stripMarkdownSyntax(item.feeling || '') || t('diary.noFeeling')}
               </div>
             </button>
           ))}

@@ -5,7 +5,7 @@ import { DreamSceneBlock } from './DreamSceneBlock';
 import { DreamGlowBubble } from './DreamGlowBubble';
 import { TypingDots } from '../../../shared/ui/TypingDots';
 import { normalizeChatActionText } from '../../../shared/chat/chatDisplay';
-import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 
 interface DreamChatPanelProps {
   messages: DreamMessage[];
@@ -98,7 +98,7 @@ function DreamSegmentedReply({
                     speaker={showSpeaker && lineIndex === 0 ? speaker : undefined}
                     className="dream-glow-bubble--say"
                   >
-                    {renderInlineStyled(normalizeDreamDialogueDisplayText(line))}
+                    <AssistantMarkdown inline text={normalizeDreamDialogueDisplayText(line)} />
                   </DreamGlowBubble>
                 ))}
               </div>
@@ -107,12 +107,12 @@ function DreamSegmentedReply({
         }
 
         return (
-          <p
+          <div
             key={segmentIndex}
             className={`dream-segment dream-segment--${segment.type}`}
           >
-            {renderInlineStyled(segment.text, { normalizeActions: true })}
-          </p>
+            <AssistantMarkdown normalizeActions text={segment.text} />
+          </div>
         );
       })}
     </div>
@@ -167,18 +167,18 @@ const DreamMsgRow = memo(function DreamMsgRow({
             {bubbles.map((segment, bi) => (
               <DreamGlowBubble key={bi} side="left" speaker={bi === 0 ? speaker : undefined}>
                 {renderBubbleLines(segment).map((line, i) => (
-                  <p
+                  <div
                     key={i}
                     className={line.kind === 'action' ? 'dream-bubble__action' : undefined}
                   >
-                    {renderInlineStyled(line.content, { normalizeActions: true })}
-                  </p>
+                    <AssistantMarkdown inline normalizeActions text={line.content} />
+                  </div>
                 ))}
               </DreamGlowBubble>
             ))}
           </div>
         ) : (
-          <DreamGlowBubble side="right" speaker="YOU">{renderInlineStyled(displayText, { allowTags: false, normalizeActions: true })}</DreamGlowBubble>
+          <DreamGlowBubble side="right" speaker="YOU"><AssistantMarkdown allowTags={false} normalizeActions text={displayText} /></DreamGlowBubble>
         )}
       </div>
     </div>

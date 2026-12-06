@@ -118,6 +118,26 @@ export function isHtmlFileName(filename: string | null | undefined): boolean {
   return lower.endsWith('.html') || lower.endsWith('.htm');
 }
 
+const CODE_FILE_EXTENSIONS = new Set([
+  '.json', '.yaml', '.yml', '.toml', '.csv', '.css', '.xml', '.ini', '.cfg', '.conf',
+  '.py', '.js', '.ts', '.sh', '.c', '.h', '.cpp', '.hpp', '.rs', '.go', '.java',
+  '.rb', '.php', '.sql', '.r', '.lua',
+]);
+
+/** Prose/Markdown files render as formatted Markdown by default; code/config files stay verbatim monospace. */
+export function isProsePreviewFile(filename: string | null | undefined): boolean {
+  const lower = (filename ?? '').trim().toLowerCase();
+  if (!lower || isHtmlFileName(lower)) return false;
+  const dot = lower.lastIndexOf('.');
+  if (dot <= 0) return true;
+  return !CODE_FILE_EXTENSIONS.has(lower.slice(dot));
+}
+
+export function isTextArtifactMime(mime: string | null | undefined): boolean {
+  const lower = (mime ?? '').trim().toLowerCase();
+  return (lower.startsWith('text/') && !lower.includes('html')) || lower === 'application/markdown';
+}
+
 /** Fallback card title for an item before any localized label is applied. */
 export function itemFallbackTitle(item: StudioItem): string {
   if (item.title) return item.title;

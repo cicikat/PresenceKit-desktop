@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { dreamSeedApi } from '../../../shared/api/activity-api';
 import { useI18n } from '../../../shared/i18n';
-import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import './DreamSeedPanel.css';
 
 interface DreamSeedMessage {
@@ -123,7 +123,7 @@ export function DreamSeedPanel() {
           {(seedText || seedPreview) && (
             <div className="dream-seed-result">
               <strong>{seedText ? t('activity.dreamSeed.ready') : t('activity.dreamSeed.existingSeed')}</strong>
-              <span>{seedText || seedPreview}</span>
+              <AssistantMarkdown variant="document" text={seedText || seedPreview} />
             </div>
           )}
           {error && <div className="dream-seed-error" role="alert">{error}</div>}
@@ -155,7 +155,11 @@ export function DreamSeedPanel() {
         )}
         {messages.map(message => (
           <div key={message.id} className={`dream-seed-message dream-seed-message--${message.role}${message.failed ? ' is-failed' : ''}`}>
-            {renderInlineStyled(message.text, { allowTags: message.role === 'assistant', normalizeActions: true })}
+            <AssistantMarkdown
+              text={message.text}
+              allowTags={message.role === 'assistant'}
+              normalizeActions
+            />
           </div>
         ))}
         {working === 'send' && <div className="dream-seed-message dream-seed-message--assistant is-pending">{t('activity.dreamSeed.sending')}</div>}

@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { Tag, Btn } from '../ui/UIKit';
 import { loadDiaryEntry } from '../api/backend';
 import type { DiaryListItem, DiaryEntry } from '../api/types';
+import { AssistantMarkdown } from '../chat/AssistantMarkdown';
+import { stripMarkdownSyntax } from '../chat/chatDisplay';
 import { chatThemeFontSize } from '../chatAppearance';
 import { useI18n } from '../i18n';
 import { usePresenterSnapshot } from '../design-mod/presenters/react';
@@ -25,39 +27,6 @@ function emotionHue(emotion: string): number {
 function formatDate(dateStr: string): string {
   const [y, m, d] = dateStr.split('-');
   return `${y}年${parseInt(m)}月${parseInt(d)}日`;
-}
-
-/* ── 正文简化渲染 ── */
-function renderBody(body: string): React.ReactNode[] {
-  const segments = body.split(/\n\n+/);
-  const nodes: React.ReactNode[] = [];
-  segments.forEach((seg, i) => {
-    const trimmed = seg.trim();
-    if (!trimmed) return;
-    if (trimmed.startsWith('## ')) {
-      nodes.push(
-        <h3 key={i} style={{
-          fontSize: chatThemeFontSize(15), fontWeight: 600, margin: '1.2em 0 0.4em',
-          color: 'var(--ink)', letterSpacing: -0.1,
-        }}>
-          {trimmed.slice(3)}
-        </h3>
-      );
-      return;
-    }
-    const lines = trimmed.split('\n');
-    nodes.push(
-      <p key={i} style={{ margin: '0 0 1em', color: 'var(--ink)', lineHeight: 1.85 }}>
-        {lines.map((line, j) => (
-          <span key={j}>
-            {line}
-            {j < lines.length - 1 && <br />}
-          </span>
-        ))}
-      </p>
-    );
-  });
-  return nodes;
 }
 
 /* ── 日记详情浮窗内容 ── */
@@ -107,7 +76,9 @@ export function DiaryDetailPane({ date, charId }: { date: string; charId?: strin
       </h1>
       <div style={{ height: 1, background: 'var(--paper-edge)', marginBottom: 20 }} />
       <div className="serif" style={{ fontSize: chatThemeFontSize(16), lineHeight: 1.85, color: 'var(--ink)', fontStyle: 'normal' }}>
-        {(entry.feeling || entry.body || '').trim() ? renderBody(entry.feeling || entry.body) : (
+        {(entry.feeling || entry.body || '').trim() ? (
+          <AssistantMarkdown variant="document" text={entry.feeling || entry.body} />
+        ) : (
           <p style={{ margin: 0, color: 'var(--ink-2)', fontStyle: 'italic' }}>{t('diary.noFeeling')}</p>
         )}
       </div>
@@ -155,7 +126,7 @@ function DiaryListEntry({ item, onClick }: { item: DiaryListItem; onClick: () =>
         fontSize: chatThemeFontSize(12), color: 'var(--on-forest-2)', lineHeight: 1.5,
         fontFamily: 'var(--font-serif)', fontStyle: 'italic',
       }}>
-        {(item.feeling || '').trim() || t('diary.noFeeling')}
+        {stripMarkdownSyntax(item.feeling || '') || t('diary.noFeeling')}
       </div>
     </button>
   );

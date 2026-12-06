@@ -1,9 +1,10 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { Plugin } from 'unified';
 import type { Root } from 'mdast';
+import { normalizeActionOutsideCode } from './chatDisplay';
 import './assistantMarkdown.css';
 
 type Node = {
@@ -109,18 +110,47 @@ export function safeMarkdownUrl(value: string): string {
   } catch { return ''; }
 }
 
-export const AssistantMarkdown = memo(function AssistantMarkdown({text}: {text:string}) {
-  return <div className="chat-markdown"><Markdown
-    remarkPlugins={[remarkCjkAttention, remarkGfm, remarkLegacy]}
+export interface AssistantMarkdownProps {
+  text: string;
+  variant?: 'chat' | 'document';
+  inline?: boolean;
+  allowTags?: boolean;
+  normalizeActions?: boolean;
+  className?: string;
+}
+
+export const AssistantMarkdown = memo(function AssistantMarkdown({
+  text,
+  variant = 'chat',
+  inline = false,
+  allowTags = true,
+  normalizeActions = false,
+  className,
+}: AssistantMarkdownProps) {
+  const source = useMemo(
+    () => (normalizeActions ? normalizeActionOutsideCode(text) : text),
+    [text, normalizeActions],
+  );
+  const plugins = useMemo(
+    () => (allowTags ? [remarkCjkAttention, remarkGfm, remarkLegacy] : [remarkCjkAttention, remarkGfm]),
+    [allowTags],
+  );
+  const classes = ['chat-markdown', variant === 'document' ? 'is-document' : '', inline ? 'is-inline' : '', className ?? '']
+    .filter(Boolean)
+    .join(' ');
+  const Wrapper = inline ? 'span' : 'div';
+  return <Wrapper className={classes}><Markdown
+    remarkPlugins={plugins}
     urlTransform={safeMarkdownUrl}
     components={{
       img: ({alt}) => <span>{alt || ''}</span>,
+      ...(inline ? { p: ({children}) => <span>{children}</span> } : {}),
       a: ({href, children}) => {
-        if (href?.startsWith('presence-inline:')) return <span className={`chat-inline-${href.split(':')[1]}`}>{children}</span>;
+        if (allowTags && href?.startsWith('presence-inline:')) return <span className={`chat-inline-${href.split(':')[1]}`}>{children}</span>;
         if (!href) return <span>{children}</span>;
         return <a href={href} rel="noopener noreferrer" target="_blank" onClick={event => {event.preventDefault(); void openUrl(href).catch(() => {});}}>{children}</a>;
       },
       table: ({children}) => <div className="chat-markdown-table"><table>{children}</table></div>,
     }}
-  >{text}</Markdown></div>;
+  >{source}</Markdown></Wrapper>;
 });

@@ -6,6 +6,7 @@ import {
 } from '../../../shared/api/activity-api';
 import { CompanionSidebar } from './CompanionSidebar';
 import { getUIPref, onUIPrefChange } from '../../../shared/uiPreferences';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 
 function StatusTag({ text, ok }: { text: string; ok?: boolean }) {
   return (
@@ -439,7 +440,9 @@ export function ReadingPage() {
                 whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                 color: 'var(--ink)',
               }}>
-                {page ? page.text : (
+                {page ? (
+                  <AssistantMarkdown variant="document" text={page.text} />
+                ) : (
                   <span style={{ color: 'var(--ink-3)', fontStyle: 'italic' }}>加载页面内容…</span>
                 )}
               </div>

@@ -32,6 +32,7 @@ import type { MainLayoutId } from '../../../shared/layout/contract';
 import { type DraftAttachment } from '../draftAttachments';
 
 import { ChatRequests } from '../chatRequests';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 
 interface Context {
   state: any;
@@ -74,8 +75,8 @@ interface Context {
   ttsEnabled: boolean;
   typing: boolean;
   wakeLoading: boolean;
-  artifactPreview: { filename: string; html: string; };
-  setArtifactPreview: Dispatch<SetStateAction<{ filename: string; html: string; }>>;
+  artifactPreview: { filename: string; kind: 'html' | 'markdown'; content: string; } | null;
+  setArtifactPreview: Dispatch<SetStateAction<{ filename: string; kind: 'html' | 'markdown'; content: string; } | null>>;
   ctxMenu: { msg: ChatMsg; x: number; y: number; };
   onReplyToMsg: (msg: ChatMsg) => void;
   setDeleteTurn: Dispatch<SetStateAction<string>>;
@@ -174,13 +175,19 @@ export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFont
               <span className="mono" style={{ flex: 1, fontSize: chatThemeFontSize(11), color: 'var(--ink-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artifactPreview.filename}</span>
               <button type="button" onClick={() => setArtifactPreview(null)} style={{ background: 'transparent', border: '1px solid var(--paper-edge)', borderRadius: 'var(--radius-xs)', cursor: 'pointer', color: 'var(--ink-3)', padding: '2px 8px', fontSize: chatThemeFontSize(11) }}>{t('chat.artifacts.close')}</button>
             </div>
-            <iframe
-              sandbox=""
-              referrerPolicy="no-referrer"
-              title={artifactPreview.filename}
-              srcDoc={artifactPreview.html}
-              style={{ width: '100%', flex: 1, minHeight: 0, border: 'none', background: '#fff' }}
-            />
+            {artifactPreview.kind === 'html' ? (
+              <iframe
+                sandbox=""
+                referrerPolicy="no-referrer"
+                title={artifactPreview.filename}
+                srcDoc={artifactPreview.content}
+                style={{ width: '100%', flex: 1, minHeight: 0, border: 'none', background: '#fff' }}
+              />
+            ) : (
+              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '18px 22px', fontSize: chatThemeFontSize(13.5), lineHeight: 1.8, color: 'var(--ink)' }}>
+                <AssistantMarkdown variant="document" text={artifactPreview.content} />
+              </div>
+            )}
           </div>
         </div>,
         rootRef.current?.closest('.main-window-frame__content') ?? document.body)}

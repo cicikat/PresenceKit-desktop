@@ -9,8 +9,9 @@
 import { useState, type CSSProperties } from 'react';
 import { readStudioSpaceFile, type StudioItem, type StudioLibraryArtifact, type StudioSpace } from '../../../shared/api/studio';
 import { previewChatArtifact, previewChatImage } from '../../../shared/api/chatArtifacts';
+import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import { useI18n } from '../../../shared/i18n';
-import { asChecklist, asTable, fileExtension, fileMetadata, formatFileSize, isHtmlFileName, itemFallbackTitle, noteText, widgetArtifactId, widgetKind } from '../studioModel';
+import { asChecklist, asTable, fileExtension, fileMetadata, formatFileSize, isHtmlFileName, isProsePreviewFile, isTextArtifactMime, itemFallbackTitle, noteText, widgetArtifactId, widgetKind } from '../studioModel';
 
 export interface MuseCanvasProps {
   space: StudioSpace;
@@ -42,8 +43,9 @@ type PreviewState =
   | { kind: 'none' }
   | { kind: 'loading' }
   | { kind: 'html'; html: string }
+  | { kind: 'text'; text: string; raw: boolean }
   | { kind: 'image'; src: string }
-  | { kind: 'file'; content: string; truncated: boolean; loadingMore: boolean; renderHtml: boolean }
+  | { kind: 'file'; content: string; truncated: boolean; loadingMore: boolean; renderHtml: boolean; rawSource: boolean }
   | { kind: 'error' };
 
 function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFile, onToggleChecklist, onViewSelfItem, onOpenDiary }: {
@@ -70,9 +72,11 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
   const fileExt = fileExtension(item);
   const fileMeta = fileMetadata(item);
   const isHtmlFile = item.type === 'file' && isHtmlFileName(item.ref);
+  const isProseFile = item.type === 'file' && isProsePreviewFile(item.ref);
   const previewArtifactId = item.type === 'artifact_ref' ? item.ref : widgetArtifactId(item);
   const previewMime = item.type === 'artifact_ref' ? (artifact?.mime ?? '') : 'text/html';
-  const canPreview = !!previewArtifactId && (previewMime.includes('html') || previewMime.startsWith('image/'));
+  const isTextArtifact = item.type === 'artifact_ref' && isTextArtifactMime(previewMime);
+  const canPreview = !!previewArtifactId && (previewMime.includes('html') || previewMime.startsWith('image/') || isTextArtifact);
 
   const togglePreview = async () => {
     if (preview.kind !== 'none') {
@@ -84,7 +88,7 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
       setPreview({ kind: 'loading' });
       try {
         const res = await readStudioSpaceFile(spaceId, item.id, 0);
-        setPreview({ kind: 'file', content: res.content, truncated: res.truncated, loadingMore: false, renderHtml: false });
+        setPreview({ kind: 'file', content: res.content, truncated: res.truncated, loadingMore: false, renderHtml: isHtmlFile, rawSource: !isProseFile });
       } catch {
         setPreview({ kind: 'error' });
       }
@@ -95,6 +99,8 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
     try {
       if (previewMime.startsWith('image/')) {
         setPreview({ kind: 'image', src: await previewChatImage(previewArtifactId) });
+      } else if (isTextArtifact) {
+        setPreview({ kind: 'text', text: await previewChatArtifact(previewArtifactId), raw: false });
       } else {
         setPreview({ kind: 'html', html: await previewChatArtifact(previewArtifactId) });
       }
@@ -143,7 +149,9 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
 
       {item.type === 'note' && !editing && (
         <>
-          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.85, color: 'var(--ink-2)', whiteSpace: 'pre-wrap', fontStyle: 'italic' }}>{noteText(item)}</p>
+          <div style={{ fontSize: 13, lineHeight: 1.85, color: 'var(--ink-2)' }}>
+            <AssistantMarkdown variant="document" text={noteText(item)} />
+          </div>
           <div>
             <button type="button" style={smallBtn} onClick={() => { setDraft(noteText(item)); setEditing(true); }}>{t('v5.studio.note.edit')}</button>
           </div>
@@ -167,7 +175,9 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
           {checklist.map((entry, index) => (
             <label key={index} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--paper-edge)', fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>
               <input type="checkbox" checked={entry.done} onChange={() => void onToggleChecklist(item, index)} style={{ accentColor: 'var(--forest)', width: 15, height: 15 }} />
-              <span style={entry.done ? { textDecoration: 'line-through', color: 'var(--ink-3)' } : undefined}>{entry.text}</span>
+              <span style={entry.done ? { textDecoration: 'line-through', color: 'var(--ink-3)' } : undefined}>
+                <AssistantMarkdown inline allowTags={false} text={entry.text} />
+              </span>
             </label>
           ))}
         </div>
@@ -180,16 +190,22 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
             </thead>
             <tbody>
               {table.rows.map((row, ri) => (
-                <tr key={ri}>{row.map((cell, ci) => <td key={ci} style={{ padding: '7px 8px', borderBottom: '1px solid var(--paper-edge)', color: 'var(--ink)' }}>{cell}</td>)}</tr>
+                <tr key={ri}>{row.map((cell, ci) => <td key={ci} style={{ padding: '7px 8px', borderBottom: '1px solid var(--paper-edge)', color: 'var(--ink)' }}><AssistantMarkdown inline allowTags={false} text={cell} /></td>)}</tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
       {item.type === 'widget' && kind === 'structured' && !checklist && !table && (
-        <pre style={{ margin: 0, fontSize: 11.5, lineHeight: 1.7, color: 'var(--ink-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflow: 'auto' }}>
-          {JSON.stringify(item.data?.value ?? null, null, 2)}
-        </pre>
+        typeof item.data?.value === 'string' ? (
+          <div style={{ fontSize: 12.5, lineHeight: 1.75, color: 'var(--ink-2)', maxHeight: 280, overflow: 'auto' }}>
+            <AssistantMarkdown variant="document" text={item.data.value} />
+          </div>
+        ) : (
+          <pre style={{ margin: 0, fontSize: 11.5, lineHeight: 1.7, color: 'var(--ink-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflow: 'auto' }}>
+            {JSON.stringify(item.data?.value ?? null, null, 2)}
+          </pre>
+        )
       )}
 
       {item.type === 'self_ref' && (
@@ -219,6 +235,11 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
             {preview.kind === 'file' && isHtmlFile && !editing && (
               <button type="button" style={smallBtn} onClick={() => setPreview(prev => prev.kind === 'file' ? { ...prev, renderHtml: !prev.renderHtml } : prev)}>
                 {preview.renderHtml ? t('v5.studio.file.viewSource') : t('v5.studio.file.renderHtml')}
+              </button>
+            )}
+            {preview.kind === 'file' && isProseFile && !editing && (
+              <button type="button" style={smallBtn} onClick={() => setPreview(prev => prev.kind === 'file' ? { ...prev, rawSource: !prev.rawSource } : prev)}>
+                {preview.rawSource ? t('v5.studio.file.viewFormatted') : t('v5.studio.file.viewSource')}
               </button>
             )}
             {preview.kind === 'file' && !preview.truncated && onSaveFile && !editing && (
@@ -271,11 +292,21 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
       )}
       {preview.kind === 'file' && !editing && !preview.renderHtml && (
         <>
-          <pre style={{
-            margin: 0, padding: '10px 12px', borderRadius: 9, border: '1px solid var(--paper-edge)',
-            background: 'var(--paper-2)', fontSize: 12, lineHeight: 1.65, color: 'var(--ink-2)',
-            whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 320, overflow: 'auto',
-          }}>{preview.content}</pre>
+          {preview.rawSource ? (
+            <pre style={{
+              margin: 0, padding: '10px 12px', borderRadius: 9, border: '1px solid var(--paper-edge)',
+              background: 'var(--paper-2)', fontSize: 12, lineHeight: 1.65, color: 'var(--ink-2)',
+              whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 360, overflow: 'auto',
+            }}>{preview.content}</pre>
+          ) : (
+            <div style={{
+              padding: '12px 14px', borderRadius: 9, border: '1px solid var(--paper-edge)',
+              background: 'var(--paper-2)', fontSize: 13, lineHeight: 1.75, color: 'var(--ink)',
+              maxHeight: 380, overflow: 'auto',
+            }}>
+              <AssistantMarkdown variant="document" text={preview.content} />
+            </div>
+          )}
           {preview.truncated && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: 'var(--ink-3)' }}>
               <span>{t('v5.studio.file.truncatedNotice')}</span>
@@ -285,6 +316,15 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
             </div>
           )}
         </>
+      )}
+      {preview.kind === 'text' && (
+        <div style={{
+          padding: '12px 14px', borderRadius: 9, border: '1px solid var(--paper-edge)',
+          background: 'var(--paper-2)', fontSize: 13, lineHeight: 1.75, color: 'var(--ink)',
+          maxHeight: 380, overflow: 'auto',
+        }}>
+          <AssistantMarkdown variant="document" text={preview.text} />
+        </div>
       )}
       {preview.kind === 'image' && <img src={preview.src} alt={title} style={{ width: '100%', borderRadius: 9, border: '1px solid var(--paper-edge)' }} />}
       {preview.kind === 'html' && (
