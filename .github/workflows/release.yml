@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to build
+        required: true
+        type: string
+        default: v2.0.0
 
 permissions:
   contents: write
@@ -23,6 +30,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - name: Use a short Windows build path for NSIS resources
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          subst P: "$env:GITHUB_WORKSPACE"
 
       - uses: actions/setup-node@v4
         with:
@@ -45,6 +60,7 @@ jobs:
       - name: Build and verify Windows browser worker
         if: matrix.platform == 'windows'
         shell: pwsh
+        working-directory: P:/
         run: |
           ./scripts/build-browser-sidecar.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -57,8 +73,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "PresenceKit-desktop ${{ github.ref_name }}"
+          projectPath: ${{ matrix.platform == 'windows' && 'P:/' || '.' }}
+          tagName: ${{ inputs.release_tag || github.ref_name }}
+          releaseName: "PresenceKit-desktop ${{ inputs.release_tag || github.ref_name }}"
           releaseBody: |
             已打包 macOS Universal 版（experimental）。
           releaseDraft: true
@@ -83,4 +100,4 @@ jobs:
       - name: Upload checksums
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" "checksums-${{ matrix.platform }}.txt" --clobber
+        run: gh release upload "${{ inputs.release_tag || github.ref_name }}" "checksums-${{ matrix.platform }}.txt" --clobber
