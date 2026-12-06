@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   classifyHistoryError,
+  entriesToMsgs,
   dividerMsg,
   formatDateCN,
   iconForFilename,
@@ -92,4 +93,28 @@ describe('dividerMsg / iconForFilename / pruneStalePendingSegments', () => {
     expect(() => pruneStalePendingSegments(map, 0)).not.toThrow();
     expect(map.size).toBe(0);
   });
+});
+
+it('restores consecutive legacy tools as one chain without leaking result text or changing dialogue order', () => {
+  const messages = entriesToMsgs('2026-12-06', [
+    { time: '01:00', user: 'hello', assistant: '' },
+    { time: '01:01', user: '', assistant: '做了一件事：self_read — {"path":"private"', entry_kind: 'narration' },
+    { time: '01:02', user: '', assistant: '做了一件事：self_create — {"ok":true', entry_kind: 'narration' },
+    { time: '01:03', user: '', assistant: 'done' },
+  ], false);
+  expect(messages.map(message => message.role)).toEqual(['user', 'system', 'assistant']);
+  expect(messages[1].toolActivities?.map(item => item.tool_name)).toEqual(['self_read', 'self_create']);
+  expect(JSON.stringify(messages)).not.toContain('private');
+  expect(messages[2].text).toBe('done');
+});
+
+it('suppresses a duplicate legacy echo when its canonical tool event is present', () => {
+  const tool = { type: 'tool_activity' as const, event_id: 'event', chain_id: 'chain', char_id: 'char', source: 'reality' as const, origin: 'autonomy' as const, tool_name: 'self_read', status: 'success' as const, ts: 123 };
+  const messages = entriesToMsgs('2026-12-06', [
+    { time: '01:01', user: '', assistant: '做了一件事：self_read — private', entry_kind: 'narration', turn_id: 'event' },
+    { time: '01:01', user: '', assistant: 'raw result must not render', tool_activity: tool },
+  ], false);
+  expect(messages).toHaveLength(1);
+  expect(messages[0].toolActivities).toEqual([tool]);
+  expect(messages[0].text).toBe('');
 });

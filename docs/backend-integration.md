@@ -1064,6 +1064,8 @@ stream_start 保留后端既有 source；后续 delta/end 按已接受 msg_id �
 原 `docs/client-fixes-2026-09-11.md`（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
 ## 工具链与动作旁白（2026-09-12，partial）
+
+桌面工具时间线消费既有 `tool_activity.status` 与可选 `summary`，折叠时仍保留汇总状态。历史中的旧 `entry_kind=narration` 工具回声由 `historyToolActivity.ts` 投影为名称与未知结果，不渲染截断参数/结果；相同 event_id 的结构化记录优先。后端 `core/tool_activity.py` → `action_trace.finalize_display` → `conversation_control.tool_display` → `/chat-log/{date}` 已保存并回读成败状态；本次不新增 REST/WS/IPC 字段，无跨端影响。
 新增 tool_activity WS 展示事件；字段为 event_id、chain_id、char_id、source=reality、
 origin=chat|autonomy、tool_name、status、ts。status 为 running/success/error/unknown/pending_confirmation。
 无 ack、不进发言/TTS、不携带参数结果；ChatPanel 按角色过滤、按调用去重、同链连接。
