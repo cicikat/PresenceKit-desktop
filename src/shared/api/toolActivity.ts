@@ -11,6 +11,8 @@ export interface ToolActivity {
   source: 'reality';
   origin: 'chat' | 'autonomy';
   tool_name: string;
+  // Existing backend display summary, also consumed by mobile.
+  summary?: string;
   status: 'running' | 'success' | 'error' | 'unknown' | 'pending_confirmation';
   ts: number;
   locallyExpired?: true;

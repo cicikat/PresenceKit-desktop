@@ -9,6 +9,7 @@ import { type RealityMessageScope } from '../../shared/api/realityMessageScope';
 import { ChatArtifactPayload, ChatLogEntry, NarrativeSegment, StickerPayload } from '../../shared/api/types';
 import { groupToolsIntoTurns, stableHistoryId } from './chatHistoryMerge';
 import { splitReplyParagraphs } from './replyParagraphs';
+import { historyToolActivity } from './historyToolActivity';
 import { MainLayoutId } from '../../shared/layout/contract';
 import { prunePendingSegments } from './correlation';
 import { type DraftAttachment } from './draftAttachments';
@@ -217,6 +218,7 @@ export function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallb
       id: stableHistoryId({ date: dateStr, entryIndex: 0, role: 'raw_fallback' }), role: 'raw_fallback', text: `(${formatDateCN(dateStr)}：早期格式，无法显示)`, time: 0, historyDate: dateStr,
     }];
   }
+  const canonicalEvents = new Set(entries.flatMap(entry => isToolActivity(entry.tool_activity) ? [entry.tool_activity.event_id] : []));
   const msgs: ChatMsg[] = [];
   entries.forEach((entry, entryIndex) => {
     const ts = typeof entry.ts === 'number'
@@ -227,8 +229,15 @@ export function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallb
         return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, min).getTime();
       })();
 
-    if (isToolActivity(entry.tool_activity)) {
-      const activity = entry.tool_activity;
+    const activity = historyToolActivity(entry, `${dateStr}:${entryIndex}`, ts);
+    if (activity) {
+      // A canonical activity replaces its matching old echo, even when the
+      // backend still returns both in the same page.
+      if (entry.entry_kind === 'narration' && entry.turn_id && canonicalEvents.has(entry.turn_id)) return;
+      const previous = msgs[msgs.length - 1];
+      if (activity.event_id.startsWith('legacy:') && previous?.toolActivities?.every(item => item.event_id.startsWith('legacy:'))) {
+        activity.chain_id = previous.toolActivities[0].chain_id;
+      }
       const chain = msgs.find(message => message.toolActivities?.[0]?.chain_id === activity.chain_id);
       if (chain) chain.toolActivities = mergeToolActivity(chain.toolActivities!, activity);
       else msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'assistant', chainId: activity.chain_id }), role: 'system', text: '', time: ts, turnId: entry.turn_id ?? activity.turn_id, historyDate: dateStr, toolActivities: [activity] });
@@ -236,6 +245,7 @@ export function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallb
     if (entry.user) {
       msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'user', turnId: entry.turn_id, requestId: entry.request_id }), role: 'user', text: historyVisibleText(entry.user), time: ts, turnId: entry.turn_id, userTurnId: entry.user_turn_id, requestId: entry.request_id, historyDate: dateStr, replyTo: historyReplyTo(entry) });
     }
+    if (activity) return; // Structured and legacy tool rows never render raw result text.
     historyAssistantParts(entry).forEach(({ text, artifacts }, partIndex) => {
       if (safeChatPrefix(text) !== text) return;
       const narration = entry.entry_kind === 'narration';

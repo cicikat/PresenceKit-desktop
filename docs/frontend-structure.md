@@ -860,6 +860,8 @@ LayoutHost 窄窗侧栏改为浮层，偏好 Grid 从顶部排列。
 
 ## 工具链与动作旁白（2026-09-12，partial）
 
+聊天工具由 `ToolActivityChain` 呈现为靠左的可折叠纵向时间线：状态圆点位于名称左侧，细线连接相邻节点；与手机一样优先显示后端已有的简短 summary，缺失时回退工具名；折叠后仍显示运行、等待确认、失败或未知的汇总状态。`historyToolActivity.ts` 仅将明确标记的旧 action_trace 旁白投影为工具名，丢弃结果摘要并保留未知状态；普通对话与其他旁白原样显示。连续旧工具合并为一组，有相同 event_id 的结构化记录时去掉旧回声。此为本仓展示修复，无跨端影响。
+
 内容与 [backend-integration.md](backend-integration.md) 同名节重复，本节已于 2026-12-04 整理删除，正文以该篇为准。
 
 
