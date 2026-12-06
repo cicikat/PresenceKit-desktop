@@ -212,6 +212,17 @@ useLayoutEffect(() => {
   s.scrollTop = s.scrollHeight;
 }, [ctx.messages, ctx.typing]);
 
+// Local reveal frames change bubble height without changing canonical messages.
+useEffect(() => {
+  const scroller = ctx.scrollRef.current;
+  const content = scroller?.querySelector('.everyday-transcript-inner');
+  if (!scroller || !content) return;
+  const observer = new ResizeObserver(() => {
+    if (ctx.stickToBottomRef.current) scroller.scrollTop = scroller.scrollHeight;
+  });
+  observer.observe(content);
+  return () => observer.disconnect();
+}, []);
 // ── wantToSpeak → ctx.typing 闪现 ────────────────────────────────────────────
 
 useEffect(() => {

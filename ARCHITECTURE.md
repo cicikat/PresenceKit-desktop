@@ -102,6 +102,7 @@ Rust 根据 manifest 和主窗计算 native bounds；公开 updateBounds 兼容�
 
 ## Everyday Life 界面与创作空间
 
+- 主聊天 `ReplyRevealProvider` 按消息列表顺序排队，前一条接收并播完才允许下一条气泡出现；`useSmoothReply` 只在新到达的文字气泡上播放本地平滑缓冲，按接收均速的 85% 渐进显示；完整消息与回复对账仍由原 store/WS/HTTP 链路持有。历史初次挂载直接完整显示，canonical 到达保留未播完的尾部，卸载清理动画。无跨端影响。
 - 聊天工具使用 `ToolActivityChain` 纵向可折叠时间线；`historyToolActivity.ts` 负责旧动作旁白的安全展示投影，工具结果不进入正文。折叠汇总状态由纯函数 `toolGroupStatus` 计算，不改变后端或手机契约。
 - `src/shared/theme/everyday-life.css` 对齐 Everyday Life 原型：64px 左轨、255px 默认动向副栏、64px 对话标题、圆角消息与独立工具行。默认宽度不覆盖已保存的用户布局。`ChatHeader` 只展示角色、陪伴状态和通话入口，详细观测仍由原 presenter 提供。
 - 左轨与偏好各提供同款 `OtherIcon`，左轨入口位于梦境下方。`OtherEntries` 共享群聊、删除归档、陪伴状态和帮助入口，统一回到 ChatWindow 的原动作；偏好「其他」另保留角色与对话、高级设置。偏好采用连接、界面、本机授权、语音桌宠、其他五类侧导航。

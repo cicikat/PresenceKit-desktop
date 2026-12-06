@@ -5,6 +5,7 @@ import { Bubble } from './ChatBubble';
 import { BreathingAvatar } from './ChatAvatar';
 import { type ChatMsg } from '../chatPanelUtils';
 import { ToolActivityChain } from './ToolActivityChain';
+import { ReplyRevealProvider } from './ReplyRevealProvider';
 import { TurnReasoningPanel } from './TurnReasoningPanel';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { TypingDots } from '../../../shared/ui/TypingDots';
@@ -13,7 +14,7 @@ import { canResendChat } from '../chatReconciliation';
 export const ChatMessageList = memo(function ChatMessageList(props: any) {
   const { artifactNotice, avatars, chatOpacity, chatRequests, currentHue, engine, fontSizes, herDataUrl, hidden, historyRetryCountdown, historyStatus, init, isHud, isLoadingMore, loadMore, loadMoreError, loading, messages, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, youDataUrl, youVisible } = props;
   return (
-<div
+<ReplyRevealProvider><div
         ref={scrollRef}
         data-chat-region="transcript"
         className="everyday-transcript"
@@ -75,10 +76,10 @@ export const ChatMessageList = memo(function ChatMessageList(props: any) {
           </div>
         )}
 
-        {messages.filter(m => (!m.isStreaming || m.text.trim()) && (toolActivityVisible || (!m.toolActivities && !m.narration))).map((m: ChatMsg) => (
+        {messages.filter(m => (!m.isStreaming || m.text.trim()) && (toolActivityVisible || (!m.toolActivities && !m.narration))).map((m: ChatMsg, index: number) => (
           <div key={m.renderKey ?? m.id} className={(m.role === 'user' || m.role === 'assistant') && !m.historyDate ? 'msg-enter' : undefined}>
             {reasoningVisible && reasoningStarts.has(m.id) && <TurnReasoningPanel turnId={m.turnId} pending={Boolean(m.wsMsgId && !m.turnId) || Boolean(m.isStreaming && !m.streamingDone)} cache={reasoningCache} />}
-            {m.toolActivities ? <ToolActivityChain items={m.toolActivities} /> : <Bubble
+            {m.toolActivities ? <ToolActivityChain items={m.toolActivities} /> : <Bubble revealOrder={index}
               msg={m}
               chatOpacity={chatOpacity}
               currentHue={currentHue}
@@ -127,6 +128,6 @@ export const ChatMessageList = memo(function ChatMessageList(props: any) {
           </div>
         )}
         </div>
-      </div>
+      </div></ReplyRevealProvider>
   );
 });

@@ -18,9 +18,8 @@ export function ToolActivityChain({ items }: { items: ToolActivity[] }) {
     </button>
     <ol id={listId} className="tool-timeline-list" hidden={!expanded}>
       {items.map(item => <li key={item.event_id} className="tool-timeline-item">
-        <span className={`tool-timeline-dot tool-timeline-dot--${item.status}`} role="img" aria-label={t(`tools.${item.status}`)} />
+        <span className={`tool-timeline-dot tool-timeline-dot--${item.status}`} role="img" aria-label={t(`tools.${item.status}`)} title={t(`tools.${item.status}`)} />
         <span className="tool-timeline-name">{typeof item.summary === 'string' && item.summary.trim() ? item.summary.trim().slice(0, 200) : item.tool_name}</span>
-        <span className="tool-timeline-status">{t(`tools.${item.status}`)}</span>
       </li>)}
     </ol>
   </section>;

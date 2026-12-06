@@ -24,7 +24,7 @@
 .tool-timeline-item {
   position: relative;
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-columns: 8px minmax(0, 1fr);
   align-items: baseline;
   gap: 12px;
   padding: 6px 0;
@@ -54,7 +54,6 @@
 .tool-timeline-dot--pending_confirmation { background: #c4963e; }
 .tool-timeline-dot--running { background: var(--accent-2); animation: tool-timeline-breathe 1.6s ease-in-out infinite; }
 .tool-timeline-name { overflow-wrap: anywhere; min-width: 0; color: var(--ink-2); }
-.tool-timeline-status { font-size: 11px; }
 @keyframes tool-timeline-breathe { 50% { opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .tool-timeline-dot--running { animation: none; } }
 @media (max-width: 480px) { .tool-timeline { margin-left: 8px; } }
