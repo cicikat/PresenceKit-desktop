@@ -33,14 +33,14 @@ function useBubbleLongPress(msg: any, onOpen: any) {
   };
 }
 
-export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDataUrl, youVisible, assistantFontSize, userFontSize, ttsEnabled, showEmotionAccent, showEmotionLabel, chatOpacity = 1, revealOrder = 0, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact }: any) {
+export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDataUrl, youVisible, assistantFontSize, userFontSize, ttsEnabled, showEmotionAccent, showEmotionLabel, chatOpacity = 1, revealOrder = 0, forceRevealComplete = false, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact }: any) {
   const longPress = useBubbleLongPress(msg, onBubbleContextMenu);
   const { t } = useI18n();
   const fromUser = msg.role === 'user';
   const hue = msg.moodHue ?? currentHue;
   const time = msg.time ? new Date(msg.time).toLocaleTimeString('zh', { hour: '2-digit', minute: '2-digit' }) : '';
   const displayText = msg.segmentedContent ?? msg.text;
-  const { text: visibleText, waiting } = useSmoothReply(displayText, msg.role === 'assistant' && !msg.historyDate && !ttsEnabled, !msg.isStreaming || Boolean(msg.streamingDone), revealOrder);
+  const { text: visibleText, waiting } = useSmoothReply(displayText, msg.role === 'assistant' && !msg.historyDate && !ttsEnabled, !msg.isStreaming || Boolean(msg.streamingDone), revealOrder, forceRevealComplete);
   const revealing = visibleText !== displayText;
   const hasText = Boolean(displayText.trim());
   const stickerOnly = Boolean(msg.sticker && !hasText && !msg.artifacts?.length);

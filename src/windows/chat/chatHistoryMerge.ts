@@ -180,12 +180,15 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
 
   // Insert `item` right after the last already-placed message that preceded
   // it in `previous`; appends only when no predecessor is placed (i.e. it is
-  // genuinely the newest content).
+  // genuinely the newest content). When a predecessor was absorbed into a
+  // history entry, `placedAlias` preserves its causal anchor in `result`.
   const placed = new Set<string>(result.map(item => item.id));
+  const placedAlias = new Map<string, string>();
   const insertInCausalOrder = (item: T, previousIndex: number) => {
     let insertAt = -1;
     for (let i = previousIndex - 1; i >= 0; i--) {
-      const predecessorId = previous[i].id;
+      const rawPredecessorId = previous[i].id;
+      const predecessorId = placedAlias.get(rawPredecessorId) ?? rawPredecessorId;
       if (!placed.has(predecessorId)) continue;
       const at = result.findIndex(entry => entry.id === predecessorId);
       if (at >= 0) { insertAt = at + 1; break; }
@@ -213,6 +216,7 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
         next = { ...next, toolActivities: activities };
       }
       if (next !== saved) result[existingIndex] = next;
+      placedAlias.set(pending.id, saved.id);
       return;
     }
 
@@ -248,6 +252,7 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
         ?? (resolvedTurn ? historyUserIndexByTurn.get(resolvedTurn) : undefined);
       if (absorbedIndex !== undefined) {
         adoptRenderKey(absorbedIndex, pending);
+        placedAlias.set(pending.id, result[absorbedIndex].id);
         return;
       }
       if (pending.delivery && PENDING_DELIVERIES.has(pending.delivery)) {
@@ -260,12 +265,18 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
       // Live reply not yet absorbed by history. Replies whose turn history
       // already carries are dropped to avoid duplicates, transferring their
       // renderKey so absorbed bubbles do not remount.
-      const resolvedTurn = pending.turnId ?? (pending.wsMsgId ? knownMsgTurns.get(pending.wsMsgId) : undefined);
+      const userIdxForRequest = pending.requestId !== undefined ? historyUserIndexByRequest.get(pending.requestId) : undefined;
+      const resolvedTurn = pending.turnId
+        ?? (pending.wsMsgId ? knownMsgTurns.get(pending.wsMsgId) : undefined)
+        ?? (pending.requestId ? knownRequestTurns.get(pending.requestId)?.turn_id : undefined)
+        ?? (userIdxForRequest !== undefined ? history[userIdxForRequest]?.turnId : undefined);
       if (resolvedTurn && historyAssistantTurns.has(resolvedTurn)) {
         const partIdx = adoptedAssistantCursor.get(resolvedTurn) ?? 0;
         adoptedAssistantCursor.set(resolvedTurn, partIdx + 1);
         const targetIndices = historyAssistantIndicesByTurn.get(resolvedTurn);
-        adoptRenderKey(targetIndices?.[partIdx], pending);
+        const targetIndex = targetIndices?.[partIdx];
+        adoptRenderKey(targetIndex, pending);
+        if (targetIndex !== undefined) placedAlias.set(pending.id, result[targetIndex].id);
         return;
       }
       insertInCausalOrder(pending, previousIndex);

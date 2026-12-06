@@ -19,6 +19,7 @@ export function useChatStreamAndWs(ctx: any) {
 // ── 分段消息 timers ───────────────────────────────────────────────────────
 
 const segmentQueueRef = useRef(new SegmentRenderQueue());
+const streamingRequestIdRef = useRef(new Map<string, string>());
 const pendingSegmentTimersRef = useRef({
   get length() { return segmentQueueRef.current.length; },
 });
@@ -32,6 +33,7 @@ ctx.flushPendingSegmentsRef.current = flushPendingSegments;
 useEffect(() => {
   return () => {
     segmentQueueRef.current.clear();
+    streamingRequestIdRef.current.clear();
     ctx.retiredLocalIdsRef.current.clear();
   };
 }, []);
@@ -130,13 +132,16 @@ const replaceStreamingBubbleWithParts = useCallback((
   content: string,
   normalizedHash: string,
   artifacts?: ChatArtifactPayload[],
+  requestId?: string,
 ): void => {
   const liveIds = (msgId ? ctx.streamingLocalIdRef.current.get(msgId) : undefined) ?? [];
   if (liveIds.length === 0) return;
+  const fallbackRequestId = requestId ?? (msgId ? streamingRequestIdRef.current.get(msgId) : undefined);
 
   if (msgId) {
     ctx.streamingLocalIdRef.current.delete(msgId);
     ctx.streamingTextRef.current.delete(msgId);
+    streamingRequestIdRef.current.delete(msgId);
   }
   ctx.recentWSContentHashesRef.current.set(normalizedHash, Date.now());
 
@@ -163,36 +168,52 @@ const replaceStreamingBubbleWithParts = useCallback((
   const strippedParts = pending ? splitReply(pending.content) : null;
   const segMatch = !!(strippedParts && strippedParts.length === parts.length);
   if (pending && msgId) ctx.pendingSegmentsByMsgIdRef.current.delete(msgId);
+  const canonicalTurnId = msgId ? ctx.canonicalTurnsRef.current.get(msgId) : undefined;
+  const m = ctx.engine.get();
+  const moodHue = MOOD_HUE[m.mood];
+  const moodLabel = MOOD_LABEL_EN[m.mood];
 
   ctx.setMessages(prev => {
-    const anchorIdx = prev.findIndex(m => m.id === liveIds[0]);
-    if (anchorIdx === -1) return prev;
-    const base = prev[anchorIdx];
-    const liveById = new Map<string, ChatMsg>(prev.filter(m => liveIds.includes(m.id)).map(m => [m.id, m] as const));
+    const anchorIdx = prev.findIndex(item => item.id === liveIds[0]);
+    const base = anchorIdx !== -1 ? prev[anchorIdx] : undefined;
+    const liveById = new Map<string, ChatMsg>(prev.filter(item => liveIds.includes(item.id)).map(item => [item.id, item] as const));
     const rebuilt: ChatMsg[] = parts.map((text, i) => {
       const reuse = liveById.get(localIds[i]) ?? base;
       return {
-        ...reuse,
+        ...(reuse ?? {
+          role: 'assistant' as const,
+          moodHue,
+          moodLabel,
+          time: Date.now(),
+        }),
         id: localIds[i],
         text,
         isStreaming: false,
         streamingDone: false,
+        requestId: reuse?.requestId ?? fallbackRequestId,
         wsMsgId: msgId && i === 0 ? msgId : undefined,
-        turnId: msgId ? ctx.canonicalTurnsRef.current.get(msgId) : undefined,
+        turnId: canonicalTurnId ?? reuse?.turnId,
         segments: segMatch ? pending!.segments : liveById.get(localIds[i])?.segments,
         segmentedContent: segMatch ? strippedParts![i] : undefined,
         autoPlayTts: ctx.ttsEnabledRef.current && ctx.ttsAutoPlayRef.current.chat,
         artifacts: i === 0 ? artifacts : undefined,
       };
     });
+    if (anchorIdx === -1) {
+      let next = prev;
+      rebuilt.forEach((item, i) => {
+        next = insertLiveMessage(next, item, { afterIds: localIds.slice(0, i), requestId: fallbackRequestId });
+      });
+      return next;
+    }
     // Remove all old live bubbles, then splice the rebuilt run back in at the
     // anchor's original position (robust to non-contiguous layouts).
-    const withoutLive = prev.filter(m => !liveIds.includes(m.id));
-    const insertAt = prev.slice(0, anchorIdx).filter(m => !liveIds.includes(m.id)).length;
+    const withoutLive = prev.filter(item => !liveIds.includes(item.id));
+    const insertAt = prev.slice(0, anchorIdx).filter(item => !liveIds.includes(item.id)).length;
     return [...withoutLive.slice(0, insertAt), ...rebuilt, ...withoutLive.slice(insertAt)];
   });
   console.log('[chat] stream-replace-split | msg_id:', msgId ?? '(none)', '| liveBubbles:', liveIds.length, '| finalParts:', parts.length, '| segMatch:', segMatch);
-}, []);
+}, [ctx.engine]);
 
 ctx.replaceStreamRef.current = replaceStreamingBubbleWithParts;
 
@@ -337,6 +358,10 @@ useEffect(() => {
     if (matchesHistoryReplay(ctx.canonicalTurnsRef.current.get(msg_id), ctx.historyLocalIdsByTurnRef.current,
       !message.request_id && !requestId && ctx.recentHistoryHashesRef.current.has(normalizedHash))) {
       ctx.pendingSegmentsByMsgIdRef.current.delete(msg_id);
+      ctx.streamingLocalIdRef.current.delete(msg_id);
+      ctx.streamingTextRef.current.delete(msg_id);
+      streamingRequestIdRef.current.delete(msg_id);
+      ctx.chatRequests.streamEnd(msg_id);
       console.log('[chat] appendSource: history-ws-dedup | msg_id:', msg_id, '| normalizedHash:', normalizedHash, '| textPreview:', content.slice(0, 40));
       return;
     }
@@ -351,7 +376,7 @@ useEffect(() => {
       ctx.chatRequests.canonical(msg_id);
       // Reconcile the live streamed bubbles with the canonical (scrubbed)
       // split. Also maps any already-parked message_segments per-index.
-      replaceStreamingBubbleWithParts(msg_id, content, normalizedHash, artifacts);
+      replaceStreamingBubbleWithParts(msg_id, content, normalizedHash, artifacts, requestId);
       if (wsTurnId) {
         const ids = ctx.wsMsgIdToLocalIdsRef.current.get(msg_id);
         if (ids?.length) setBoundedMapEntry(ctx.historyLocalIdsByTurnRef.current, wsTurnId, [...ids], MAX_WS_MSG_ID_MAPPINGS);
@@ -445,6 +470,8 @@ useEffect(() => {
     if(message.request_id && ctx.settledStoppedRequests.current.has(message.request_id))return;
     if (!isSingleRealityStream(message, getActiveCharacterInfo().id)) return;
     const { msg_id } = message;
+    const wsTurnId = typeof message.turn_id === 'string' && message.turn_id ? message.turn_id : undefined;
+    if (wsTurnId) setBoundedMapEntry(ctx.canonicalTurnsRef.current, msg_id, wsTurnId, MAX_WS_MSG_ID_MAPPINGS);
     if (ctx.dreamActiveRef.current) return;
     if (message.request_id) {
       ctx.updateDelivery(message.request_id, 'processing');
@@ -456,6 +483,7 @@ useEffect(() => {
     const firstId = newId();
     ctx.streamingLocalIdRef.current.set(msg_id, [firstId]);
     ctx.streamingTextRef.current.set(msg_id, '');
+    if (message.request_id) setBoundedMapEntry(streamingRequestIdRef.current, msg_id, message.request_id, MAX_WS_MSG_ID_MAPPINGS);
     if (!message.request_id) flushPendingSegments();
     const m = ctx.engine.get();
     ctx.setMessages(prev => insertLiveMessage(prev, {
@@ -466,6 +494,7 @@ useEffect(() => {
       moodLabel: MOOD_LABEL_EN[m.mood],
       time: Date.now(),
       requestId: message.request_id,
+      turnId: wsTurnId,
       wsMsgId: msg_id,
       reasoningPending: ctx.chatRequests.owns(msg_id) || ctx.chatRequests.has(),
       isStreaming: true,
@@ -487,38 +516,39 @@ useEffect(() => {
     const effParts = parts.length === 0 ? [''] : parts;
     while (ids.length < effParts.length) ids.push(newId());
     ctx.streamingLocalIdRef.current.set(msg_id, ids);
+    const activeIds = ids.slice(0, effParts.length);
+    const staleIds = new Set(ids.slice(effParts.length));
+    const requestId = streamingRequestIdRef.current.get(msg_id);
+    const turnId = ctx.canonicalTurnsRef.current.get(msg_id);
     const lastIdx = effParts.length - 1;
     const m = ctx.engine.get();
     ctx.setMessages(prev => {
-      const present = new Set(prev.map(x => x.id));
-      // Update text + cursor flag of already-rendered live bubbles. Only the
-      // last bubble keeps the blinking cursor (streamingDone=false).
-      let next = prev.map(item => {
-        const i = ids.indexOf(item.id);
-        if (i === -1 || i >= effParts.length) return item;
-        return { ...item, text: effParts[i], isStreaming: true, streamingDone: i !== lastIdx };
-      });
-      // Append newly-needed bubbles after the last present live bubble.
-      const missing = ids.slice(0, effParts.length).filter(id => !present.has(id));
-      if (missing.length) {
-        const lastPresent = [...ids.slice(0, effParts.length)].reverse().find(id => present.has(id));
-        const insertAt = lastPresent ? next.findIndex(x => x.id === lastPresent) + 1 : next.length;
-        const added: ChatMsg[] = missing.map(id => {
-          const i = ids.indexOf(id);
-          return {
-            id,
-            role: 'assistant' as const,
-            text: effParts[i],
-            moodHue: MOOD_HUE[m.mood],
-            moodLabel: MOOD_LABEL_EN[m.mood],
-            time: Date.now(),
-            wsMsgId: i === 0 ? msg_id : undefined,
-            isStreaming: true,
-            streamingDone: i !== lastIdx,
-          };
+      // Drop any surplus streaming paragraphs if safeChatPrefix temporarily trims a tail.
+      let next = prev
+        .filter(item => !staleIds.has(item.id))
+        .map(item => {
+          const i = activeIds.indexOf(item.id);
+          if (i === -1) return item;
+          return { ...item, text: effParts[i], isStreaming: true, streamingDone: i !== lastIdx };
         });
-        next = [...next.slice(0, insertAt), ...added, ...next.slice(insertAt)];
-      }
+      const present = new Set(next.map(x => x.id));
+      activeIds.forEach((id, i) => {
+        if (present.has(id)) return;
+        next = insertLiveMessage(next, {
+          id,
+          role: 'assistant' as const,
+          text: effParts[i],
+          moodHue: MOOD_HUE[m.mood],
+          moodLabel: MOOD_LABEL_EN[m.mood],
+          time: Date.now(),
+          requestId,
+          turnId,
+          wsMsgId: i === 0 ? msg_id : undefined,
+          isStreaming: true,
+          streamingDone: i !== lastIdx,
+        }, { afterIds: activeIds.slice(0, i), requestId });
+        present.add(id);
+      });
       return next;
     });
   });

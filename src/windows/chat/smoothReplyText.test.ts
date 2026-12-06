@@ -57,4 +57,22 @@ describe('smooth reply presentation', () => {
     expect(model.text).not.toMatch(/[\uD800-\uDBFF]$/);
     expect(model.finish()).toBe('😀😁😂😃😄😅😆😉😊😋');
   });
+  it('preserves revealed body progress when a leading tag or action prefix is stripped mid-reveal', () => {
+    const model = new SmoothReplyText();
+    model.update('<say>你好世界呀', 0);
+    // Advance past "<say>你好" (7 chars)
+    for (let now = 20; now <= 200; now += 20) model.tick(now);
+    const before = Array.from(model.text).length;
+    expect(before).toBeGreaterThanOrEqual(7);
+    model.update('你好世界呀，继续', 220);
+    expect(model.text.startsWith('你好')).toBe(true);
+    expect(drain(model, 220)).toBe('你好世界呀，继续');
+
+    const single = new SmoothReplyText();
+    single.update('*笑* 好', 0);
+    single.finish();
+    single.update('好', 100);
+    expect(single.text).toBe('好');
+    expect(single.pending).toBe(false);
+  });
 });

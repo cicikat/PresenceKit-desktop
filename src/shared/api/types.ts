@@ -60,11 +60,11 @@ export type ServerMessage =
   | import('./toolActivity').ToolActivity
   | { type: 'hello_ack'; server_version: string }
   | { type: 'conversation_changed'; char_id: string; domain: 'reality'; revision: number }
-  | { type: 'channel_message'; content: string; msg_id: string; request_id?: string; source?: string; domain?: GroupDomain; char_id?: string; round_id?: string; sticker?: StickerPayload; artifacts?: ChatArtifactPayload[] }
-  | { type: 'message_segments'; content: string; segments: NarrativeSegment[]; msg_id: string; source?: string; domain?: GroupDomain; char_id?: string; round_id?: string }
+  | { type: 'channel_message'; content: string; msg_id: string; request_id?: string; turn_id?: string; source?: string; domain?: GroupDomain; char_id?: string; round_id?: string; sticker?: StickerPayload; artifacts?: ChatArtifactPayload[] }
+  | { type: 'message_segments'; content: string; segments: NarrativeSegment[]; msg_id: string; turn_id?: string; source?: string; domain?: GroupDomain; char_id?: string; round_id?: string }
   | { type: 'action'; action: DesktopActionPayload; msg_id: string }
   | { type: 'ping' }
-  | { type: 'message_stream_start'; msg_id: string; request_id?: string; source?: string; domain?: GroupDomain; char_id?: string; round_id?: string }
+  | { type: 'message_stream_start'; msg_id: string; request_id?: string; turn_id?: string; source?: string; domain?: GroupDomain; char_id?: string; round_id?: string }
   | { type: 'message_stream_delta'; msg_id: string; delta: string; domain?: GroupDomain; char_id?: string; round_id?: string }
   | { type: 'message_stream_end'; msg_id: string; domain?: GroupDomain; char_id?: string; round_id?: string }
   | { type: 'group_round_start'; round_id: string; group_id: string; domain?: GroupDomain }

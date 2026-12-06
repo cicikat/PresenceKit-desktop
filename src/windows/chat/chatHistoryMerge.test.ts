@@ -202,4 +202,43 @@ describe('mergeHistoryMessages (absorption)', () => {
     expect(ids(secondRefresh)).toEqual(ids(history));
     expect(secondRefresh.map(m => m.renderKey)).toEqual(['dc-req-1', 'm-live-0', 'm-live-1']);
   });
+
+  it('keeps an unabsorbed live reply anchored after its absorbed user turn instead of jumping turns', () => {
+    const history = [
+      user('hist:2026-12-06:turn:t-0:user:0', { turnId: 't-0', historyDate: '2026-12-06' }),
+      asst('hist:2026-12-06:turn:t-0:assistant:0', { turnId: 't-0', historyDate: '2026-12-06' }),
+      user('hist:2026-12-06:turn:t-1:user:0', { turnId: 't-1', requestId: 'dc-req-1', historyDate: '2026-12-06' }),
+    ];
+    const previous = [
+      history[0],
+      history[1],
+      user('dc-req-1', { requestId: 'dc-req-1', delivery: 'processing' }),
+      asst('m-live-1', { requestId: 'dc-req-1' }),
+      user('dc-req-2', { requestId: 'dc-req-2', delivery: 'sending' }),
+    ];
+    const merged = mergeHistoryMessages({ previous, history });
+    expect(ids(merged)).toEqual([
+      'hist:2026-12-06:turn:t-0:user:0',
+      'hist:2026-12-06:turn:t-0:assistant:0',
+      'hist:2026-12-06:turn:t-1:user:0',
+      'm-live-1',
+      'dc-req-2',
+    ]);
+  });
+
+  it('absorbs a live assistant bubble via requestId even before turnId is attached to it', () => {
+    const history = [
+      user('hist:2026-12-06:turn:t-1:user:0', { turnId: 't-1', requestId: 'dc-req-1', historyDate: '2026-12-06' }),
+      asst('hist:2026-12-06:turn:t-1:assistant:0', { turnId: 't-1', historyDate: '2026-12-06' }),
+      asst('hist:2026-12-06:turn:t-1:assistant:1', { turnId: 't-1', historyDate: '2026-12-06' }),
+    ];
+    const previous = [
+      user('dc-req-1', { requestId: 'dc-req-1', delivery: 'completed' }),
+      asst('m-live-0', { requestId: 'dc-req-1', wsMsgId: 'ws-1' }),
+      asst('m-live-1', { requestId: 'dc-req-1' }),
+    ];
+    const merged = mergeHistoryMessages({ previous, history });
+    expect(ids(merged)).toEqual(ids(history));
+    expect(merged.map(m => m.renderKey)).toEqual(['dc-req-1', 'm-live-0', 'm-live-1']);
+  });
 });

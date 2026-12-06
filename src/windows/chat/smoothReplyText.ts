@@ -28,6 +28,34 @@ export class SmoothReplyText {
       // the still-valid visible prefix, never replay removed text.
       let common = 0;
       while (common < this.count && common < next.length && this.characters[common] === next[common]) common++;
+      if (common === 0 && this.count > 0 && next.length > 0) {
+        // When a leading tag/action prefix (e.g. "<say>" or "*笑* ") is stripped
+        // mid-reveal, align to the already-revealed body instead of replaying from 0.
+        for (let start = 1; start < this.count; start++) {
+          const revealedAfterStart = this.count - start;
+          if (revealedAfterStart >= next.length) {
+            if ((next.length >= 2 || start + next.length === this.characters.length) && next.every((ch, j) => this.characters[start + j] === ch)) {
+              common = next.length;
+              break;
+            }
+            continue;
+          }
+          let matches = true;
+          for (let j = 0; j < revealedAfterStart; j++) {
+            if (this.characters[start + j] !== next[j]) { matches = false; break; }
+          }
+          if (!matches) continue;
+          const tailCheck = Math.min(next.length, this.characters.length - start);
+          let tailOk = true;
+          for (let j = revealedAfterStart; j < tailCheck; j++) {
+            if (this.characters[start + j] !== next[j]) { tailOk = false; break; }
+          }
+          if (tailOk && (revealedAfterStart >= 2 || revealedAfterStart === next.length)) {
+            common = revealedAfterStart;
+            break;
+          }
+        }
+      }
       this.count = common;
       this.credit = 0;
     }

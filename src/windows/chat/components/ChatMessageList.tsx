@@ -76,10 +76,17 @@ export const ChatMessageList = memo(function ChatMessageList(props: any) {
           </div>
         )}
 
-        {messages.filter(m => (!m.isStreaming || m.text.trim()) && (toolActivityVisible || (!m.toolActivities && !m.narration))).map((m: ChatMsg, index: number) => (
+        {(() => {
+          const visibleItems = messages.filter(m => (!m.isStreaming || m.text.trim()) && (toolActivityVisible || (!m.toolActivities && !m.narration)));
+          let lastUserIndex = -1;
+          for (let i = visibleItems.length - 1; i >= 0; i--) {
+            if (visibleItems[i].role === 'user') { lastUserIndex = i; break; }
+          }
+          return visibleItems.map((m: ChatMsg, index: number) => (
           <div key={m.renderKey ?? m.id} className={(m.role === 'user' || m.role === 'assistant') && !m.historyDate ? 'msg-enter' : undefined}>
             {reasoningVisible && reasoningStarts.has(m.id) && <TurnReasoningPanel turnId={m.turnId} pending={Boolean(m.wsMsgId && !m.turnId) || Boolean(m.isStreaming && !m.streamingDone)} cache={reasoningCache} />}
             {m.toolActivities ? <ToolActivityChain items={m.toolActivities} /> : <Bubble revealOrder={index}
+              forceRevealComplete={index < lastUserIndex}
               msg={m}
               chatOpacity={chatOpacity}
               currentHue={currentHue}
@@ -103,7 +110,8 @@ export const ChatMessageList = memo(function ChatMessageList(props: any) {
               </button>
             </div>}
           </div>
-        ))}
+          ));
+        })()}
 
         {(typing || loading || wakeLoading) && (
           <div style={{ display: 'flex', gap: 10, padding: '8px 0', alignItems: 'flex-start' }}>
