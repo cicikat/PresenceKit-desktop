@@ -11,6 +11,10 @@ on:
         required: true
         type: string
         default: v2.0.0
+      windows_only:
+        description: Rebuild only the Windows installer
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -20,14 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            platform: windows
-            tauri_args: --bundles nsis
-          - os: macos-latest
-            platform: macos
-            tauri_args: --target universal-apple-darwin
-    runs-on: ${{ matrix.os }}
+        platform: ${{ fromJSON(inputs.windows_only && '["windows"]' || '["windows","macos"]') }}
+    runs-on: ${{ matrix.platform == 'windows' && 'windows-latest' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +35,11 @@ jobs:
         if: matrix.platform == 'windows'
         shell: pwsh
         run: |
-          subst P: "$env:GITHUB_WORKSPACE"
+          $sourceCommit = git rev-parse HEAD
+          git clone --no-hardlinks --no-checkout "$env:GITHUB_WORKSPACE" D:/p
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C D:/p checkout --detach $sourceCommit
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - uses: actions/setup-node@v4
         with:
@@ -50,6 +52,7 @@ jobs:
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
       - name: Install frontend dependencies
+        working-directory: ${{ matrix.platform == 'windows' && 'D:/p' || '.' }}
         run: npm ci
 
       - uses: actions/setup-python@v6
@@ -60,7 +63,7 @@ jobs:
       - name: Build and verify Windows browser worker
         if: matrix.platform == 'windows'
         shell: pwsh
-        working-directory: P:/
+        working-directory: D:/p
         run: |
           ./scripts/build-browser-sidecar.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -73,14 +76,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          projectPath: ${{ matrix.platform == 'windows' && 'P:/' || '.' }}
+          projectPath: ${{ matrix.platform == 'windows' && 'D:/p' || '.' }}
           tagName: ${{ inputs.release_tag || github.ref_name }}
           releaseName: "PresenceKit-desktop ${{ inputs.release_tag || github.ref_name }}"
           releaseBody: |
             已打包 macOS Universal 版（experimental）。
           releaseDraft: true
           prerelease: false
-          args: ${{ matrix.tauri_args }}
+          args: ${{ matrix.platform == 'windows' && '--bundles nsis' || '--target universal-apple-darwin' }}
 
       - name: Generate SHA256 checksums
         shell: pwsh
