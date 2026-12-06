@@ -3,7 +3,6 @@ import { useI18n } from '../../../shared/i18n';
 import { getActiveCharacterName, subscribeActiveCharacter } from '../../../shared/activeCharacter';
 import { reasoningErrorKey, type TurnReasoning, type TurnReasoningCache } from '../../../shared/api/turnReasoningState';
 import { reasoningNarrationText } from '../reasoningNarration';
-import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
 import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 import './TurnReasoningPanel.css';
 
@@ -56,7 +55,7 @@ export function TurnReasoningPanel({ turnId, cache, pending = false }: { turnId?
       {!loading && data && !text && <p>{t('chat.reasoning.empty')}</p>}
       {text && <>
         <p className="turn-reasoning-caption">{t('chat.reasoning.caption').replace('{name}', characterName || t('chat.reasoning.characterFallback'))}</p>
-        <pre>{renderInlineStyled(normalizeChatDisplayText(text))}</pre>
+        <pre>{renderInlineStyled(text, { normalizeActions: true })}</pre>
       </>}
     </div>}
   </section>;

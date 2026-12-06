@@ -38,7 +38,7 @@ export function renderStreamingContent(text: string, isDone: boolean): ReactNode
     } else {
       nodes.push(isDone
         ? <AssistantMarkdown key={index} text={part} />
-        : <span key={index}>{renderInlineStyled(streamDisplayText(part))}</span>);
+        : <span key={index}>{renderInlineStyled(streamDisplayText(part), { italicSingleAsterisk: true })}</span>);
     }
   });
   if (!isDone) nodes.push(<span key="cur" style={{ opacity: 0.6, animation: 'streaming-cursor-blink 0.8s step-end infinite' }}>▌</span>);

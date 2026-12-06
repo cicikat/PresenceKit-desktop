@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import { normalizeChatDisplayText } from '../chat/chatDisplay';
 import { renderInlineStyled } from '../chat/inlineStyle';
 
 interface VnBubbleProps {
@@ -79,7 +78,7 @@ export function VnBubble({
           wordBreak: 'break-all',
           textAlign: isRight ? 'right' : 'left',
         }}>
-          {renderInlineStyled(normalizeChatDisplayText(text))}
+          {renderInlineStyled(text, { normalizeActions: true })}
           {streaming && (
             <span style={{
               display: 'inline-block',

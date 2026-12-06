@@ -1,7 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { dreamSeedApi } from '../../../shared/api/activity-api';
 import { useI18n } from '../../../shared/i18n';
-import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
 import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 import './DreamSeedPanel.css';
 
@@ -156,7 +155,7 @@ export function DreamSeedPanel() {
         )}
         {messages.map(message => (
           <div key={message.id} className={`dream-seed-message dream-seed-message--${message.role}${message.failed ? ' is-failed' : ''}`}>
-            {message.role === 'assistant' ? renderInlineStyled(normalizeChatDisplayText(message.text)) : message.text}
+            {renderInlineStyled(message.text, { allowTags: message.role === 'assistant', normalizeActions: true })}
           </div>
         ))}
         {working === 'send' && <div className="dream-seed-message dream-seed-message--assistant is-pending">{t('activity.dreamSeed.sending')}</div>}

@@ -36,6 +36,7 @@ describe('normalizeForDedup', () => {
   it('strips leading parenthetical narration and lowercases', () => {
     expect(normalizeForDedup('（微笑）Hello   World')).toBe('hello world');
     expect(normalizeForDedup('*waves* Hi There')).toBe('hi there');
+    expect(normalizeForDedup('**waves** Hi There')).toBe('hi there');
   });
   it('caps at 80 chars', () => {
     expect(normalizeForDedup('a'.repeat(120))).toHaveLength(80);

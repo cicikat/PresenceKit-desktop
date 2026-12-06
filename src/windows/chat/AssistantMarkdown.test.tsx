@@ -30,6 +30,29 @@ describe('assistant Markdown display', () => {
     expect(html).not.toContain('<h1');
   });
 
+  it('renders bold and italic adjacent to CJK punctuation without leaking raw asterisks', () => {
+    const html = renderToStaticMarkup(
+      <AssistantMarkdown text={'**你好！**啊 我**“喜欢”**你 我**（笑）** 好的**（笑）**呀 *轻声！*说 ***重点！***呢'} />,
+    );
+    expect(html).toContain('<strong>你好！</strong>啊');
+    expect(html).toContain('我<strong>“喜欢”</strong>你');
+    expect(html).toContain('我<strong>（笑）</strong>');
+    expect(html).toContain('好的<strong>（笑）</strong>呀');
+    expect(html).toContain('<em>轻声！</em>说');
+    expect(html).toContain('<em><strong>重点！</strong></em>呢');
+    expect(html).not.toContain('**');
+  });
+
+  it('does not transform escaped asterisks, arithmetic, or code blocks', () => {
+    const html = renderToStaticMarkup(
+      <AssistantMarkdown text={'\\*“escaped”\\* \\*\\*“bold”\\*\\* 2 * 3 = 6 and 4 * 5 = 20\n\n`**“code”**`'} />,
+    );
+    expect(html).toContain('*“escaped”*');
+    expect(html).toContain('**“bold”**');
+    expect(html).toContain('2 * 3 = 6 and 4 * 5 = 20');
+    expect(html).toContain('<code>**“code”**</code>');
+  });
+
   it('keeps a code block and table intact during history recovery', () => {
     const entry = {assistant:'before\n```text\na\nb\n```\n| A |\n|---|\n| B |'};
     expect(historyAssistantParts(entry as never).map(p=>p.text)).toEqual([entry.assistant]);

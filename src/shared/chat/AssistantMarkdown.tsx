@@ -6,8 +6,66 @@ import type { Plugin } from 'unified';
 import type { Root } from 'mdast';
 import './assistantMarkdown.css';
 
-type Node = {type: string; value?: string; children?: Node[]; data?: Record<string, unknown>};
+type Node = {
+  type: string;
+  value?: string;
+  children?: Node[];
+  data?: Record<string, unknown>;
+};
+type AttentionToken = { _open?: boolean; _close?: boolean };
+type MicromarkConstruct = {
+  name?: string;
+  resolveAll?: (events: unknown[], context: { parser: { constructs: { text: Record<number, MicromarkConstruct[]> } } }) => unknown[];
+  tokenize: (
+    this: { previous: number | null; parser: { constructs: { text: Record<number, MicromarkConstruct[]> } } },
+    effects: { exit: (type: string) => AttentionToken },
+    ok: (code: number | null) => unknown,
+    nok: unknown,
+  ) => unknown;
+};
+
 const legacyPair = /<(hl|big|sm)>([^<]{0,200})<\/\1>/g;
+const NON_ASCII_PUNCT_RE = /[\p{P}\p{S}]/u;
+
+function isNonAsciiPunct(code: number | null): boolean {
+  return typeof code === 'number' && code > 0x7f && NON_ASCII_PUNCT_RE.test(String.fromCodePoint(code));
+}
+
+// CommonMark rejects `*` / `**` flanking across non-ASCII CJK punctuation
+// (e.g. "**你好！**啊" or "我**（笑）**"). Allow CJK punctuation to open/close
+// `*` attention sequences while keeping escaped `\*`, code, and ASCII math intact.
+const remarkCjkAttention: Plugin<[], Root> = function () {
+  const data = this.data() as { micromarkExtensions?: unknown[] };
+  const extensions = data.micromarkExtensions ?? (data.micromarkExtensions = []);
+  const attentionOverride: MicromarkConstruct = {
+    name: 'cjkAttention',
+    resolveAll(events, context) {
+      const base = (context.parser.constructs.text[42] || []).find(c => c.name === 'attention');
+      return base?.resolveAll ? base.resolveAll(events, context) : events;
+    },
+    tokenize(effects, ok, nok) {
+      const base = (this.parser.constructs.text[42] || []).find(c => c.name === 'attention');
+      if (!base) return nok;
+      const beforeCode = this.previous;
+      let seqToken: AttentionToken | undefined;
+      const wrappedEffects = Object.create(effects) as typeof effects;
+      wrappedEffects.exit = type => {
+        const token = effects.exit(type);
+        if (type === 'attentionSequence') seqToken = token;
+        return token;
+      };
+      const wrappedOk = (code: number | null) => {
+        if (seqToken) {
+          if (isNonAsciiPunct(code)) seqToken._open = true;
+          if (isNonAsciiPunct(beforeCode)) seqToken._close = true;
+        }
+        return ok(code);
+      };
+      return base.tokenize.call(this, wrappedEffects, wrappedOk, nok);
+    },
+  };
+  extensions.push({ text: { 42: attentionOverride } });
+};
 
 // Transform only parsed HTML nodes. Code spans/fences never visit this path.
 const remarkLegacy: Plugin<[], Root> = function () {
@@ -53,7 +111,7 @@ export function safeMarkdownUrl(value: string): string {
 
 export const AssistantMarkdown = memo(function AssistantMarkdown({text}: {text:string}) {
   return <div className="chat-markdown"><Markdown
-    remarkPlugins={[remarkGfm, remarkLegacy]}
+    remarkPlugins={[remarkCjkAttention, remarkGfm, remarkLegacy]}
     urlTransform={safeMarkdownUrl}
     components={{
       img: ({alt}) => <span>{alt || ''}</span>,

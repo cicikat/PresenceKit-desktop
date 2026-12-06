@@ -7,7 +7,6 @@ import { sendChat } from '../../shared/api/backend';
 import { getDesktopTtsEnabled, getTtsAutoPlay, type TtsAutoPlaySettings } from '../../shared/api/runtimeSettings';
 import { useVoiceInput } from '../../shared/voice/useVoiceInput';
 import { VoiceMessageBar } from '../../shared/voice/VoiceMessageBar';
-import { normalizeChatDisplayText } from '../../shared/chat/chatDisplay';
 import { renderInlineStyled } from '../../shared/chat/inlineStyle';
 import { getActiveCharacterInfo, subscribeActiveCharacter } from '../../shared/activeCharacter';
 import { PetTextPresentation } from '../../shared/character/useCharacterBehavior';
@@ -270,7 +269,7 @@ export function PetWindow() {
                 style={{ display: 'block', maxWidth: '100%', maxHeight: 220, margin: turnBubble.text ? '0 0 8px' : '0 auto', borderRadius: 8, objectFit: 'contain' }}
               />
             )}
-            {renderInlineStyled(normalizeChatDisplayText(turnBubble.text))}
+            {renderInlineStyled(turnBubble.text, { normalizeActions: true })}
             {ttsEnabled && turnBubble.text && (
               <div style={{ marginTop: 9 }}>
                 <VoiceMessageBar key={turnBubble.id} text={turnBubble.text} messageId={turnBubble.msgId} autoPlay={Boolean(turnBubble.autoPlayTts)}

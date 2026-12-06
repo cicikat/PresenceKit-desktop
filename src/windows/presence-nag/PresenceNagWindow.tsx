@@ -4,7 +4,6 @@ import { listen } from '@tauri-apps/api/event';
 import { avatarStore } from '../../shared/avatars/store';
 import type { PresenceNagPayload } from '../../shared/presenceNag';
 import { getActiveCharacterInfo } from '../../shared/activeCharacter';
-import { normalizeChatDisplayText } from '../../shared/chat/chatDisplay';
 import { renderInlineStyled } from '../../shared/chat/inlineStyle';
 import './PresenceNagWindow.css';
 
@@ -89,7 +88,7 @@ export function PresenceNagWindow() {
           </div>
           <div className="presence-nag__content">
             <div className="presence-nag__name">{characterName(payload.avatar)}</div>
-            <p>{renderInlineStyled(normalizeChatDisplayText(payload.text))}</p>
+            <p>{renderInlineStyled(payload.text, { normalizeActions: true })}</p>
             <div className="presence-nag__code">ERROR: ATTENTION_NOT_FOUND</div>
           </div>
         </div>

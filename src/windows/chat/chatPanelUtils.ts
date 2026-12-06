@@ -62,7 +62,7 @@ export function truncateForReplyTo(text: string, max = 200): string {
 export function normalizeForDedup(text: string): string {
   return text
     .replace(/^([（(][^）)\n]*[）)]\s*)+/, '')
-    .replace(/^(\*[^*\n]*\*\s*)+/, '')
+    .replace(/^(\*{1,3}[^*\n]*\*{1,3}\s*)+/, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80)

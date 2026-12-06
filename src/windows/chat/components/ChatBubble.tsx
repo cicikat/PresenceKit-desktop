@@ -7,6 +7,7 @@ import { chatThemeFontSize } from '../../../shared/chatAppearance';
 import { useI18n } from '../../../shared/i18n';
 import { ChatArtifactPayload } from '../../../shared/api/types';
 import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import { BreathingAvatar, ChatAvatar } from './ChatAvatar';
 import { renderStreamingContent } from './renderStreamingContent';
@@ -102,9 +103,9 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
                   {msg.attachmentPreview ? <img src={msg.attachmentPreview} alt={attachFilename!} style={{ width: 140, maxHeight: 140, objectFit: 'contain', borderRadius: 4 }} /> : <Icon name={iconForFilename(attachFilename!)} size={16} />}
                   <span style={{ fontSize: userFontSize - 1, fontWeight: 500, opacity: 0.9 }}>{attachFilename}</span>
                 </div>
-                {attachNote && <div style={{ fontSize: userFontSize }}>{normalizeChatDisplayText(attachNote)}</div>}
+                {attachNote && <div style={{ fontSize: userFontSize }}>{renderInlineStyled(attachNote, { allowTags: false, normalizeActions: true })}</div>}
               </div>
-            ) : normalizeChatDisplayText(msg.text)}
+            ) : renderInlineStyled(msg.text, { allowTags: false, normalizeActions: true })}
           </div>
           <div className="everyday-bubble-meta">{time}</div>
         </div>

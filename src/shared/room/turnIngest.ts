@@ -1,4 +1,4 @@
-import { normalizeChatDisplayText } from '../chat/chatDisplay';
+import { normalizeChatActionText } from '../chat/chatDisplay';
 import type { PerformSpec } from '../api/types';
 
 /**
@@ -97,7 +97,7 @@ export function effectiveParts(turn: AssistantTurn): EffectiveParts {
   const raw: TurnSegment[] = turn.segments && turn.segments.length > 0
     ? turn.segments
     : splitReply(turn.canonical ?? turn.buffer).map(text => ({ text }));
-  const parts = raw.map(s => normalizeChatDisplayText(s.text));
+  const parts = raw.map(s => normalizeChatActionText(s.text));
   const performs = raw.map(s => s.perform);
   const openIdx = turn.done || parts.length === 0 ? -1 : parts.length - 1;
   return { parts, performs, openIdx };

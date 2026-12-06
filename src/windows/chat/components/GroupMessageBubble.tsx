@@ -3,7 +3,6 @@
 // state and the WS orchestration.
 import { memo } from 'react';
 import { TypingDots } from '../../../shared/ui/TypingDots';
-import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
 import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 import { chatThemeFontSize } from '../../../shared/chatAppearance';
 
@@ -31,7 +30,7 @@ function renderStreamingContent(text: string, isDone: boolean) {
   if (!text) return isDone ? null : <TypingDots color="var(--ink-3)" />;
   return (
     <>
-      {renderInlineStyled(normalizeChatDisplayText(text))}
+      {renderInlineStyled(text, { normalizeActions: true })}
       {!isDone && (
         <span style={{ opacity: 0.6, animation: 'streaming-cursor-blink 0.8s step-end infinite' }}>▌</span>
       )}
@@ -97,7 +96,7 @@ export const GroupBubble = memo(function GroupBubble({
           fontSize, lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word',
           boxShadow: '0 2px 8px oklch(0.25 0.04 60 / 0.14)',
         }}>
-          {renderInlineStyled(normalizeChatDisplayText(msg.text))}
+          {renderInlineStyled(msg.text, { allowTags: false, normalizeActions: true })}
         </div>
       </div>
     );
@@ -129,7 +128,7 @@ export const GroupBubble = memo(function GroupBubble({
         }}>
           {msg.isStreaming
             ? renderStreamingContent(msg.text, msg.streamingDone ?? false)
-            : renderInlineStyled(normalizeChatDisplayText(msg.text))
+            : renderInlineStyled(msg.text, { normalizeActions: true })
           }
         </div>
       </div>

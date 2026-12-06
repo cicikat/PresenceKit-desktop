@@ -4,7 +4,7 @@ import type { NarrativeSegment } from '../../../shared/api/types';
 import { DreamSceneBlock } from './DreamSceneBlock';
 import { DreamGlowBubble } from './DreamGlowBubble';
 import { TypingDots } from '../../../shared/ui/TypingDots';
-import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
+import { normalizeChatActionText } from '../../../shared/chat/chatDisplay';
 import { renderInlineStyled } from '../../../shared/chat/inlineStyle';
 
 interface DreamChatPanelProps {
@@ -56,7 +56,7 @@ function splitSegmentLines(text: string): string[] {
 }
 
 function normalizeDreamDialogueDisplayText(text: string): string {
-  return normalizeChatDisplayText(
+  return normalizeChatActionText(
     text
       .replace(/^“([\s\S]*)”$/, '$1')
       .replace(/^"([\s\S]*)"$/, '$1'),
@@ -111,7 +111,7 @@ function DreamSegmentedReply({
             key={segmentIndex}
             className={`dream-segment dream-segment--${segment.type}`}
           >
-            {renderInlineStyled(normalizeChatDisplayText(segment.text))}
+            {renderInlineStyled(segment.text, { normalizeActions: true })}
           </p>
         );
       })}
@@ -171,14 +171,14 @@ const DreamMsgRow = memo(function DreamMsgRow({
                     key={i}
                     className={line.kind === 'action' ? 'dream-bubble__action' : undefined}
                   >
-                    {renderInlineStyled(normalizeChatDisplayText(line.content))}
+                    {renderInlineStyled(line.content, { normalizeActions: true })}
                   </p>
                 ))}
               </DreamGlowBubble>
             ))}
           </div>
         ) : (
-          <DreamGlowBubble side="right" speaker="YOU">{displayText}</DreamGlowBubble>
+          <DreamGlowBubble side="right" speaker="YOU">{renderInlineStyled(displayText, { allowTags: false, normalizeActions: true })}</DreamGlowBubble>
         )}
       </div>
     </div>
