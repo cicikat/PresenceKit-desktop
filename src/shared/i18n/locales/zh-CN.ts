@@ -18,6 +18,7 @@ export const zhCN = {
   ...startupMessages['zh-CN'], ...vaultMessages['zh-CN'], ...v5Messages['zh-CN'],
   'chat.send.sessionDenied': '当前无法与这个角色聊天，请检查连接设置中的授权。',
   'chat.send.sessionUnavailable': '暂时无法连接当前角色，请稍后重试。',
+  'chat.send.characterUnavailable': '会话没有带上当前角色，角色不可用。请重新选择角色后再试。',
   'localFiles.title': "本地文件 Agent",
   'localFiles.unrestricted': "无限制访问本地文件",
   'localFiles.unrestrictedWrite': "允许修改选定范围以外的文件",

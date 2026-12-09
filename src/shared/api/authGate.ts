@@ -79,6 +79,13 @@ export async function isRealitySessionCurrent(scope: RealitySessionSnapshot): Pr
 
 function preparationError(error: unknown): SessionPreparationError {
   if (error instanceof SessionPreparationError) return error;
+  const raw = error instanceof Error ? error.message : String(error);
+  // 附带工单 B：后端 character_unavailable（建会话没带/带错 char_id）必须显示
+  // 真因，不许吞成笼统的「连不上」；客户端本地无角色（session_scope_required）
+  // 是同一回事，同样口径。
+  if (raw.includes('character_unavailable') || raw.includes('session_scope_required')) {
+    return new SessionPreparationError(t('chat.send.characterUnavailable'));
+  }
   const status = classifyHttpError(error).status;
   return new SessionPreparationError(t(status === 401 || status === 403 ? 'chat.send.sessionDenied' : 'chat.send.sessionUnavailable'));
 }

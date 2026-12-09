@@ -21,6 +21,7 @@ export const enUS: Record<MessageKey, string> = {
   ...startupMessages['en-US'], ...vaultMessages['en-US'], ...v5Messages['en-US'],
   'chat.send.sessionDenied': 'Chat permission is unavailable. Check connection authorization.',
   'chat.send.sessionUnavailable': 'Could not connect to this character. Please try again shortly.',
+  'chat.send.characterUnavailable': 'The session did not carry a character, so the character is unavailable. Re-select the character and try again.',
   'localFiles.title': "Local File Agent",
   'localFiles.unrestricted': "Unrestricted local file access",
   'localFiles.unrestrictedWrite': "Allow edits outside selected folders",
