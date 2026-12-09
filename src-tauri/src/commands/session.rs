@@ -31,6 +31,10 @@ pub fn reality_connection_key(app: tauri::AppHandle) -> String {
 
 #[tauri::command]
 pub async fn open_reality_session(app: tauri::AppHandle, char_id: String) -> Result<serde_json::Value, String> {
+    // 附带工单 B：char_id 缺失时后端必然 fail-loud 返回 character_unavailable；
+    // 客户端先本地拦下并回同一真因，不发注定失败的请求，也不吞成连接失败。
+    let char_id = char_id.trim().to_string();
+    if char_id.is_empty() { return Err("character_unavailable".into()); }
     let cfg = load_client_config(&app);
     let client = http_client()?;
     let discovery = authorized_request(&cfg, client.get(backend_url(&cfg, "/auth/whoami")))
@@ -351,6 +355,9 @@ pub fn normalize_sensor_realtime_value(val: serde_json::Value) -> serde_json::Va
 
 #[tauri::command]
 pub async fn open_ambient_session(app: tauri::AppHandle, char_id: String) -> Result<String, String> {
+    // 同 open_reality_session：缺 char_id 先本地拦下，回 character_unavailable 真因。
+    let char_id = char_id.trim().to_string();
+    if char_id.is_empty() { return Err("character_unavailable".into()); }
     let cfg = load_client_config(&app);
     let response = authorized_request(&cfg, http_client()?.post(backend_url(&cfg, "/v1/sessions")))
         .json(&serde_json::json!({"char_id": char_id, "domain": "reality"}))
