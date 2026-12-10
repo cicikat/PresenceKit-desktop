@@ -39,7 +39,7 @@ export function CurrentCharacterAvatar() {
   return <>
     <div className="settings-avatar">
       <div className="settings-avatar__preview">{avatar ? <img src={avatar} alt={t('settings.avatar.title')} /> : <span>{character.name?.slice(0, 1) || '◇'}</span>}</div>
-      <div className="settings-avatar__copy"><strong>{t('settings.avatar.title')}</strong><p>{t('settings.avatar.hint')}</p></div>
+      <div className="settings-avatar__copy"><strong>{t('settings.avatar.title')}</strong></div>
       <button style={prefActionButtonStyle} disabled={!character.id || busy} onClick={() => input.current?.click()}>{t(busy ? 'settings.avatar.saving' : 'settings.avatar.change')}</button>
       <input ref={input} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={event => {
         const file = event.target.files?.[0]; event.target.value = '';

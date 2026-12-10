@@ -25,7 +25,6 @@ export function DreamWorldAssetsSection(props: any) {
         {entryMode === 'scenario' && (
           <SettingRow
             label={t('dream.prefs.scenarioId')}
-            hint={t('dream.prefs.scenarioIdHint')}
             deferred={isDreamActive}
           >
             <select
@@ -54,7 +53,7 @@ export function DreamWorldAssetsSection(props: any) {
         <div className="dream-prefs__group">
           <div className="dream-prefs__group-head">
             <div className="dream-prefs__group-title">{t('groupDream.prefs.perChar.title')}</div>
-            <div className="dream-prefs__group-hint">{t('groupDream.prefs.perChar.hint')}</div>
+
           </div>
           <div className="dream-prefs__grid">
             {dreamState!.roster!.map(charId => (

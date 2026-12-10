@@ -38,7 +38,6 @@ export function DeviceFileAgentSettings() {
   return (
     <section style={{ display: 'grid', gap: 10, color: 'var(--ink)', fontSize: 13 }}>
       <strong>{t('localFiles.title')}</strong>
-      <p style={{ margin: 0, color: 'var(--ink-3)' }}>{t('localFiles.consent')}</p>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         <select aria-label={t('localFiles.title')} style={prefSelectStyle}
           disabled={busy || !status} value={status?.state ?? 'disabled'}
@@ -68,7 +67,6 @@ export function DeviceFileAgentSettings() {
           }} />
         {t('localFiles.unrestrictedWrite')}
       </label>}
-      <p style={{ margin: 0, color: 'var(--ink-3)' }}>{t('localFiles.unrestrictedHint')}</p>
       <label>
         <input type="checkbox" checked={write} disabled={busy} onChange={event => setWrite(event.target.checked)} />
         {t('localFiles.write')}

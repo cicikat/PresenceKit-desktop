@@ -186,7 +186,7 @@ export function ConnectionSettingsPage() {
         />
       </Row>
 
-      <Row label={t('connection.settings.websocketLabel')} hint={t('connection.settings.websocketHint')}>
+      <Row label={t('connection.settings.websocketLabel')}>
         <input
           style={inputStyle}
           value={websocketBase}

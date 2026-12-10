@@ -84,9 +84,6 @@ export function DiarySyncSettingsPage() {
     <div style={{ display: 'grid', gap: 12 }}>
       <div>
         <div style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink)' }}>{t('settings.diarySync.title')}</div>
-        <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.1, marginTop: 2 }}>
-          {t('settings.diarySync.description')}
-        </div>
       </div>
       <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-2)', lineHeight: 1.6 }}>
         {status?.configured ? t('settings.diarySync.configured') : t('settings.diarySync.notConfigured')}

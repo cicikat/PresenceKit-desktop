@@ -136,7 +136,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
             <Suspense key={tab} fallback={<LoadingSurface />}>
             {tab === 'general' ? (
               <>
-                <PrefRow label={t('common.language')} hint={t('settings.language.hint')}>
+                <PrefRow label={t('common.language')}>
                   <select
                     value={language}
                     onChange={event => setLanguage(event.target.value as Language)}
@@ -163,19 +163,19 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
               </>
             ) : tab === 'interface' ? (
               <>
-                <PrefRow label="日间主题" hint="手动切换至日间或自动模式日间时段使用的主题">
+                <PrefRow label="日间主题">
                   <ThemePicker slot="day" />
                 </PrefRow>
-                <PrefRow label="夜间主题" hint="手动切换至夜间或 19:00–6:00 自动时段使用的主题">
+                <PrefRow label="夜间主题">
                   <ThemePicker slot="night" />
                 </PrefRow>
-                <PrefRow label="按时间自动切换" hint="启用后每隔 10 分钟检查时段，19:00–6:00 自动切换夜间主题">
+                <PrefRow label="按时间自动切换">
                   <PrefSwitch active={themeMode === 'auto'} onClick={onThemeModeChange} />
                 </PrefRow>
-                <PrefRow label={t('v5.chat.headerLabel')} hint={t('v5.chat.headerHint')}>
+                <PrefRow label={t('v5.chat.headerLabel')}>
                   <PrefSwitch active={chatHeaderVisible} onClick={onChatHeaderToggle} />
                 </PrefRow>
-                <PrefRow label={t('settings.layout.label')} hint={t('settings.layout.hint')}>
+                <PrefRow label={t('settings.layout.label')}>
                   <select
                     value={activeLayout}
                     onChange={event => onLayoutChange(event.target.value)}
@@ -189,7 +189,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                   </select>
                 </PrefRow>
                 <DesignModSettings />
-                <PrefRow label="聊天字体大小" hint="控制聊天气泡、语音转文字与输入框文字">
+                <PrefRow label="聊天字体大小">
                   <PrefRange
                     min={11}
                     max={24}
@@ -197,7 +197,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     onChange={(value: number) => onAppearanceChange({ chatFontSize: value })}
                   />
                 </PrefRow>
-                <PrefRow label="主题字体大小" hint="控制聊天区域以外的 Chat 界面文字">
+                <PrefRow label="主题字体大小">
                   <PrefRange
                     min={11}
                     max={22}
@@ -205,7 +205,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     onChange={(value: number) => onAppearanceChange({ themeFontSize: value })}
                   />
                 </PrefRow>
-                <PrefRow label="字体包" hint="动态读取 public/fonts/ 下的字体文件">
+                <PrefRow label="字体包">
                   <div style={{ display: 'grid', gap: 5, width: 210 }}>
                     <select
                       value={appearance.fontFile ?? ''}
@@ -229,7 +229,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     )}
                   </div>
                 </PrefRow>
-                <PrefRow label="背景来源" hint="无 · 图片 · 粒子（跟随情绪）· 视频">
+                <PrefRow label="背景来源">
                   <select
                     value={appearance.backgroundKind}
                     onChange={e => onAppearanceChange({ backgroundKind: e.target.value as BackgroundKind })}
@@ -242,7 +242,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                   </select>
                 </PrefRow>
                 {appearance.backgroundKind === 'video' && (
-                  <PrefRow label="视频路径" hint="public/ 下的路径，如 /backgrounds/bg.mp4">
+                  <PrefRow label="视频路径">
                     <input
                       type="text"
                       placeholder="/backgrounds/bg.mp4"
@@ -255,7 +255,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     />
                   </PrefRow>
                 )}
-                <PrefRow label="聊天背景" hint="聊天区域的背景图（16:9，自动模糊）">
+                <PrefRow label="聊天背景">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {avatars.chatBackground.dataUrl ? (
                       <div style={{
@@ -285,16 +285,16 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     )}
                   </div>
                 </PrefRow>
-                <PrefRow label={t('settings.chatOpacity.title')} hint={t('settings.chatOpacity.hint')}>
+                <PrefRow label={t('settings.chatOpacity.title')}>
                   <PrefRange min={0.1} max={1} step={0.05} unit="" ariaLabel={t('settings.chatOpacity.title')} value={appearance.chatOpacity} onChange={(value: number) => onAppearanceChange({ chatOpacity: value })} />
                 </PrefRow>
-                <PrefRow label={t('settings.emotionAccent.title')} hint={t('settings.emotionAccent.hint')}>
+                <PrefRow label={t('settings.emotionAccent.title')}>
                   <PrefSwitch ariaLabel={t('settings.emotionAccent.title')} active={appearance.showEmotionAccent} onClick={() => onAppearanceChange({ showEmotionAccent: !appearance.showEmotionAccent })} />
                 </PrefRow>
-                <PrefRow label={t('settings.emotionLabel.title')} hint={t('settings.emotionLabel.hint')}>
+                <PrefRow label={t('settings.emotionLabel.title')}>
                   <PrefSwitch ariaLabel={t('settings.emotionLabel.title')} active={appearance.showEmotionLabel} onClick={() => onAppearanceChange({ showEmotionLabel: !appearance.showEmotionLabel })} />
                 </PrefRow>
-                <PrefRow label="背景模糊" hint="0 为清晰原图，36 为最大模糊">
+                <PrefRow label="背景模糊">
                   <PrefRange
                     min={0}
                     max={36}
@@ -302,7 +302,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     onChange={(value: number) => onAppearanceChange({ backgroundBlur: value })}
                   />
                 </PrefRow>
-                <PrefRow label="界面动效" hint="0 关闭所有动画，1 默认，1.5 加强">
+                <PrefRow label="界面动效">
                   <PrefRange
                     min={0}
                     max={1.5}
@@ -319,14 +319,14 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     界面会随她的情绪轻微变化
                   </div>
                 </div>
-                <PrefRow label="情绪联动" hint="开启后，accent 与侧栏氛围随 mood 平滑偏移；正文与主背景不受影响">
+                <PrefRow label="情绪联动">
                   <PrefSwitch
                     active={appearance.moodReactive.enabled}
                     onClick={() => onAppearanceChange({ moodReactive: { ...appearance.moodReactive, enabled: !appearance.moodReactive.enabled } })}
                   />
                 </PrefRow>
                 {appearance.moodReactive.enabled && (
-                  <PrefRow label="联动强度" hint="0 ≈ 无变化，1 明显但不辣眼">
+                  <PrefRow label="联动强度">
                     <PrefRange
                       min={0}
                       max={1}
@@ -421,7 +421,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
               </>
             ) : tab === 'petInteraction' ? (
               <>
-                <PrefRow label={t('settings.presencePopup.title')} hint={t('settings.presencePopup.hint')}>
+                <PrefRow label={t('settings.presencePopup.title')}>
                   <PrefSwitch active={presenceNagEnabled} onClick={onPresenceNagToggle} />
                 </PrefRow>
                 <div>
@@ -430,7 +430,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     切换桌宠窗口的动画效果
                   </div>
                 </div>
-                <PrefRow label="粒子风格" hint="流体光球 · 散点粒子 · 神经网络 · 3D 模型">
+                <PrefRow label="粒子风格">
                   <select
                     value={petVisualStyle}
                     onChange={e => onPetVisualStyleChange(e.target.value)}
@@ -443,14 +443,14 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     <option value="model3d">3D 模型</option>
                   </select>
                 </PrefRow>
-                <PrefRow label="桌宠窗口大小" hint="调整桌宠窗口整体尺寸">
+                <PrefRow label="桌宠窗口大小">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <input type="range" min={0.5} max={2} step={0.05} value={petWindowScale} aria-label="桌宠窗口大小" style={{ width: 100 }} onChange={e => { const value = Number(e.target.value); setPetWindowScale(value); setUIPref('pet.windowScale', value); void emitPetPrefs({ windowScale: value }); }} />
                     <span className="mono" style={{ color: 'var(--ink-3)', fontSize: 10, minWidth: 28 }}>{petWindowScale.toFixed(2)}×</span>
                   </div>
                 </PrefRow>
                 {petVisualStyle === 'model3d' && (
-                  <PrefRow label="3D 缩放" hint="正交相机缩放，值越大越近">
+                  <PrefRow label="3D 缩放">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <input
                         type="range"
@@ -469,7 +469,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                 )}
                 {petVisualStyle === 'live2d' && (
                   <>
-                    <PrefRow label="Live2D 缩放" hint={t('live2d.pet.zoomHint')}>
+                    <PrefRow label="Live2D 缩放">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <input
                           type="range"
@@ -495,13 +495,13 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     控制害羞躲避、随机靠近与 Ctrl 钉住
                   </div>
                 </div>
-                <PrefRow label="启用鼠标交互" hint="关闭后桌宠不再自动躲避或靠近鼠标">
+                <PrefRow label="启用鼠标交互">
                   <PrefSwitch
                     active={petMouseSettings.enabled}
                     onClick={() => onPetMouseSettingsChange({ enabled: !petMouseSettings.enabled })}
                   />
                 </PrefRow>
-                <PrefRow label="随机靠近间隔" hint="每次靠近后重新随机；Ctrl 按住时会跳过">
+                <PrefRow label="随机靠近间隔">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                     <MinuteSelect
                       value={petMouseSettings.botherMinMinutes}
@@ -514,10 +514,10 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     />
                   </div>
                 </PrefRow>
-                <PrefRow label="全屏漫游" hint="桌宠在屏幕上自动游走反弹；拖动或被交互时暂停。默认关闭">
+                <PrefRow label="全屏漫游">
                   <PrefSwitch active={petRoamEnabled} onClick={onPetRoamToggle} />
                 </PrefRow>
-                <PrefRow label="点击涟漪" hint="在桌宠粒子上点击会炸出扩散涟漪。默认开启">
+                <PrefRow label="点击涟漪">
                   <PrefSwitch active={petRippleEnabled} onClick={onPetRippleToggle} />
                 </PrefRow>
                 <div className="serif" style={{
@@ -534,7 +534,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
               </>
             ) : tab === 'advanced' ? (
               <>
-                <PrefRow label="沉浸式挽留模式（废弃版仅保留视觉效果）" hint="5 秒倒计时后触发暗红遮罩与关一弹十小窗；ESC 退出">
+                <PrefRow label="沉浸式挽留模式（废弃版仅保留视觉效果）">
                   <button onClick={onYandereOpen} style={prefActionButtonStyle}>启动</button>
                 </PrefRow>
               </>

@@ -17,8 +17,7 @@ export function OtherEntries({ onAction }: {
     {ENTRIES.map(({ action, icon }) => {
       return <button type="button" key={action} onClick={() => onAction(action)}>
         <span className="everyday-other-icon"><Icon name={icon} size={18} /></span>
-        <span><strong>{t(`v5.other.${action}` as any)}</strong>
-          <small>{t(`v5.other.${action}Hint` as any)}</small></span>
+        <span><strong>{t(`v5.other.${action}` as any)}</strong></span>
         <span aria-hidden="true">↗</span>
       </button>;
     })}

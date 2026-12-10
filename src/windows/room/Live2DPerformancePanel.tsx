@@ -50,7 +50,7 @@ export function Live2DPerformancePanel() {
             {controls.actions.map(name => <button className="room-editor-panel__tool-btn" style={{ flex: '1 0 40%' }} type="button" key={name} onClick={() => controls.playAction(name)}>{actionLabel(name)}</button>)}
           </div>
         </>}
-        <div className="room-editor-panel__hint">{t('live2d.performance.hint')}</div>
+
       </>}
     </div>
   </div>;

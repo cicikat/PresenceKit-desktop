@@ -102,7 +102,7 @@ function EmblemEditor({ onClose }: { onClose: () => void }) {
       borderRadius: 12, boxShadow: '0 20px 50px rgba(0,0,0,0.28)', padding: 16,
     }}>
       <div className="serif" style={{ fontSize: 15, fontWeight: 600 }}>{t('v5.emblem.title')}</div>
-      <div style={{ fontSize: 11, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.6 }}>{t('v5.emblem.hint')}</div>
+
       <label style={{ display: 'block', fontSize: 11, color: 'var(--ink-2)', marginTop: 12 }}>{t('v5.emblem.nameLabel')}</label>
       <input value={name} onChange={e => setName(e.target.value)} placeholder={t('v5.emblem.namePlaceholder')}
         style={{ width: '100%', marginTop: 4, padding: '7px 9px', border: '1px solid var(--paper-edge)', borderRadius: 7, background: 'var(--paper-2)', color: 'var(--ink)', fontFamily: 'inherit', fontSize: 13 }} />

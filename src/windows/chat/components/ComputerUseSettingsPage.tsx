@@ -78,7 +78,7 @@ export function ComputerUseSettingsPage() {
     <section data-computer-use-settings style={{ display: 'grid', gap: 10, color: 'var(--ink)', fontSize: 13 }}>
       <div>
         <strong>{t('computerUse.title')}</strong>
-        <div style={{ color: 'var(--ink-3)', marginTop: 4 }}>{t('computerUse.description')}</div>
+
       </div>
       <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <input type="checkbox" role="switch" checked={active}

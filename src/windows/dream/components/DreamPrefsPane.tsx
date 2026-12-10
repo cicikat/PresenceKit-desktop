@@ -355,7 +355,7 @@ export function DreamPrefsPane({
           )}
 
           {tab === 'system' && (
-            <SettingRow label={t('v5.dream.presentationMode')} hint={t('v5.dream.presentationModeHint')} deferred={false}>
+            <SettingRow label={t('v5.dream.presentationMode')} deferred={false}>
               <SelectPref value={presentationMode} options={[...DREAM_PRESENTATION_MODES]} onChange={choosePresentationMode} labels={{
                 live2d: t('v5.dream.mode.live2d'), text: t('v5.dream.mode.text'),
                 three: t('v5.dream.mode.three'), video: t('v5.dream.mode.video'),

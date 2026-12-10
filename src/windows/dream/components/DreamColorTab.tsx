@@ -104,7 +104,6 @@ export function DreamColorTab({
         <AppearancePreview dream tokens={{ ...defaults, ...overrides }} />
         <div style={{ marginBottom: 16 }}>
           <h3>{t('appearance.sharedTheme')}</h3>
-          <p>{t('appearance.sharedTheme.hint')}</p>
           <ThemePicker key={tone} slot={tone} />
         </div>
         {/* Color groups */}

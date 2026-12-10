@@ -60,7 +60,6 @@ export function PeriodDateSettings() {
     <section style={{ display: 'grid', gap: 10 }}>
       <div>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{t('settings.period.title')}</div>
-        <div className="mono" style={{ marginTop: 3, fontSize: 9.5, letterSpacing: 0.8, color: 'var(--ink-3)' }}>{t('settings.period.description')}</div>
       </div>
       <label style={{ display: 'grid', gap: 5 }}>
         <span style={{ fontSize: 13, color: 'var(--ink-2)' }}>{t('settings.period.dateLabel')}</span>

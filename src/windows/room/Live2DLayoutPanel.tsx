@@ -13,7 +13,7 @@ export function Live2DLayoutPanel() {
   return <div className="room-editor-panel__group">
     <div className="room-editor-panel__group-title">{t('live2d.layout.title')}</div>
     <div className="room-editor-panel__params room-editor-panel__params--flat">
-      <div className="room-editor-panel__hint">{t('live2d.layout.hint')}</div>
+
       <Row stacked label={t('live2d.layout.scale')}>
         <SliderNum min={0.2} max={8} step={0.01} value={Math.round(settings.callScaleMul * 100) / 100} width="100%" label={t('live2d.layout.scale')}
           onChange={callScaleMul => patchLive2DSettings({ callScaleMul })} />

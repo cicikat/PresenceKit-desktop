@@ -145,7 +145,7 @@ export function DreamBehaviorSection(props: any) {
         <div className="dream-prefs__group">
           <div className="dream-prefs__group-head">
             <div className="dream-prefs__group-title">{t('groupDream.prefs.shared.title')}</div>
-            <div className="dream-prefs__group-hint">{t('groupDream.prefs.shared.hint')}</div>
+
           </div>
           <div className="dream-prefs__grid">
             <SettingRow label={t('groupDream.prefs.boundary')} deferred={isDreamActive}>

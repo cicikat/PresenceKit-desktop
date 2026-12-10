@@ -7,9 +7,9 @@ export function ReasoningDisplaySettings() {
   const { t } = useI18n();
   const visible = useReasoningVisible();
   const toolsVisible = useToolActivityVisible();
-  return <><PrefRow label={t('settings.reasoningDisplay.title')} hint={t('settings.reasoningDisplay.hint')}>
+  return <><PrefRow label={t('settings.reasoningDisplay.title')}>
     <PrefSwitch active={visible} onClick={() => setReasoningVisible(!visible)} ariaLabel={t('settings.reasoningDisplay.title')} />
-  </PrefRow><PrefRow label={t('settings.toolDisplay.title')} hint={t('settings.toolDisplay.hint')}>
+  </PrefRow><PrefRow label={t('settings.toolDisplay.title')}>
     <PrefSwitch active={toolsVisible} onClick={() => setToolActivityVisible(!toolsVisible)} ariaLabel={t('settings.toolDisplay.title')} />
   </PrefRow></>;
 }

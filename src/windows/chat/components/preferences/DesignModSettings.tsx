@@ -37,7 +37,7 @@ export function DesignModSettings() {
 
   return (
     <>
-      <PrefRow label={t('designMod.settings.label')} hint={t('designMod.settings.hint')}>
+      <PrefRow label={t('designMod.settings.label')}>
         <div style={{ display: 'grid', gap: 6, width: 240 }}>
           <select
             value={selected}

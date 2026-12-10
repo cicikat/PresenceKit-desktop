@@ -36,10 +36,10 @@ export function DesktopTtsSettingsPage() {
     finally { setSaving(false); }
   };
 
-  const autoPlayRows: Array<[keyof TtsAutoPlaySettings, string, string]> = [
-    ['chat', '聊天窗口', '新消息生成语音后自动播放'],
-    ['desktop_pet', '桌宠气泡', '桌宠收到回复后自动播放'],
-    ['video_call', t('settings.desktopTts.videoCall'), t('settings.desktopTts.videoCallHint')],
+  const autoPlayRows: Array<[keyof TtsAutoPlaySettings, string]> = [
+    ['chat', '聊天窗口'],
+    ['desktop_pet', '桌宠气泡'],
+    ['video_call', t('settings.desktopTts.videoCall')],
   ];
 
   return (
@@ -47,9 +47,6 @@ export function DesktopTtsSettingsPage() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink)' }}>桌面语音条</div>
-          <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.1, marginTop: 2 }}>
-            {t('settings.desktopTts.voiceBarHint')}
-          </div>
         </div>
         <button onClick={() => void toggle()} disabled={loading || saving} style={{
           width: 42, height: 22, borderRadius: 11, padding: 0, position: 'relative', cursor: 'pointer',
@@ -60,11 +57,10 @@ export function DesktopTtsSettingsPage() {
       </div>
       <div style={{ borderTop: '1px solid var(--paper-edge)', paddingTop: 10, display: 'grid', gap: 9 }}>
         <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.1 }}>自动播放</div>
-        {autoPlayRows.map(([key, title, description]) => (
+        {autoPlayRows.map(([key, title]) => (
           <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 12.5, color: 'var(--ink)' }}>{title}</div>
-              <div className="mono" style={{ fontSize: 9, color: 'var(--ink-3)', marginTop: 2 }}>{description}</div>
             </div>
             <button onClick={() => void toggleAutoPlay(key)} disabled={loading || saving || (key !== 'video_call' && !enabled)} aria-label={`${title}${t('settings.desktopTts.autoPlaySuffix')}`} style={{
               width: 42, height: 22, borderRadius: 11, padding: 0, position: 'relative', cursor: 'pointer',

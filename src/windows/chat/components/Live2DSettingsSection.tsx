@@ -60,9 +60,6 @@ export function Live2DSettingsSection({ modelOnly = false }: { modelOnly?: boole
     <div style={{ display: 'grid', gap: 18 }}>
       <div>
         <div style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink)', marginBottom: 2 }}>{t('settings.avatar.live2d')}</div>
-        <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.1 }}>
-          {t('settings.avatar.sharedHint')}
-        </div>
       </div>
 
       {modelsError && (

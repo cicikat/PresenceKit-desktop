@@ -217,9 +217,6 @@ export function CallSettingsPage() {
 
       <div>
         <div style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink)', marginBottom: 2 }}>模型与场景</div>
-        <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.1 }}>
-          {t('settings.call.roomAssetsHint')}
-        </div>
         {assetsLocation && <div className="mono" style={{ fontSize: 10, color: 'var(--ink-3)', overflowWrap: 'anywhere', marginTop: 4 }}>{assetsLocation}</div>}
       </div>
 
@@ -229,7 +226,7 @@ export function CallSettingsPage() {
         </div>
       )}
 
-      <Row label="角色模型" hint={t('settings.call.characterAssetsHint')}>
+      <Row label="角色模型">
         <select
           value={settings.characterFile}
           onChange={e => switchPlacement({ characterFile: e.target.value })}
@@ -240,7 +237,7 @@ export function CallSettingsPage() {
         </select>
       </Row>
 
-      <Row label="场景模型" hint={t('settings.call.sceneAssetsHint')}>
+      <Row label="场景模型">
         <select
           value={settings.sceneFile}
           onChange={e => switchPlacement({ sceneFile: e.target.value })}
@@ -315,24 +312,14 @@ export function CallSettingsPage() {
 
       <Divider />
 
-      <div className="serif" style={{
-        padding: '12px 14px', border: '1px dashed var(--paper-edge)',
-        borderRadius: 'var(--radius-md)', color: 'var(--ink-3)', fontSize: 12, lineHeight: 1.7,
-      }}>
-        {t('settings.call.lightingMovedHint')}
-      </div>
-
       <Divider />
 
       <div>
         <div style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink)', marginBottom: 2 }}>{t('settings.perf.title')}</div>
-        <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.1 }}>
-          {t('settings.perf.hint')}
-        </div>
       </div>
 
       {ROUTE_DIMENSIONS.map(({ dim, options }) => (
-        <Row key={dim} label={t(`settings.perf.${dim}`)} hint={t(`settings.perf.${dim}Hint`)}>
+        <Row key={dim} label={t(`settings.perf.${dim}`)}>
           <select
             style={selectStyle}
             value={getCharacterCfg(settings, settings.characterFile).routes?.[dim] ?? 'auto'}

@@ -61,12 +61,10 @@ export function VisualPerceptionSettingsPage() {
     <section style={{ display: 'grid', gap: 12 }}>
       <div>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{t('settings.visual.title')}</div>
-        <div className="mono" style={{ marginTop: 3, fontSize: 9.5, letterSpacing: 0.8, color: 'var(--ink-3)' }}>{t('settings.visual.description')}</div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <div>
           <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>{t('settings.visual.onDemand')}</div>
-          <div className="mono" style={{ marginTop: 2, fontSize: 9.5, letterSpacing: 0.7, color: 'var(--ink-3)' }}>{t('settings.visual.onDemandHint')}</div>
         </div>
         <button
           type="button"
@@ -83,7 +81,6 @@ export function VisualPerceptionSettingsPage() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <div>
           <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>{t('settings.visual.cameraOnDemand')}</div>
-          <div className="mono" style={{ marginTop: 2, fontSize: 9.5, letterSpacing: 0.7, color: 'var(--ink-3)' }}>{t('settings.visual.cameraOnDemandHint')}</div>
         </div>
         <button
           type="button"
