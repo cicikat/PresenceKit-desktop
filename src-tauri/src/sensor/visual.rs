@@ -19,7 +19,6 @@ const DEFAULT_SAMPLE_INTERVAL_SECONDS: u64 = 5 * 60;
 const MIN_SAMPLE_INTERVAL_SECONDS: u64 = 60;
 const MAX_SAMPLE_INTERVAL_SECONDS: u64 = 60 * 60;
 const MAX_IMAGE_SIDE: u32 = 1280;
-const CHANGE_DISTANCE_THRESHOLD: u32 = 8;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -215,8 +214,8 @@ pub fn spawn_visual_runner(cfg: VisualRunnerConfig) -> Result<VisualRunnerHandle
 
     let stop_for_task = Arc::clone(&stop);
     async_runtime::spawn(async move {
-        let mut previous_hash: Option<u64> = None;
-        let mut last_sample = std::time::Instant::now();
+        // 工单 C（2026-12-10）：周期视觉采样与影子上传已删除；本 runner 只保留
+        // 按需截屏请求轮询（observe_user_screen）与 coplay 采集。
         let mut coplay = super::coplay::Collector::new();
         while tick_rx.recv().await.is_some() {
             if stop_for_task.load(Ordering::SeqCst) { break; }
@@ -224,15 +223,6 @@ pub fn spawn_visual_runner(cfg: VisualRunnerConfig) -> Result<VisualRunnerHandle
             if let Some(collector) = coplay.as_mut() {
                 collector.tick(&cfg, &client, &stop_for_task).await;
             }
-            if last_sample.elapsed().as_secs() < cfg.runtime.sample_interval_seconds.load(Ordering::SeqCst) {
-                continue;
-            }
-            last_sample = std::time::Instant::now();
-            if !cfg.runtime.enabled.load(Ordering::SeqCst) {
-                cfg.runtime.record("local_disabled", false, false);
-                continue;
-            }
-            sample_once(&cfg, &client, &mut previous_hash).await;
         }
     });
 
@@ -297,102 +287,6 @@ fn screen_idle_seconds() -> f64 {
 #[cfg(not(target_os = "windows"))]
 fn screen_idle_seconds() -> f64 { 864000.0 }
 
-async fn sample_once(
-    cfg: &VisualRunnerConfig,
-    client: &reqwest::Client,
-    previous_hash: &mut Option<u64>,
-) {
-    // Fail closed before touching the desktop. This is deliberately a separate
-    // request from the upload endpoint so a disabled backend never receives an image.
-    let preflight = match client
-        .get(format!("{}/perception/visual/config", cfg.backend_base_url.trim_end_matches('/')))
-        .bearer_auth(&cfg.admin_token)
-        .send()
-        .await
-    {
-        Ok(response) if response.status().is_success() => response.json::<Preflight>().await.ok(),
-        _ => None,
-    };
-    let Some(preflight) = preflight else {
-        cfg.runtime.record("failed", true, false);
-        return;
-    };
-    if !preflight.enabled {
-        cfg.runtime.record("backend_disabled", true, false);
-        return;
-    }
-    if !cfg.runtime.enabled.load(Ordering::SeqCst) {
-        cfg.runtime.record("local_disabled", false, false);
-        return;
-    }
-    if !has_unlocked_desktop() {
-        cfg.runtime.record("locked", true, false);
-        return;
-    }
-
-    let frame = match capture_primary_screen() {
-        Ok(frame) => frame,
-        Err(_) => {
-            cfg.runtime.record("failed", true, false);
-            return;
-        }
-    };
-    let hash = perceptual_hash(&frame);
-    let changed = previous_hash
-        .map(|previous| hamming_distance(previous, hash) > CHANGE_DISTANCE_THRESHOLD)
-        .unwrap_or(true);
-    *previous_hash = Some(hash);
-    if !changed {
-        cfg.runtime.record("unchanged", true, false);
-        return;
-    }
-
-    let jpeg = match encode_jpeg(frame) {
-        Ok(bytes) => bytes,
-        Err(_) => {
-            cfg.runtime.record("failed", true, false);
-            return;
-        }
-    };
-    let image_part = match reqwest::multipart::Part::bytes(jpeg)
-        .file_name("screen.jpg")
-        .mime_str("image/jpeg")
-    {
-        Ok(part) => part,
-        Err(_) => {
-            cfg.runtime.record("failed", true, false);
-            return;
-        }
-    };
-    let form = reqwest::multipart::Form::new()
-        .part("image", image_part)
-        .text("source", "screen");
-    match client
-        .post(format!("{}/perception/visual", cfg.backend_base_url.trim_end_matches('/')))
-        .bearer_auth(&cfg.admin_token)
-        .multipart(form)
-        .send()
-        .await
-    {
-        Ok(response) if response.status().is_success() => match response.json::<UploadResult>().await {
-            Ok(result) if result.processing => cfg.runtime.record("pushed", true, true),
-            Ok(_) => cfg.runtime.record("backend_not_processing", true, false),
-            Err(_) => cfg.runtime.record("failed", true, false),
-        },
-        _ => cfg.runtime.record("failed", true, false),
-    }
-}
-
-#[derive(Deserialize)]
-struct Preflight {
-    enabled: bool,
-}
-
-#[derive(Deserialize)]
-struct UploadResult {
-    processing: bool,
-}
-
 fn unix_timestamp() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -423,27 +317,6 @@ pub(crate) fn encode_jpeg(frame: RgbImage) -> Result<Vec<u8>, String> {
         )
         .map_err(|error| format!("JPEG 编码失败: {error}"))?;
     Ok(output)
-}
-
-fn perceptual_hash(frame: &RgbImage) -> u64 {
-    let thumbnail = image::imageops::resize(frame, 9, 8, FilterType::Triangle);
-    let mut hash = 0u64;
-    for y in 0..8 {
-        for x in 0..8 {
-            let left = luminance(thumbnail.get_pixel(x, y).0);
-            let right = luminance(thumbnail.get_pixel(x + 1, y).0);
-            hash = (hash << 1) | u64::from(left > right);
-        }
-    }
-    hash
-}
-
-fn luminance(pixel: [u8; 3]) -> u32 {
-    299 * pixel[0] as u32 + 587 * pixel[1] as u32 + 114 * pixel[2] as u32
-}
-
-fn hamming_distance(left: u64, right: u64) -> u32 {
-    (left ^ right).count_ones()
 }
 
 #[cfg(target_os = "windows")]
@@ -619,17 +492,6 @@ mod tests {
         assert_ne!(original, runtime.consent_revision.load(Ordering::SeqCst));
         assert!(runtime.settings().on_demand_enabled);
         assert!(!runtime.settings().enabled);
-    }
-
-    #[test]
-    fn hash_distance_detects_material_change() {
-        assert_eq!(hamming_distance(0, 0), 0);
-        assert_eq!(hamming_distance(0, u64::MAX), 64);
-    }
-
-    #[test]
-    fn luminance_accepts_full_brightness_pixels_without_overflow() {
-        assert_eq!(luminance([255, 255, 255]), 255_000);
     }
 
     #[test]

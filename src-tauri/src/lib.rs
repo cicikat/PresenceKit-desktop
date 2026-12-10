@@ -2,7 +2,7 @@
 // /memory/…、/garden/state、/diary/…、/chat-log/…、/mood/state、/activity/current、
 // /sensor/realtime、/upload/ingest、/transcribe、/dream/state|enter|chat|exit|settings、
 // /settings/prompt-assets、/debug/user-hidden-state、/hardware/devices|connect、
-// /growth/…、/perception/visual-trace、/spend/…、/group/{id}/arbiter-trace|relations、
+// /growth/…、/spend/…、/group/{id}/arbiter-trace|relations、
 // /memory/digest/{uid}、/debug/recall、
 // /vault/credentials、/vault/credentials/{id}、/vault/credentials/{id}/reveal、/vault/requests/{id}/cancel、/capabilities/mcp、/spaces、/spaces/{id}、/spaces/{id}/items、/spaces/{id}/items/{item_id}、/studio/library、/studio/self-item（commands/studio.rs，桌面 v5 Phase 2.3/3B）、
 // /activity/reading/…(5)、/activity/gomoku/…(5)、/activity/chess/…(5)、
