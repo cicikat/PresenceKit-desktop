@@ -8,7 +8,6 @@ export function DeviceFileAgentSettings() {
   const [status, setStatus] = useState<FileAgentStatus>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [write, setWrite] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -68,14 +67,18 @@ export function DeviceFileAgentSettings() {
         {t('localFiles.unrestrictedWrite')}
       </label>}
       <label>
-        <input type="checkbox" checked={write} disabled={busy} onChange={event => setWrite(event.target.checked)} />
+        <input type="checkbox" checked={status?.default_write ?? true} disabled={busy || !status}
+          onChange={event => {
+            const allowed = event.target.checked;
+            void run(() => deviceFileAgent.setDefaultWrite(allowed));
+          }} />
         {t('localFiles.write')}
       </label>
       <div style={{ display: 'flex', gap: 8 }}>
         <button style={prefActionButtonStyle} disabled={busy || !status}
-          onClick={() => void run(() => deviceFileAgent.pick(false, write))}>{t('localFiles.folder')}</button>
+          onClick={() => void run(() => deviceFileAgent.pick(false, status?.default_write ?? true))}>{t('localFiles.folder')}</button>
         <button style={prefActionButtonStyle} disabled={busy || !status}
-          onClick={() => void run(() => deviceFileAgent.pick(true, write))}>{t('localFiles.file')}</button>
+          onClick={() => void run(() => deviceFileAgent.pick(true, status?.default_write ?? true))}>{t('localFiles.file')}</button>
       </div>
       {status?.grants.map(grant => (
         <div key={grant.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>

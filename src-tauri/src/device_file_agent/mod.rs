@@ -33,6 +33,10 @@ struct Grant {
     unrestricted: bool,
 }
 
+fn default_write_fallback() -> bool {
+    true
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct Settings {
     device_id: String,
@@ -40,6 +44,12 @@ struct Settings {
     grants: Vec<Grant>,
     #[serde(default)]
     unrestricted: Option<Grant>,
+    /// Global default for the "allow create & modify" toggle: persisted
+    /// (the settings checkbox used to be ephemeral UI state that reset on
+    /// every panel open). Missing in older grants.json files -> true,
+    /// matching the product default of allowing writes globally.
+    #[serde(default = "default_write_fallback")]
+    default_write: bool,
 }
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -217,13 +227,14 @@ impl Runtime {
                     state: Mode::Disabled,
                     grants: vec![],
                     unrestricted: None,
+                    default_write: true,
                 };
                 durable_json(&base.join("grants.json"), &value)?;
                 value
             }
         };
         let records = load(base.join("journal.json"))?.unwrap_or_default();
-        Ok(Self {
+        let mut runtime = Self {
             base,
             settings,
             epoch: new_id()?,
@@ -241,7 +252,39 @@ impl Runtime {
                         .join("../browser-sidecar/runtime/workbench/workbench.exe")
                 } else { installed }
             },
-        })
+        };
+        // Grants are stamped with the connection binding (backend URL +
+        // admin token hash) that was current when they were created. After
+        // a token rotation or backend move the stored binding no longer
+        // matches and every grant (including unrestricted write) silently
+        // disappears from status. This is a single-user desktop: rebind the
+        // stored grants to the current connection instead of dropping them.
+        runtime.rebind_grants()?;
+        Ok(runtime)
+    }
+
+    /// Migrate stored grants whose binding predates the current connection
+    /// binding onto `self.binding`. Returns true when anything changed.
+    fn rebind_grants(&mut self) -> Result<bool, FileError> {
+        let stale = self
+            .settings
+            .grants
+            .iter()
+            .chain(self.settings.unrestricted.iter())
+            .any(|g| g.binding != self.binding);
+        if !stale {
+            return Ok(false);
+        }
+        let mut settings = self.settings.clone();
+        for grant in settings
+            .grants
+            .iter_mut()
+            .chain(settings.unrestricted.iter_mut())
+        {
+            grant.binding = self.binding.clone();
+        }
+        self.persist_settings(settings)?;
+        Ok(true)
     }
 
     fn persist_settings(&mut self, settings: Settings) -> Result<(), FileError> {
@@ -442,7 +485,8 @@ impl Runtime {
         let unrestricted = self.settings.unrestricted.as_ref().filter(|g| g.binding == self.binding);
         json!({"state":self.settings.state,"online":self.online,"grants":grants,"recent":recent,
             "action":self.action,"unrestricted":unrestricted.is_some(),
-            "unrestricted_write":unrestricted.is_some_and(|g| g.write)})
+            "unrestricted_write":unrestricted.is_some_and(|g| g.write),
+            "default_write":self.settings.default_write})
     }
 }
 
@@ -559,11 +603,23 @@ pub fn device_file_unrestricted(
             return Err("storage_full");
         }
         settings.unrestricted = if enabled {
+            // Toggling write on the existing unrestricted grant must keep
+            // its workspace id (only the revision moves, like
+            // device_file_grant); recreating the grant churned the id and
+            // made the toggle look like it never stuck.
+            let (id, identity, root) = match &settings.unrestricted {
+                Some(existing) => (
+                    existing.id.clone(),
+                    existing.identity.clone(),
+                    existing.root.clone(),
+                ),
+                None => (new_id()?, files::unrestricted_identity(&home)?, home),
+            };
             Some(Grant {
-                id: new_id()?,
+                id,
                 revision: new_id()?,
-                identity: files::unrestricted_identity(&home)?,
-                root: home,
+                identity,
+                root,
                 file: None,
                 write,
                 alias: "All local files".into(),
@@ -573,6 +629,19 @@ pub fn device_file_unrestricted(
         } else {
             None
         };
+        r.persist_settings(settings)
+    })
+}
+
+#[tauri::command]
+pub fn device_file_default_write(
+    window: WebviewWindow,
+    write: bool,
+) -> Result<(), FileError> {
+    main_window(&window)?;
+    access(window.app_handle(), |r| {
+        let mut settings = r.settings.clone();
+        settings.default_write = write;
         r.persist_settings(settings)
     })
 }
@@ -746,6 +815,7 @@ pub fn start(app: AppHandle) {
                     r.epoch = new_id()?;
                     r.online = false;
                     r.seen.clear();
+                    let _ = r.rebind_grants();
                 }
                 let grants: Vec<_> = r.settings.grants.iter().chain(r.settings.unrestricted.iter())
                     .filter(|g| g.binding == binding)

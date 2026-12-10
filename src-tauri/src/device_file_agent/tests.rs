@@ -14,7 +14,7 @@ fn packaged_browser_uses_grant_bound_runtime_and_closes_on_drop() {
     let mut runtime = Runtime {
         base: grant.root.join("journal"),
         settings: Settings {device_id: new_id().unwrap(), state: Mode::Enabled,
-                            grants: vec![grant.clone()], unrestricted: None},
+                            grants: vec![grant.clone()], unrestricted: None, default_write: true},
         epoch: new_id().unwrap(), binding: grant.binding.clone(), records: vec![],
         online: true, seen: BTreeMap::new(), action: None, browser: None,
         browser_executable: executable,
@@ -121,7 +121,7 @@ fn read_task_commands_cannot_mutate_a_writable_grant() {
                 base: grant.root.join("journal"),
                 settings: Settings {
                     device_id: new_id().unwrap(), state: Mode::Enabled,
-                    grants: vec![grant.clone()], unrestricted: None,
+                    grants: vec![grant.clone()], unrestricted: None, default_write: true,
                 },
                 epoch: new_id().unwrap(), binding: grant.binding.clone(),
                 records: vec![], online: true, seen: BTreeMap::new(), action: None,
@@ -424,4 +424,43 @@ fn created_files_do_not_overwrite_and_json_syntax_is_truthful() {
         files::prepare(&grant, "task", "sample.json", "create", "", "", "{}", None).err(),
         Some("already_exists")
     );
+}
+
+#[test]
+fn settings_without_default_write_field_loads_as_true() {
+    // grants.json written before the global write toggle existed must not
+    // silently turn the default off.
+    let settings: Settings = serde_json::from_str(
+        r#"{"device_id":"abc","state":"enabled","grants":[]}"#,
+    )
+    .unwrap();
+    assert!(settings.default_write);
+    assert!(settings.unrestricted.is_none());
+}
+
+#[test]
+fn rebind_moves_stale_grants_onto_current_binding() {
+    // Regression for "checkbox unticks itself": grants stamped with an old
+    // connection binding (token rotation / backend move) vanished from
+    // status because status filters on the current binding.
+    let (_tmp, mut grant) = fixture();
+    grant.binding = "stale-binding".into();
+    grant.write = true;
+    let mut runtime = Runtime {
+        base: grant.root.join("journal"),
+        settings: Settings {
+            device_id: new_id().unwrap(), state: Mode::Enabled,
+            grants: vec![grant.clone()], unrestricted: None, default_write: true,
+        },
+        epoch: new_id().unwrap(), binding: "current-binding".into(),
+        records: vec![], online: true, seen: BTreeMap::new(), action: None,
+        browser: None, browser_executable: PathBuf::new(),
+    };
+    assert_eq!(runtime.status()["grants"].as_array().unwrap().len(), 0);
+    assert!(runtime.rebind_grants().unwrap());
+    let status = runtime.status();
+    assert_eq!(status["grants"].as_array().unwrap().len(), 1);
+    assert_eq!(status["grants"][0]["write"], true);
+    assert_eq!(status["default_write"], true);
+    assert!(!runtime.rebind_grants().unwrap());
 }
