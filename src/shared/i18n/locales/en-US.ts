@@ -393,7 +393,6 @@ export const enUS: Record<MessageKey, string> = {
   'settings.visual.never': 'Never',
   'settings.visual.failures': 'Failure count',
   'settings.visual.result.idle': 'Waiting to be enabled',
-  'settings.visual.result.local_disabled': 'Local gate disabled',
   'settings.visual.result.locked': 'Locked or no desktop session; skipped',
   'settings.visual.result.pushed': 'Uploaded to backend',
   'settings.visual.result.failed': 'Capture or delivery failed',

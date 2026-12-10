@@ -2,12 +2,8 @@ import { invoke } from '@tauri-apps/api/core';
 
 export type VisualPerceptionResult =
   | 'idle'
-  | 'local_disabled'
-  | 'backend_disabled'
   | 'locked'
-  | 'unchanged'
   | 'pushed'
-  | 'backend_not_processing'
   | 'failed';
 
 export interface VisualPerceptionStatus {

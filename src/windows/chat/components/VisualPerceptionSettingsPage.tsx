@@ -8,7 +8,6 @@ import { useI18n } from '../../../shared/i18n';
 
 const resultKeys: Record<string, string> = {
   idle: 'settings.visual.result.idle',
-  local_disabled: 'settings.visual.result.local_disabled',
   locked: 'settings.visual.result.locked',
   pushed: 'settings.visual.result.pushed',
   failed: 'settings.visual.result.failed',

@@ -117,9 +117,9 @@ impl VisualRuntime {
         self.camera_on_demand_enabled.store(config.camera_on_demand_enabled, Ordering::SeqCst);
         self.sample_interval_seconds
             .store(config.sample_interval_seconds, Ordering::SeqCst);
-        if !config.enabled {
-            self.record("local_disabled", false, false);
-        }
+        // 工单 C 闭环补漏：周期采样总开关已删，`enabled` 仅剩配置兼容用途，
+        // 不再据此把状态写成 local_disabled——否则按需开关已开时设置页
+        // 「最近结果」仍误显「本地开关关闭」。状态只由真实回传结果记录。
     }
 
     pub fn config(&self) -> VisualPerceptionConfig {

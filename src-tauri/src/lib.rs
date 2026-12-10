@@ -147,9 +147,9 @@ pub fn run() {
                     if let Ok(mut slot) = visual_state.handle.lock() {
                         *slot = Some(handle);
                     }
-                    eprintln!("[lib] visual observation sampler 已启动（默认关闭）");
+                    eprintln!("[lib] visual on-demand runner 已启动");
                 }
-                Err(error) => eprintln!("[lib] visual observation sampler 启动失败: {error}"),
+                Err(error) => eprintln!("[lib] visual on-demand runner 启动失败: {error}"),
             }
 
             // Phase 3: 启动后激活 desktop 通道（fire-and-forget，失败只 warning）

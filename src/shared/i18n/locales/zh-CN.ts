@@ -390,7 +390,6 @@ export const zhCN = {
   'settings.visual.never': '尚无',
   'settings.visual.failures': '失败计数',
   'settings.visual.result.idle': '等待开启',
-  'settings.visual.result.local_disabled': '本地开关关闭',
   'settings.visual.result.locked': '锁屏或无桌面会话，已跳过',
   'settings.visual.result.pushed': '已回传至后端',
   'settings.visual.result.failed': '截屏或回传失败',
