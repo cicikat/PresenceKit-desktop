@@ -15,7 +15,6 @@ mod actions;
 mod computer_use;
 mod device_file_agent;
 mod client_config;
-mod diary_sync;
 mod design_satellite;
 mod ui_prefs;
 mod ws_bridge;
@@ -195,6 +194,7 @@ pub fn run() {
             device_file_agent::device_file_grant,
             device_file_agent::device_file_unrestricted,
             device_file_agent::device_file_default_write,
+            device_file_agent::device_file_grant_note,
             device_file_agent::device_file_undo_local,
             device_file_agent::device_file_undo_task,
             device_file_agent::device_file_clear,
@@ -232,10 +232,6 @@ pub fn run() {
             client_config::test_backend_auth,
             client_config::verify_saved_token,
             client_config::save_client_config,
-            diary_sync::get_diary_sync_status,
-            diary_sync::set_diary_directory,
-            diary_sync::clear_diary_directory,
-            diary_sync::sync_diary,
             commands::session::get_visual_perception_settings,
             commands::session::update_visual_perception_settings,
             ui_prefs::load_ui_prefs,

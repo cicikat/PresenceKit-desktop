@@ -1,7 +1,7 @@
 import { useDialogFocus } from '../../../../shared/ui/useDialogFocus';
 import { OtherIcon } from '../../../../shared/ui/OtherIcon';
 import { OtherEntries } from '../OtherEntries';
-import { CurrentCharacterAvatar, ReasoningDisplaySettings, CurrentCharacterStatus, ActivityAppearanceSettings, ChatColorPage, CallSettingsPage, Live2DSettingsSection, CoplaySettingsPage, ConnectionSettingsPage, DiarySyncSettingsPage, DesktopTtsSettingsPage, ComputerUseSettingsPage, DeviceFileAgentSettings, VisualPerceptionSettingsPage, PeriodDateSettings, DesignModSettings, VaultSettingsPage, preloadPreferenceTab } from './deferredPages';
+import { CurrentCharacterAvatar, ReasoningDisplaySettings, CurrentCharacterStatus, ActivityAppearanceSettings, ChatColorPage, CallSettingsPage, Live2DSettingsSection, CoplaySettingsPage, ConnectionSettingsPage, DesktopTtsSettingsPage, ComputerUseSettingsPage, DeviceFileAgentSettings, VisualPerceptionSettingsPage, PeriodDateSettings, DesignModSettings, VaultSettingsPage, preloadPreferenceTab } from './deferredPages';
 import { LoadingSurface } from '../../../../shared/window/LoadingSurface';
 import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { invoke } from '@tauri-apps/api/core';
@@ -149,7 +149,6 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                 <div style={{ height: 1, background: 'var(--paper-edge)' }} />
                 <ConnectionSettingsPage />
                 <div style={{ height: 1, background: 'var(--paper-edge)' }} />
-                <DiarySyncSettingsPage />
               </>
             ) : tab === 'local' ? (
               <>

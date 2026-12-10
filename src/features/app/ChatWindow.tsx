@@ -9,7 +9,6 @@ import { invoke } from '@tauri-apps/api/core';
 import { StateEngine } from '../../shared/state/store';
 import { ToolStatusOverlayController, type ToolStatusOverlayState } from '../../shared/state/toolStatusOverlay';
 import { wsClient } from '../../shared/api/ws';
-import { getDiarySyncStatus, syncDiary } from '../../shared/api/diary-sync';
 import { controlComputerUse } from '../../shared/api/computer-use';
 import { AgentSessionIndicator } from '../../shared/computer-use/AgentSessionIndicator';
 import { getActiveCharacterInfo, subscribeActiveCharacter, updateActiveCharacterFromAssets } from '../../shared/activeCharacter';
@@ -192,31 +191,6 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
     };
   }, [toolStatusController]);
 
-  useEffect(() => {
-    let running = false;
-    const runDiarySync = async () => {
-      if (running) return;
-      running = true;
-      try {
-        const status = await getDiarySyncStatus();
-        if (status.configured) await syncDiary();
-      } catch {
-        // Diary sync is optional and must never block chat or surface a
-        // background network error as a chat/auth failure.
-      } finally {
-        running = false;
-      }
-    };
-    void runDiarySync();
-    const unsubscribeWs = wsClient.on('state', state => {
-      if (state === 'connected') void runDiarySync();
-    });
-    const timer = window.setInterval(() => void runDiarySync(), 15 * 60 * 1000);
-    return () => {
-      unsubscribeWs();
-      window.clearInterval(timer);
-    };
-  }, []);
 
   useEffect(() => {
     if (!navigation.prefsOpen) return;

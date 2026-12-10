@@ -1,5 +1,5 @@
 use super::*;
-use crate::client_config::{ClientConfig, DiarySyncConfig, SensorConfig};
+use crate::client_config::{ClientConfig, SensorConfig};
 use reqwest::header::AUTHORIZATION;
 
 fn test_config() -> ClientConfig {
@@ -9,7 +9,6 @@ fn test_config() -> ClientConfig {
         admin_token: "secret-value".to_string(),
         sensor_config: SensorConfig::default(),
         visual_perception_config: VisualPerceptionConfig::default(),
-        diary_sync: DiarySyncConfig::default(),
     }
 }
 

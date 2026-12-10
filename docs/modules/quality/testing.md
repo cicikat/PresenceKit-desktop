@@ -35,7 +35,7 @@ cargo check
 
 现有 Vitest 测试主要覆盖：
 
-- HTTP / WebSocket 辅助层：错误解析、状态响应归一化、增量文本解析、action 参数、diary sync、activity API；
+- HTTP / WebSocket 辅助层：错误解析、状态响应归一化、增量文本解析、action 参数、activity API；
 - 聊天与窗口状态：聊天 correlation、角色模型路由、偏好信息架构；
 - Dream：关闭过渡、group dream 路由、回合恢复、回放选择；
 - UI / 状态基础设施：i18n、布局 loader、tool status overlay、Live2D motion adapter、语音播放队列。

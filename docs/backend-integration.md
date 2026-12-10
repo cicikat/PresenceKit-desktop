@@ -950,20 +950,18 @@ Dream entry 被后端一次性消费。
 ## P0–P2 设置接口（2026-07-13）
 
 新增 persona 接口：GET/PUT /settings/model-routing、GET/POST /settings/tts-desktop、POST /tts/synthesize；均经 Tauri command 调用。管理端另有 /model-presets/bootstrap 和 /settings/feature-flags。完整权限与降级边界以后端 feature-control 文档为准（见上文 Brief 242 节链接）；原 settings-control-audit.md 已随 2026-12-02 删除审计移出当前树。
-## Brief 171: local Obsidian diary sync
+## 本地文件 Agent IPC（device_file_agent）
 
-The desktop client keeps the selected diary directory and its local manifest in
-untracked `config/client.local.json`. The Rust Tauri command scans nested
-directories for exact `YYYY-MM-DD.md` filenames, skips symlinks and hidden
-content, hashes UTF-8 text locally, and sends only bounded changed entries to
-`POST /integrations/diary/sync` with the desktop token. It never sends the
-selected filesystem path. Deletes become server-side tombstones; local files
-are never modified or removed.
-
-`get_diary_sync_status`, `set_diary_directory`, `clear_diary_directory`, and
-`sync_diary` are the only client IPC surface for this feature. HTTP uses the
-existing Rust `reqwest` no-proxy client. `SubDiary` remains the read-only
-character-inner-diary view; sync is exposed separately in Preferences.
+设置页「本地文件 Agent」的 Tauri command 面：`device_file_status`、
+`device_file_mode`、`device_file_pick`、`device_file_grant`（逐 grant 写开关 /
+撤销）、`device_file_unrestricted`、`device_file_default_write`（全局默认写
+开关，落盘于本地 grants.json 的 settings，默认开）、`device_file_grant_note`
+（编辑 grant 备注）、`device_file_undo_local`、`device_file_undo_task`、
+`device_file_clear`。grant 备注（`note`，最长 200 字）随 poll 载荷的
+`grants[]` 上报后端，角色侧授权列表据此知道每个地址对应什么；旧版
+grants.json 无此字段时按空备注加载。授权按当前连接 binding 过滤，连接
+变更时启动与轮询会把既有 grant 的 binding 迁移到当前连接，授权不会因
+换后端 / 换 token 丢失。
 
 ## Runtime diagnostics and window ownership (Brief 60)
 
@@ -1156,11 +1154,6 @@ Room reads existing get_desktop_tts and get_tts_auto_play together. Audio owns s
 when enabled and video_call are both true; otherwise the existing text VN presenter owns them.
 Existing local and Tauri desktop-tts-settings / tts-auto-play-settings events refresh both reads.
 No new backend or IPC contract, payload, permission, persistence or mobile behavior.
-
-## 288 日记归属
-
-选目录时固定 charId；本地 DiarySyncConfig 保留该归属，所有同步批次使用同一个 char_id query。切换角色不重认领目录，重新绑定时重置同步 manifest。旧无归属目录需重新选择才可同步；后端镜像和注入按角色隔离。状态返回 charId，设置页显示绑定角色；本机目录路径不上传。用户凭据和目录配置仍是客户端基础设施。手机没有这条 Obsidian 同步链。Rust 日记单测、IPC 合同及 TypeScript 验证通过；真实 Tauri 同步未运行。
-
 
 ## 主窗口标题栏图钉（2026-10-13，partial）
 

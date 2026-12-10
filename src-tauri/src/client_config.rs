@@ -27,29 +27,6 @@ pub struct SensorConfig {
     pub sensor_version: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct DiaryManifestEntry {
-    pub sha256: String,
-    #[serde(default)]
-    pub revision: i64,
-    #[serde(default)]
-    pub mtime: i64,
-    #[serde(default)]
-    pub deleted: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct DiarySyncConfig {
-    #[serde(default)]
-    pub char_id: Option<String>,
-    #[serde(default)]
-    pub obsidian_path: Option<String>,
-    #[serde(default)]
-    pub manifest: BTreeMap<String, DiaryManifestEntry>,
-    #[serde(default)]
-    pub last_sync_at: Option<f64>,
-}
-
 impl Default for SensorConfig {
     fn default() -> Self {
         Self {
@@ -69,7 +46,6 @@ pub struct ClientConfig {
     pub admin_token: String,
     pub sensor_config: SensorConfig,
     pub visual_perception_config: crate::sensor::visual::VisualPerceptionConfig,
-    pub diary_sync: DiarySyncConfig,
 }
 
 impl Default for ClientConfig {
@@ -83,7 +59,6 @@ impl Default for ClientConfig {
                 .unwrap_or_else(|_| DEFAULT_ADMIN_TOKEN_PLACEHOLDER.to_string()),
             sensor_config: SensorConfig::default(),
             visual_perception_config: crate::sensor::visual::VisualPerceptionConfig::default(),
-            diary_sync: DiarySyncConfig::default(),
         }
     }
 }
@@ -101,8 +76,6 @@ struct PartialClientConfig {
     sensor_config: Option<PartialSensorConfig>,
     #[serde(default, alias = "visual_perception_config")]
     visual_perception_config: Option<PartialVisualPerceptionConfig>,
-    #[serde(default, alias = "diary_sync")]
-    diary_sync: Option<DiarySyncConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -175,9 +148,6 @@ fn apply_partial(cfg: &mut ClientConfig, partial: PartialClientConfig) {
     }
     if let Some(v) = partial.admin_token {
         cfg.admin_token = v;
-    }
-    if let Some(v) = partial.diary_sync {
-        cfg.diary_sync = v;
     }
     if let Some(sensor) = partial.sensor_config {
         if let Some(v) = sensor.enabled {
@@ -677,7 +647,6 @@ mod save_config_tests {
                 enabled: Some(true),
                 sample_interval_seconds: Some(0),
             }),
-            diary_sync: None,
         });
         assert!(!cfg.visual_perception_config.enabled);
         assert_eq!(cfg.visual_perception_config.sample_interval_seconds, 300);

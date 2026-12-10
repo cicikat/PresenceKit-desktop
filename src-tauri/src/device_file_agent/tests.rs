@@ -262,6 +262,7 @@ fn fixture() -> (tempfile::TempDir, Grant) {
         write: true,
         alias: "demo".into(),
         binding: "test".into(),
+        note: String::new(),
     };
     (tmp, grant)
 }

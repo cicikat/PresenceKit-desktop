@@ -8,6 +8,7 @@ export function DeviceFileAgentSettings() {
   const [status, setStatus] = useState<FileAgentStatus>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -93,6 +94,22 @@ export function DeviceFileAgentSettings() {
           </label>
           <button style={prefActionButtonStyle} disabled={busy}
             onClick={() => void run(() => deviceFileAgent.grant(grant.id, null))}>{t('localFiles.remove')}</button>
+          <input type="text" maxLength={200} style={{ flex: '1 1 160px', minWidth: 120 }}
+            aria-label={t('localFiles.notePlaceholder')} placeholder={t('localFiles.notePlaceholder')}
+            value={noteDrafts[grant.id] ?? grant.note} disabled={busy}
+            onChange={event => {
+              const value = event.target.value;
+              setNoteDrafts(drafts => ({ ...drafts, [grant.id]: value }));
+            }}
+            onBlur={event => {
+              const value = event.target.value.trim();
+              setNoteDrafts(drafts => {
+                const next = { ...drafts };
+                delete next[grant.id];
+                return next;
+              });
+              if (value !== grant.note) void run(() => deviceFileAgent.grantNote(grant.id, value));
+            }} />
         </div>
       ))}
       {status?.action?.[1] && <span role="status">{status.action[1]}</span>}

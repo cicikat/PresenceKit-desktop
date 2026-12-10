@@ -58,7 +58,7 @@ The left ribbon is the main map of the app. Preferences (gear) and Help sit at t
 
 Tabs: General, Interface, Character & chat, Pet & interaction, Advanced.
 
-- Connection URL and desktop token, language, diary sync, and **local screenshot consent** (the backend may request a capture; this client still needs an independent on-device yes).
+- Connection URL and desktop token, language, and **local screenshot consent** (the backend may request a capture; this client still needs an independent on-device yes).
 - Day/night themes, layouts, fonts, chat / Dream color live previews, local HER/YOU avatars, and the current character avatar crop.
 - Separate 3D and Live2D model pickers, TTS playback, call, and coplay controls.
 - Open the backend **admin panel** from the host menu for model routing, worldbooks, tools, browser tasks, and life-record settings. Those are not edited in this client's preference form.

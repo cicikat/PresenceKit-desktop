@@ -27,9 +27,6 @@ export const CoplaySettingsPage = deferredCoplaySettingsPage.Component;
 const deferredConnectionSettingsPage = deferredComponent(() => import('../ConnectionSettingsPage').then(m => ({ default: m.ConnectionSettingsPage })));
 const loadConnectionSettingsPage = deferredConnectionSettingsPage.preload;
 export const ConnectionSettingsPage = deferredConnectionSettingsPage.Component;
-const deferredDiarySyncSettingsPage = deferredComponent(() => import('../DiarySyncSettingsPage').then(m => ({ default: m.DiarySyncSettingsPage })));
-const loadDiarySyncSettingsPage = deferredDiarySyncSettingsPage.preload;
-export const DiarySyncSettingsPage = deferredDiarySyncSettingsPage.Component;
 const deferredDesktopTtsSettingsPage = deferredComponent(() => import('../DesktopTtsSettingsPage').then(m => ({ default: m.DesktopTtsSettingsPage })));
 const loadDesktopTtsSettingsPage = deferredDesktopTtsSettingsPage.preload;
 export const DesktopTtsSettingsPage = deferredDesktopTtsSettingsPage.Component;
@@ -53,7 +50,7 @@ const loadDesignModSettings = deferredDesignModSettings.preload;
 export const DesignModSettings = deferredDesignModSettings.Component;
 
 const pages = {
-  general: [loadConnectionSettingsPage, loadDiarySyncSettingsPage],
+  general: [loadConnectionSettingsPage],
   local: [loadVisualPerceptionSettingsPage, loadComputerUseSettingsPage, loadDeviceFileAgentSettings, loadVaultSettingsPage],
   interface: [loadChatColorPage, loadActivityAppearanceSettings, loadDesignModSettings],
   characterChat: [loadCurrentCharacterAvatar, loadCurrentCharacterStatus, loadReasoningDisplaySettings, loadPeriodDateSettings],

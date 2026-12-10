@@ -31,6 +31,8 @@ struct Grant {
     binding: String,
     #[serde(default)]
     unrestricted: bool,
+    #[serde(default)]
+    note: String,
 }
 
 fn default_write_fallback() -> bool {
@@ -466,7 +468,7 @@ impl Runtime {
             .grants
             .iter()
             .filter(|g| g.binding == self.binding)
-            .map(|g| json!({"id":g.id,"alias":g.alias,"write":g.write}))
+            .map(|g| json!({"id":g.id,"alias":g.alias,"write":g.write,"note":g.note}))
             .collect();
         let recent: Vec<_> = self
             .records
@@ -582,6 +584,7 @@ pub async fn device_file_pick(
             alias,
             binding,
             unrestricted: false,
+            note: String::new(),
         });
         r.persist_settings(settings)
     })
@@ -607,13 +610,14 @@ pub fn device_file_unrestricted(
             // its workspace id (only the revision moves, like
             // device_file_grant); recreating the grant churned the id and
             // made the toggle look like it never stuck.
-            let (id, identity, root) = match &settings.unrestricted {
+            let (id, identity, root, note) = match &settings.unrestricted {
                 Some(existing) => (
                     existing.id.clone(),
                     existing.identity.clone(),
                     existing.root.clone(),
+                    existing.note.clone(),
                 ),
-                None => (new_id()?, files::unrestricted_identity(&home)?, home),
+                None => (new_id()?, files::unrestricted_identity(&home)?, home, String::new()),
             };
             Some(Grant {
                 id,
@@ -625,6 +629,7 @@ pub fn device_file_unrestricted(
                 alias: "All local files".into(),
                 binding,
                 unrestricted: true,
+                note,
             })
         } else {
             None
@@ -665,6 +670,37 @@ pub fn device_file_grant(
             settings.grants[index].revision = new_id()?;
         } else {
             settings.grants.remove(index);
+        }
+        r.persist_settings(settings)
+    })
+}
+
+#[tauri::command]
+pub fn device_file_grant_note(
+    window: WebviewWindow,
+    id: String,
+    note: String,
+) -> Result<(), FileError> {
+    main_window(&window)?;
+    access(window.app_handle(), |r| {
+        let mut settings = r.settings.clone();
+        let note: String = note.trim().chars().take(200).collect();
+        if let Some(grant) = settings
+            .grants
+            .iter_mut()
+            .find(|g| g.id == id && g.binding == r.binding)
+        {
+            grant.note = note;
+            grant.revision = new_id()?;
+        } else if let Some(grant) = settings
+            .unrestricted
+            .as_mut()
+            .filter(|g| g.id == id && g.binding == r.binding)
+        {
+            grant.note = note;
+            grant.revision = new_id()?;
+        } else {
+            return Err("grant_changed");
         }
         r.persist_settings(settings)
     })
@@ -819,7 +855,7 @@ pub fn start(app: AppHandle) {
                 }
                 let grants: Vec<_> = r.settings.grants.iter().chain(r.settings.unrestricted.iter())
                     .filter(|g| g.binding == binding)
-                    .map(|g| json!({"workspace_id":g.id,"revision":g.revision,"alias":g.alias,"write":g.write}))
+                    .map(|g| json!({"workspace_id":g.id,"revision":g.revision,"alias":g.alias,"write":g.write,"note":g.note}))
                     .collect();
                 if r.browser.as_ref().is_some_and(|b| {
                     r.settings.state != Mode::Enabled || r.grant(&b.reference).is_none()
