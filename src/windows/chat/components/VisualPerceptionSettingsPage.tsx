@@ -41,11 +41,11 @@ export function VisualPerceptionSettingsPage() {
 
   useEffect(() => { refresh(); }, []);
 
-  const save = async (enabled: boolean, nextMinutes: number, onDemandEnabled = settings?.onDemandEnabled) => {
+  const save = async (enabled: boolean, nextMinutes: number, onDemandEnabled = settings?.onDemandEnabled, cameraOnDemandEnabled = settings?.cameraOnDemandEnabled) => {
     const clamped = Math.max(1, Math.min(60, Math.round(nextMinutes)));
     setSaving(true);
     try {
-      const value = await updateVisualPerceptionSettings(enabled, clamped * 60, onDemandEnabled);
+      const value = await updateVisualPerceptionSettings(enabled, clamped * 60, onDemandEnabled, cameraOnDemandEnabled);
       setSettings(value);
       setMinutes(clamped);
       setError(null);
@@ -96,6 +96,23 @@ export function VisualPerceptionSettingsPage() {
           style={{ width: 42, height: 22, flexShrink: 0, borderRadius: 11, border: 'none', cursor: saving ? 'wait' : 'pointer', background: settings.onDemandEnabled ? 'var(--accent)' : 'var(--paper-edge)', padding: 2 }}
         >
           <span style={{ display: 'block', width: 18, height: 18, borderRadius: '50%', background: 'white', transform: `translateX(${settings.onDemandEnabled ? 20 : 0}px)`, transition: 'transform .2s' }} />
+        </button>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div>
+          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>{t('settings.visual.cameraOnDemand')}</div>
+          <div className="mono" style={{ marginTop: 2, fontSize: 9.5, letterSpacing: 0.7, color: 'var(--ink-3)' }}>{t('settings.visual.cameraOnDemandHint')}</div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!!settings.cameraOnDemandEnabled}
+          disabled={saving}
+          onClick={() => void save(settings.enabled, minutes, settings.onDemandEnabled, !settings.cameraOnDemandEnabled)}
+          aria-label={t('settings.visual.cameraOnDemand')}
+          style={{ width: 42, height: 22, flexShrink: 0, borderRadius: 11, border: 'none', cursor: saving ? 'wait' : 'pointer', background: settings.cameraOnDemandEnabled ? 'var(--accent)' : 'var(--paper-edge)', padding: 2 }}
+        >
+          <span style={{ display: 'block', width: 18, height: 18, borderRadius: '50%', background: 'white', transform: `translateX(${settings.cameraOnDemandEnabled ? 20 : 0}px)`, transition: 'transform .2s' }} />
         </button>
       </div>
       <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, opacity: settings.enabled ? 1 : 0.55 }}>

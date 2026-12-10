@@ -27,6 +27,8 @@ pub struct VisualPerceptionConfig {
     pub enabled: bool,
     #[serde(default)]
     pub on_demand_enabled: bool,
+    #[serde(default)]
+    pub camera_on_demand_enabled: bool,
     pub sample_interval_seconds: u64,
 }
 
@@ -35,6 +37,7 @@ impl Default for VisualPerceptionConfig {
         Self {
             enabled: false,
             on_demand_enabled: false,
+            camera_on_demand_enabled: false,
             sample_interval_seconds: DEFAULT_SAMPLE_INTERVAL_SECONDS,
         }
     }
@@ -48,7 +51,7 @@ impl VisualPerceptionConfig {
                 MIN_SAMPLE_INTERVAL_SECONDS, MAX_SAMPLE_INTERVAL_SECONDS
             ));
         }
-        Ok(Self { enabled, sample_interval_seconds, on_demand_enabled: false })
+        Ok(Self { enabled, sample_interval_seconds, on_demand_enabled: false, camera_on_demand_enabled: false })
     }
 }
 
@@ -77,6 +80,7 @@ impl Default for VisualPerceptionStatus {
 pub struct VisualPerceptionSettings {
     pub enabled: bool,
     pub on_demand_enabled: bool,
+    pub camera_on_demand_enabled: bool,
     pub sample_interval_seconds: u64,
     pub status: VisualPerceptionStatus,
 }
@@ -84,6 +88,7 @@ pub struct VisualPerceptionSettings {
 pub struct VisualRuntime {
     enabled: AtomicBool,
     on_demand_enabled: AtomicBool,
+    camera_on_demand_enabled: AtomicBool,
     consent_revision: AtomicU64,
     sample_interval_seconds: AtomicU64,
     status: Mutex<VisualPerceptionStatus>,
@@ -98,6 +103,7 @@ impl VisualRuntime {
         Self {
             enabled: AtomicBool::new(config.enabled),
             on_demand_enabled: AtomicBool::new(config.on_demand_enabled),
+            camera_on_demand_enabled: AtomicBool::new(config.camera_on_demand_enabled),
             consent_revision: AtomicU64::new(0),
             sample_interval_seconds: AtomicU64::new(config.sample_interval_seconds),
             status: Mutex::new(VisualPerceptionStatus::default()),
@@ -109,6 +115,7 @@ impl VisualRuntime {
         if self.on_demand_enabled.swap(config.on_demand_enabled, Ordering::SeqCst) != config.on_demand_enabled {
             self.consent_revision.fetch_add(1, Ordering::SeqCst);
         }
+        self.camera_on_demand_enabled.store(config.camera_on_demand_enabled, Ordering::SeqCst);
         self.sample_interval_seconds
             .store(config.sample_interval_seconds, Ordering::SeqCst);
         if !config.enabled {
@@ -120,6 +127,7 @@ impl VisualRuntime {
         VisualPerceptionConfig {
             enabled: self.enabled.load(Ordering::SeqCst),
             on_demand_enabled: self.on_demand_enabled.load(Ordering::SeqCst),
+            camera_on_demand_enabled: self.camera_on_demand_enabled.load(Ordering::SeqCst),
             sample_interval_seconds: self.sample_interval_seconds.load(Ordering::SeqCst),
         }
     }
@@ -130,6 +138,7 @@ impl VisualRuntime {
         VisualPerceptionSettings {
             enabled: config.enabled,
             on_demand_enabled: config.on_demand_enabled,
+            camera_on_demand_enabled: config.camera_on_demand_enabled,
             sample_interval_seconds: config.sample_interval_seconds,
             status,
         }

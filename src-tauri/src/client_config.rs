@@ -123,6 +123,8 @@ struct PartialSensorConfig {
 struct PartialVisualPerceptionConfig {
     #[serde(default, alias = "on_demand_enabled")]
     on_demand_enabled: Option<bool>,
+    #[serde(default, alias = "camera_on_demand_enabled")]
+    camera_on_demand_enabled: Option<bool>,
     #[serde(default)]
     enabled: Option<bool>,
     #[serde(default, alias = "sample_interval_seconds")]
@@ -205,6 +207,7 @@ fn apply_partial(cfg: &mut ClientConfig, partial: PartialClientConfig) {
         ) {
             Ok(mut validated) => {
                 validated.on_demand_enabled = visual.on_demand_enabled.unwrap_or(next.on_demand_enabled);
+                validated.camera_on_demand_enabled = visual.camera_on_demand_enabled.unwrap_or(next.camera_on_demand_enabled);
                 cfg.visual_perception_config = validated;
             },
             Err(error) => eprintln!("[client_config] 忽略无效 visualPerceptionConfig: {error}"),
@@ -569,6 +572,7 @@ pub fn save_visual_perception_config(
         serde_json::json!({
             "enabled": visual.enabled,
             "onDemandEnabled": visual.on_demand_enabled,
+            "cameraOnDemandEnabled": visual.camera_on_demand_enabled,
             "sampleIntervalSeconds": visual.sample_interval_seconds,
         }),
     );

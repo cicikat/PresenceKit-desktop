@@ -20,6 +20,7 @@ export interface VisualPerceptionStatus {
 export interface VisualPerceptionSettings {
   enabled: boolean;
   onDemandEnabled: boolean;
+  cameraOnDemandEnabled: boolean;
   sampleIntervalSeconds: number;
   status: VisualPerceptionStatus;
 }
@@ -32,6 +33,7 @@ export function updateVisualPerceptionSettings(
   enabled: boolean,
   sampleIntervalSeconds: number,
   onDemandEnabled?: boolean,
+  cameraOnDemandEnabled?: boolean,
 ): Promise<VisualPerceptionSettings> {
-  return invoke('update_visual_perception_settings', { enabled, sampleIntervalSeconds, onDemandEnabled });
+  return invoke('update_visual_perception_settings', { enabled, sampleIntervalSeconds, onDemandEnabled, cameraOnDemandEnabled });
 }

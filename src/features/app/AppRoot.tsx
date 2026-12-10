@@ -10,11 +10,15 @@ import { isCredentialRequestExpired, isCredentialRequestPending } from "../../sh
 import { CredentialRequestDialog } from "../../windows/chat/components/CredentialRequestDialog";
 import { ChatWindow } from "./ChatWindow";
 import { LoadingSurface } from "../../shared/window/LoadingSurface";
+import { useCameraToolPoller } from "../../windows/room/useCameraToolPoller";
+import { t } from "../../shared/i18n";
 
 const RoomWindow = lazy(() => import("../../windows/room").then(module => ({ default: module.RoomWindow })));
 
 export function AppRoot() {
   const [activeWindow, setActiveWindow] = React.useState<"chat" | "room">("chat");
+  // 通话房间打开时由房间自己的 poller 领请求，常驻 poller 让行，避免抢同一台摄像头。
+  const { capturing: cameraCapturing } = useCameraToolPoller(activeWindow === "room");
   const [acceptedInviteId, setAcceptedInviteId] = React.useState<string | null>(null);
   const [credentialRequest, setCredentialRequest] = React.useState<CredentialRequestPayload | null>(null);
   const closeRoom = () => {
@@ -57,6 +61,11 @@ export function AppRoot() {
           request={credentialRequest}
           onClose={() => setCredentialRequest(null)}
         />
+      )}
+      {cameraCapturing && (
+        <div style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 120, padding: '6px 12px', borderRadius: 999, background: 'var(--accent)', color: '#fff', fontSize: 12 }}>
+          {t('room.call.camera.toolCapturing')}
+        </div>
       )}
       <ChatWindow
         onRoomOpen={() => { setAcceptedInviteId(null); setActiveWindow("room"); }}
