@@ -51,7 +51,6 @@ const FILE_CEILINGS = new Map([
   ['src/shared/i18n/locales/zh-CN.ts', 698],
   ['src/windows/activity/components/ChessPage.tsx', 681],
   ['src-tauri/src/sensor/visual.rs', 632],
-  ['src-tauri/src/diary_sync.rs', 620],
   ['src/shared/pet/ParticleCanvas.tsx', 614],
 ]);
 

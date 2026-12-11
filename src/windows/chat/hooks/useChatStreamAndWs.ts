@@ -1,6 +1,6 @@
 // Segment timers, scroll pinning and the WS / streaming subscriptions// extracted from ChatPanel.tsx (Phase 2). Receives the panel scope via ctx;// see ChatPanel for the call site. Internal logic is verbatim.
 import { useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { newId, normalizeForDedup, pruneStalePendingSegments, splitReply, MAX_PARKED_REALITY_MESSAGES, MAX_WS_MSG_ID_MAPPINGS, type ChatMsg, type FallbackRecord, type ParkedRealityMessage, type RealityChannelMessage } from '../chatPanelUtils';
+import { newId, normalizeForDedup, segmentDedupInfo, pruneStalePendingSegments, splitReply, MAX_PARKED_REALITY_MESSAGES, MAX_WS_MSG_ID_MAPPINGS, type ChatMsg, type FallbackRecord, type ParkedRealityMessage, type RealityChannelMessage } from '../chatPanelUtils';
 import { MOOD_HUE, MOOD_LABEL_EN } from '../../../shared/ui/UIKit';
 import { normalizeChatArtifacts } from '../../../shared/api/chatArtifacts';
 import { getClientConfig } from '../../../shared/api/config';
@@ -10,7 +10,7 @@ import { getActiveCharacterInfo, getActiveCharacterName } from '../../../shared/
 import { isSingleRealityMessage, isSingleRealityStream } from '../../../shared/api/realityMessageScope';
 import { publishPetSnapshot } from '../../../shared/pet/bridge';
 import { ChatArtifactPayload, StickerPayload } from '../../../shared/api/types';
-import { findRenderedFallback, hasRegisteredMessage, pruneRenderedFallbacks, setBoundedMapEntry } from '../correlation';
+import { dropDuplicateWsMessage, findRenderedFallback, pruneRenderedFallbacks, setBoundedMapEntry } from '../correlation';
 import { matchesHistoryReplay } from '../httpReplyIdentity';
 import { pendingChatIds, requestForCanonicalReply, safeChatPrefix } from '../chatReconciliation';
 import { insertLiveMessage, SegmentRenderQueue } from '../liveMessageOrdering';
@@ -42,17 +42,10 @@ const scheduleAssistantSegments = useCallback((fullText: string, wsMsgId?: strin
   const textParts = splitReply(fullText);
   if (textParts.length === 0 && !sticker && !artifacts?.length) return;
   const parts = textParts.length > 0 ? textParts : [''];
-  const dedupContent = fullText || sticker?.data_url || artifacts?.[0]?.id || '';
-  const contentHashRaw = dedupContent.slice(0, 32).replace(/\s+/g, ' ');
-  const contentHashNormalized = normalizeForDedup(dedupContent);
-  const appendSource = wsMsgId ? 'ws' : 'fallback';
+  const { contentHashRaw, contentHashNormalized, appendSource } =
+    segmentDedupInfo(fullText, sticker?.data_url, artifacts?.[0]?.id, wsMsgId);
 
-  // Guard: if this wsMsgId was already processed (e.g. double channel_message), drop it.
-  if (wsMsgId && hasRegisteredMessage(ctx.wsMsgIdToLocalIdsRef.current, wsMsgId)) {
-    ctx.pendingSegmentsByMsgIdRef.current.delete(wsMsgId);
-    console.warn('[chat] BUG-duplicate-scheduleAssistantSegments | msg_id:', wsMsgId, '| already processed — skipping to prevent double-render');
-    return;
-  }
+  if (dropDuplicateWsMessage(ctx.wsMsgIdToLocalIdsRef.current, ctx.pendingSegmentsByMsgIdRef.current, wsMsgId)) return;
 
   console.log('[chat] scheduleAssistantSegments | appendSource:', appendSource, '| msg_id:', wsMsgId ?? '(none)', '| partsCount:', textParts.length, '| contentHash:', contentHashRaw, '| normalizedHash:', contentHashNormalized, '| pendingWake:', ctx.replyFallbacks.has('wake'), '| pendingSend:', ctx.replyFallbacks.has('send'), '| timestamp:', Date.now());
   publishPetSnapshot({ thinking: false });

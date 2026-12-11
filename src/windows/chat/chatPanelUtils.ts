@@ -69,6 +69,21 @@ export function normalizeForDedup(text: string): string {
     .toLowerCase();
 }
 
+// Dedup identity for one assistant reply arriving via WS or HTTP fallback.
+export function segmentDedupInfo(
+  fullText: string,
+  stickerDataUrl: string | undefined,
+  firstArtifactId: string | undefined,
+  wsMsgId: string | undefined,
+): { contentHashRaw: string; contentHashNormalized: string; appendSource: 'ws' | 'fallback' } {
+  const dedupContent = fullText || stickerDataUrl || firstArtifactId || '';
+  return {
+    contentHashRaw: dedupContent.slice(0, 32).replace(/\s+/g, ' '),
+    contentHashNormalized: normalizeForDedup(dedupContent),
+    appendSource: wsMsgId ? 'ws' : 'fallback',
+  };
+}
+
 // ── 日期工具 ────────────────────────────────────────────────────────────────
 
 export function todayStr() {
