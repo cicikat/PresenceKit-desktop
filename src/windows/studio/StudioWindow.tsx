@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addStudioItem, deleteStudioItem, deleteStudioSpace, getStudioSpace,
   isStudioRevisionConflict, listStudioSpaces, loadStudioLibrary, loadStudioSelfItem, updateStudioItem,
-  type NewStudioItem, type StudioItem, type StudioLibrary, type StudioSpace,
+  type NewStudioItem, type StudioItem, type StudioLibrary, type StudioSpace, type StudioSelfItemContent,
 } from '../../shared/api/studio';
 import { getActiveCharacterInfo } from '../../shared/activeCharacter';
 import { getUIPref, setUIPref } from '../../shared/uiPreferences';
@@ -50,6 +50,7 @@ async function openDiaryDetail(date: string): Promise<void> {
 export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, onToggleNav }: { onAskBuild: () => void; navOpen: boolean; onToggleNav: () => void }) {
   const { t } = useI18n();
   const active = useViewActive();
+  const charId=getActiveCharacterInfo().id;
   const loadedAt = useRef<number | null>(null);
   const reloadInFlight = useRef<Promise<void> | null>(null);
   const libraryInFlight = useRef<Promise<void> | null>(null);
@@ -69,7 +70,10 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
   const [library, setLibrary] = useState<StudioLibrary | null>(null);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryFailed, setLibraryFailed] = useState(false);
-  const [selfViewer, setSelfViewer] = useState<{ path: string; content: string } | null>(null);
+  const [selfViewer, setSelfViewer] = useState<StudioSelfItemContent | null>(null);
+  const [selfBusy,setSelfBusy]=useState(false);
+  const selfSeq=useRef(0);
+  useEffect(()=>{ ++selfSeq.current; setSelfBusy(false); setSelfViewer(null); },[charId]);
   const noticeTimer = useRef<number | undefined>(undefined);
 
   const flashNotice = useCallback((message: string) => {
@@ -258,13 +262,27 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
   }, [selectedId, loadDetail, flashNotice, t]);
 
   const viewSelfItem = useCallback(async (path: string) => {
+    const seq=++selfSeq.current,scope=getActiveCharacterInfo().id; setSelfBusy(false);
     try {
       const content = await loadStudioSelfItem(path);
-      setSelfViewer({ path: content.path, content: content.content });
+      if (seq===selfSeq.current && scope===getActiveCharacterInfo().id) setSelfViewer(content);
     } catch {
       flashNotice(t('v5.studio.error.generic'));
     }
   }, [flashNotice, t]);
+  const readMoreSelf=async()=>{
+    const prev=selfViewer,offset=prev?.next_offset;
+    if(!prev || !offset || !prev.truncated || selfBusy) return;
+    const seq=++selfSeq.current,scope=getActiveCharacterInfo().id;setSelfBusy(true);
+    try {
+      const page=await loadStudioSelfItem(prev.path,offset);
+      if(seq!==selfSeq.current || scope!==getActiveCharacterInfo().id) return;
+      if(page.path!==prev.path || page.revision!==prev.revision || !page.content || prev.content.length+page.content.length>2*1024*1024) throw Error('self_page_changed');
+      setSelfViewer({...page,content:prev.content+page.content});
+    }catch {if(seq===selfSeq.current) flashNotice(t('filePreview.readFailed'));}
+    finally {if(seq===selfSeq.current) setSelfBusy(false);}
+  };
+
 
   const currentSpace = spaces.find(space => space.id === selectedId) ?? null;
   const headBtn = {
@@ -414,7 +432,7 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
         <PickExistingModal onAdd={addItem} onClose={() => setPickOpen(false)} />
       )}
       {selfViewer && (
-        <div onClick={() => setSelfViewer(null)} style={{ position: 'fixed', inset: 0, zIndex: 180, background: 'rgba(23,29,26,0.45)', display: 'flex' }}>
+        <div onClick={() => {++selfSeq.current;setSelfViewer(null);}} style={{ position: 'fixed', inset: 0, zIndex: 180, background: 'rgba(23,29,26,0.45)', display: 'flex' }}>
           <div onClick={e => e.stopPropagation()} role="dialog" aria-label={selfViewer.path} style={{
             margin: 'auto', width: 'min(640px, 94vw)', maxHeight: '82vh', display: 'flex', flexDirection: 'column',
             background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--paper-edge)', borderRadius: 14,
@@ -422,11 +440,14 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--paper-edge)' }}>
               <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selfViewer.path}</span>
-              <button type="button" onClick={() => setSelfViewer(null)} style={{ padding: '5px 11px', borderRadius: 7, border: '1px solid var(--paper-edge)', background: 'var(--paper-2)', color: 'var(--ink)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>{t('v5.studio.selfItem.close')}</button>
+              <button type="button" onClick={() => {++selfSeq.current;setSelfViewer(null);}} style={{ padding: '5px 11px', borderRadius: 7, border: '1px solid var(--paper-edge)', background: 'var(--paper-2)', color: 'var(--ink)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>{t('v5.studio.selfItem.close')}</button>
             </div>
+            {selfViewer.truncated && <div role="status"><span>{t('v5.studio.file.truncatedNotice')}</span>
+              {selfViewer.next_offset!=null && <button type="button" disabled={selfBusy} onClick={()=>void readMoreSelf()}>{t('v5.studio.file.loadMore')}</button>}
+            </div>}
             {isProsePreviewFile(selfViewer.path) ? (
               <div style={{ padding: '16px 18px', overflowY: 'auto', fontSize: 13, lineHeight: 1.8, color: 'var(--ink)' }}>
-                <AssistantMarkdown variant="document" text={selfViewer.content} />
+                <AssistantMarkdown variant="document" disableLinks text={selfViewer.content} />
               </div>
             ) : (
               <pre style={{ margin: 0, padding: '16px 18px', overflowY: 'auto', fontSize: 12.5, lineHeight: 1.75, whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--ink-2)' }}>{selfViewer.content}</pre>

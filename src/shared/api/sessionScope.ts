@@ -22,7 +22,7 @@ export const realityCommands = new Set([
   'conversation_request', 'transcribe_audio', 'send_chat', 'get_chat_request', 'upload_document', 'desktop_wake',
   'load_today_moments', 'load_private_memories',
   'load_chat_log_dates', 'load_chat_log_day', 'load_turn_reasoning',
-  'download_chat_artifact', 'preview_chat_artifact', 'preview_chat_image',
+  'download_chat_artifact', 'preview_chat_artifact', 'read_chat_artifact_source', 'preview_chat_image',
   'get_video_call_state', 'observe_video_call_frame', 'poll_video_call_camera',
   'submit_video_call_camera_frame', 'close_video_call_camera',
   'respond_video_call_invite', 'hangup_video_call_invite',

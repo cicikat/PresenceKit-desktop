@@ -1,3 +1,4 @@
+import {getActiveCharacterInfo} from '../../../shared/activeCharacter';
 
 
 import { replyFromBubble, type ReplyQuote } from '../replyFocus';
@@ -7,11 +8,12 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 
 import { save } from '@tauri-apps/plugin-dialog';
 
-import { downloadChatArtifact, previewChatArtifact } from '../../../shared/api/chatArtifacts';
+import { downloadChatArtifact, readChatArtifactSource } from '../../../shared/api/chatArtifacts';
 
-import { injectPreviewZoom, loadChatAppearance } from '../../../shared/chatAppearance';
+import { loadChatAppearance } from '../../../shared/chatAppearance';
 import { useI18n } from '../../../shared/i18n';
 
+import {fileKind,textMode,type TextPreview} from '../../../shared/filePreview';
 import type { ChatArtifactPayload } from '../../../shared/api/types';
 import { normalizeChatDisplayText } from '../../../shared/chat/chatDisplay';
 
@@ -31,7 +33,9 @@ export function useChatDraftState({ t, messages }: Context) {
   const [preparing, setPreparing] = useState(false);
   const preparingRef = useRef(false);
   const [replyTarget, setReplyTarget] = useState<ReplyQuote | null>(null);
-  const [artifactPreview, setArtifactPreview] = useState<{ filename: string; kind: 'html' | 'markdown'; content: string } | null>(null);
+  const [artifactPreview, setArtifactPreview] = useState<TextPreview | null>(null);
+  const seq=useRef(0), role=getActiveCharacterInfo().id;
+  useEffect(()=>{++seq.current;setArtifactPreview(null);return ()=>{++seq.current;};},[role]);
   const [artifactNotice, setArtifactNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -81,17 +85,16 @@ export function useChatDraftState({ t, messages }: Context) {
   }, [t]);
 
   const onPreviewArtifact = useCallback(async (item: ChatArtifactPayload) => {
-    setArtifactNotice(null);
+    const n=++seq.current, owner=getActiveCharacterInfo().id;
+    setArtifactNotice(null); setArtifactPreview(null);
     try {
-      const content = await previewChatArtifact(item.id);
-      const isHtml = item.mime.toLowerCase().includes('html') || /\.(html?|svg)$/i.test(item.filename);
-      setArtifactPreview(
-        isHtml
-          ? { filename: item.filename, kind: 'html', content: injectPreviewZoom(content, loadChatAppearance().themeFontSize) }
-          : { filename: item.filename, kind: 'markdown', content },
-      );
+      const kind=fileKind(item);
+      if (!textMode(kind)) return;
+      const content = await readChatArtifactSource(item.id);
+      if (n!==seq.current || owner!==getActiveCharacterInfo().id) return;
+      setArtifactPreview({filename:item.filename,kind,content,themeFontSize:loadChatAppearance().themeFontSize});
     } catch {
-      setArtifactNotice(t('chat.artifacts.previewFailed'));
+      if (n===seq.current && owner===getActiveCharacterInfo().id) setArtifactNotice(t('chat.artifacts.previewFailed'));
     }
   }, [t]);
 

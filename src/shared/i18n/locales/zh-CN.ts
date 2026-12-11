@@ -1,5 +1,11 @@
 import { startupMessages } from '../startupMessages'; import { vaultMessages } from '../vaultMessages'; import { v5Messages } from '../v5Messages';
 export const zhCN = {
+  'filePreview.serverOld': '当前服务器不提供逐字节原件导出，请升级服务器。',
+  'filePreview.static': '仅静态预览。脚本和 3D 交互不运行。',
+  'filePreview.dependencies': '此预览未加载文件引用的外部资源。',
+  'filePreview.download': '此格式不支持内嵌预览，可下载原件。',
+  'filePreview.unavailable': '此空间文件暂无可用预览。',
+  'filePreview.readFailed': '未能加载下一段，可重试。',
   'chat.control.more': '更早的记录',
   'chat.control.stop': '停止生成',
   'chat.control.archive': '已删除的对话',

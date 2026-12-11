@@ -1,3 +1,4 @@
+import {readDescriptor} from '../filePreview';
 import { invokeGated } from './authGate';
 import type { ChatArtifactPayload } from './types';
 
@@ -21,6 +22,7 @@ export function normalizeChatArtifacts(raw: unknown): ChatArtifactPayload[] | un
       ...(rec.kind === 'image' ? {kind: 'image' as const} : {}),
       mime: typeof rec.mime === 'string' && rec.mime.trim() ? rec.mime : 'application/octet-stream',
       size: Number.isFinite(size) && size >= 0 ? Math.floor(size) : 0,
+      ...(rec.preview_v1 != null ? {preview_v1: readDescriptor(rec.preview_v1)} : {}),
       previewable: rec.previewable === true,
       download_url: typeof rec.download_url === 'string' ? rec.download_url : undefined,
       preview_url: typeof rec.preview_url === 'string' ? rec.preview_url : undefined,
@@ -36,6 +38,11 @@ export function downloadChatArtifact(artifactId: string, destPath: string): Prom
 
 export function previewChatArtifact(artifactId: string): Promise<string> {
   return invokeGated<string>('preview_chat_artifact', { artifactId });
+}
+
+// Original UTF-8, not the HTML wrapper returned by older /preview routes.
+export function readChatArtifactSource(artifactId:string): Promise<string> {
+  return invokeGated<string>('read_chat_artifact_source',{artifactId});
 }
 
 export function previewChatImage(artifactId: string): Promise<string> {

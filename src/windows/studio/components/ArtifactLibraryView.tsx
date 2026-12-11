@@ -5,9 +5,37 @@
  * ============================================================ */
 
 import { useState } from 'react';
-import type { NewStudioItem, StudioLibrary } from '../../../shared/api/studio';
-import { previewChatImage } from '../../../shared/api/chatArtifacts';
+import type { NewStudioItem, StudioLibrary, StudioLibraryArtifact } from '../../../shared/api/studio';
+import {fileKind,textMode,type TextPreview} from '../../../shared/filePreview';
+import {FileDocument} from '../../../shared/chat/FileDocument';
+import {save} from '@tauri-apps/plugin-dialog';
+import { previewChatImage, readChatArtifactSource, downloadChatArtifact } from '../../../shared/api/chatArtifacts';
 import { useI18n } from '../../../shared/i18n';
+
+function LibraryFileActions({artifact}:{artifact:StudioLibraryArtifact}) {
+  const {t}=useI18n();
+  const [doc,setDoc]=useState<TextPreview|null>(null);
+  const [busy,setBusy]=useState(false), [error,setError]=useState<''|'save'|'read'>('');
+  const mode=fileKind(artifact);
+  const open=async()=>{
+    if(doc){setDoc(null);return;} if(!textMode(mode) || busy)return;
+    setBusy(true);setError('');
+    try{const content=await readChatArtifactSource(artifact.id);setDoc({filename:artifact.filename,kind:mode,content});}
+    catch{setError('read');}finally{setBusy(false);}
+  };
+  const download=async()=>{
+    setError('');
+    try{const path=await save({defaultPath:artifact.filename});if(path) await downloadChatArtifact(artifact.id,path);}
+    catch{setError('save');}
+  };
+  return <div>
+    {textMode(mode) ? <button type="button" disabled={busy} onClick={()=>void open()}>{t(doc?'v5.studio.widget.closePreview':'v5.studio.widget.openPreview')}</button> :
+      mode!=='image' && <span>{t('filePreview.download')}</span>}
+    <button type="button" onClick={()=>void download()}>{t('chat.artifacts.download')}</button>
+    {error && <span role="alert">{t(error==='save'?'chat.artifacts.downloadFailed':'chat.artifacts.previewFailed')}</span>}
+    {doc && <FileDocument {...doc} showSource/>}
+  </div>;
+}
 
 export function ArtifactLibraryView({ library, loading, failed, currentSpaceName, onPutIn, onViewSelfItem, onRetry }: {
   library: StudioLibrary | null;
@@ -71,7 +99,7 @@ export function ArtifactLibraryView({ library, loading, failed, currentSpaceName
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
                 {library.artifacts.map(artifact => {
                   const thumb = thumbs.get(artifact.id);
-                  const isImage = artifact.mime.startsWith('image/');
+                  const isImage = fileKind(artifact)==='image';
                   return (
                     <div key={artifact.id} style={{ background: 'var(--paper)', border: '1px solid var(--paper-edge)', borderRadius: 13, padding: 15, display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{ height: 110, borderRadius: 9, background: 'var(--paper-2)', border: '1px solid var(--paper-edge)', display: 'grid', placeItems: 'center', color: 'var(--ink-2)', fontSize: 12, overflow: 'hidden' }}>
@@ -82,6 +110,7 @@ export function ArtifactLibraryView({ library, loading, failed, currentSpaceName
                       </div>
                       <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artifact.filename}</div>
                       <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{artifact.mime}</div>
+                      <LibraryFileActions artifact={artifact}/>
                       <div>{putInButton(artifact.id, { type: 'artifact_ref', ref: artifact.id, title: artifact.filename })}</div>
                     </div>
                   );

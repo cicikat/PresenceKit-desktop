@@ -6,12 +6,15 @@
  * dangerouslySetInnerHTML）、self 文件与日记引用（真实接口）。
  * ============================================================ */
 
-import { useState, type CSSProperties } from 'react';
-import { readStudioSpaceFile, type StudioItem, type StudioLibraryArtifact, type StudioSpace } from '../../../shared/api/studio';
-import { previewChatArtifact, previewChatImage } from '../../../shared/api/chatArtifacts';
+import { useState, useRef, type CSSProperties } from 'react';
+import { readStudioSpaceFile, saveStudioFileOriginal, type StudioItem, type StudioLibraryArtifact, type StudioSpace } from '../../../shared/api/studio';
+import {readChatArtifactSource, previewChatImage, downloadChatArtifact} from '../../../shared/api/chatArtifacts';
+import {save} from '@tauri-apps/plugin-dialog';
+import {fileKind,textMode,pageCursor,type TextMode} from '../../../shared/filePreview';
+import {FileDocument} from '../../../shared/chat/FileDocument';
 import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import { useI18n } from '../../../shared/i18n';
-import { asChecklist, asTable, fileExtension, fileMetadata, formatFileSize, isHtmlFileName, isProsePreviewFile, isTextArtifactMime, itemFallbackTitle, noteText, widgetArtifactId, widgetKind } from '../studioModel';
+import { asChecklist, asTable, fileExtension, fileMetadata, formatFileSize, itemFallbackTitle, noteText, widgetArtifactId, widgetKind } from '../studioModel';
 
 export interface MuseCanvasProps {
   space: StudioSpace;
@@ -42,10 +45,9 @@ function TypeTag({ children, background }: { children: string; background: strin
 type PreviewState =
   | { kind: 'none' }
   | { kind: 'loading' }
-  | { kind: 'html'; html: string }
-  | { kind: 'text'; text: string; raw: boolean }
+  | {kind:'document'; mode:TextMode; content:string}
   | { kind: 'image'; src: string }
-  | { kind: 'file'; content: string; truncated: boolean; loadingMore: boolean; renderHtml: boolean; rawSource: boolean }
+  | { kind: 'file'; content: string; truncated: boolean; loadingMore: boolean; next:number; revision?:number; readFailed?:boolean; renderHtml: boolean; rawSource: boolean }
   | { kind: 'error' };
 
 function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFile, onToggleChecklist, onViewSelfItem, onOpenDiary }: {
@@ -71,14 +73,29 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
   const table = item.type === 'widget' && kind === 'structured' && !checklist ? asTable(item.data?.value) : null;
   const fileExt = fileExtension(item);
   const fileMeta = fileMetadata(item);
-  const isHtmlFile = item.type === 'file' && isHtmlFileName(item.ref);
-  const isProseFile = item.type === 'file' && isProsePreviewFile(item.ref);
-  const previewArtifactId = item.type === 'artifact_ref' ? item.ref : widgetArtifactId(item);
-  const previewMime = item.type === 'artifact_ref' ? (artifact?.mime ?? '') : 'text/html';
-  const isTextArtifact = item.type === 'artifact_ref' && isTextArtifactMime(previewMime);
-  const canPreview = !!previewArtifactId && (previewMime.includes('html') || previewMime.startsWith('image/') || isTextArtifact);
-
+  const request=useRef(0);
+  const [downloadError,setDownloadError]=useState<''|'old'|'failed'>('');
+  const previewArtifactId=item.type==='artifact_ref'?item.ref:widgetArtifactId(item);
+  const data=item.data ?? {};
+  const artifactName=typeof data.filename==='string'?data.filename:artifact?.filename;
+  const mode=fileKind(item.type==='file'?{filename:item.ref,preview_v1:data.preview_v1}:
+    item.type==='widget'?{mime:'text/html'}:{
+      preview_v1:data.preview_v1 ?? artifact?.preview_v1,
+      mime:typeof data.mime==='string'?data.mime:artifact?.mime,filename:artifactName});
+  const isHtmlFile=item.type==='file' && mode==='html';
+  const isProseFile=item.type==='file' && mode==='markdown';
+  const canPreview=Boolean(previewArtifactId) && (mode==='image'||textMode(mode));
+  const saveOriginal=async()=>{
+    setDownloadError('');
+    try {
+      if(item.type==='file') { await saveStudioFileOriginal(spaceId,item.id); return; }
+      if(!previewArtifactId) return;
+      const path=await save({defaultPath:artifactName || 'artifact'});
+      if(path) await downloadChatArtifact(previewArtifactId,path);
+    } catch(error) {setDownloadError(String(error).includes('requires a current server')?'old':'failed');}
+  };
   const togglePreview = async () => {
+    const seq=++request.current;
     if (preview.kind !== 'none') {
       setEditing(false);
       setPreview({ kind: 'none' });
@@ -88,38 +105,43 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
       setPreview({ kind: 'loading' });
       try {
         const res = await readStudioSpaceFile(spaceId, item.id, 0);
-        setPreview({ kind: 'file', content: res.content, truncated: res.truncated, loadingMore: false, renderHtml: isHtmlFile, rawSource: !isProseFile });
+        if(seq!==request.current) return;
+        setPreview({ kind: 'file', next:res.truncated?pageCursor(0,res.content,res.next_offset):0, revision:res.item?.revision, content: res.content, truncated: res.truncated, loadingMore: false, renderHtml: isHtmlFile, rawSource: !isProseFile });
       } catch {
-        setPreview({ kind: 'error' });
+        if (seq===request.current) setPreview({ kind: 'error' });
       }
       return;
     }
     if (!previewArtifactId) return;
     setPreview({ kind: 'loading' });
     try {
-      if (previewMime.startsWith('image/')) {
-        setPreview({ kind: 'image', src: await previewChatImage(previewArtifactId) });
-      } else if (isTextArtifact) {
-        setPreview({ kind: 'text', text: await previewChatArtifact(previewArtifactId), raw: false });
-      } else {
-        setPreview({ kind: 'html', html: await previewChatArtifact(previewArtifactId) });
+      if(mode==='image') {
+        const src=await previewChatImage(previewArtifactId);
+        if(seq===request.current) setPreview({kind:'image',src});
+      } else if(textMode(mode)) {
+        const content=await readChatArtifactSource(previewArtifactId);
+        if(seq===request.current) setPreview({kind:'document',mode,content});
       }
     } catch {
-      setPreview({ kind: 'error' });
+      if(seq===request.current) setPreview({kind:'error'});
     }
   };
 
   const loadMoreFile = async () => {
     if (preview.kind !== 'file' || !preview.truncated || preview.loadingMore) return;
-    const offset = preview.content.length;
-    setPreview({ ...preview, loadingMore: true });
+    const seq=++request.current, offset=preview.next;
+    setPreview({...preview,loadingMore:true,readFailed:false});
     try {
-      const res = await readStudioSpaceFile(spaceId, item.id, offset);
-      setPreview(prev => prev.kind === 'file'
-        ? { ...prev, content: prev.content + res.content, truncated: res.truncated, loadingMore: false }
-        : prev);
+      const res=await readStudioSpaceFile(spaceId,item.id,offset);
+      if(seq!==request.current) return;
+      if(preview.revision!=null && res.item?.revision!=null && preview.revision!==res.item.revision) {
+        setPreview({kind:'error'}); return;
+      }
+      if(!res.content || preview.content.length+res.content.length>2*1024*1024) throw Error('incomplete_file');
+      const next=res.truncated?pageCursor(offset,res.content,res.next_offset):0;
+      setPreview(prev=>prev.kind==='file'?{...prev,next,content:prev.content+res.content,truncated:res.truncated,loadingMore:false}:prev);
     } catch {
-      setPreview(prev => prev.kind === 'file' ? { ...prev, loadingMore: false } : prev);
+      if(seq===request.current) setPreview(prev=>prev.kind==='file'?{...prev,loadingMore:false,readFailed:true}:prev);
     }
   };
 
@@ -229,9 +251,9 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
             {fileMeta.chars !== null && <span>{fileMeta.chars} {t('v5.studio.file.charsSuffix')}</span>}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" style={smallBtn} onClick={() => void togglePreview()}>
+            {textMode(mode) ? <button type="button" style={smallBtn} onClick={() => void togglePreview()}>
               {preview.kind === 'none' ? t('v5.studio.widget.openPreview') : t('v5.studio.widget.closePreview')}
-            </button>
+            </button> : <span>{t('filePreview.unavailable')}</span>}
             {preview.kind === 'file' && isHtmlFile && !editing && (
               <button type="button" style={smallBtn} onClick={() => setPreview(prev => prev.kind === 'file' ? { ...prev, renderHtml: !prev.renderHtml } : prev)}>
                 {preview.renderHtml ? t('v5.studio.file.viewSource') : t('v5.studio.file.renderHtml')}
@@ -251,6 +273,11 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
         </>
       )}
 
+      {(previewArtifactId || item.type==='file') && <>
+        {previewArtifactId && !canPreview && <span>{t('filePreview.download')}</span>}
+        <button type="button" style={smallBtn} onClick={()=>void saveOriginal()}>{t('chat.artifacts.download')}</button>
+        {downloadError && <span role="alert">{t(downloadError==='old'?'filePreview.serverOld':'chat.artifacts.downloadFailed')}</span>}
+      </>}
       {canPreview && (
         <div>
           <button type="button" style={smallBtn} onClick={() => void togglePreview()}>
@@ -281,61 +308,17 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
           </div>
         </>
       )}
-      {preview.kind === 'file' && !editing && preview.renderHtml && (
-        <iframe
-          sandbox=""
-          referrerPolicy="no-referrer"
-          title={title}
-          srcDoc={preview.content}
-          style={{ width: '100%', height: 340, border: '1px solid var(--paper-edge)', borderRadius: 9, background: '#fff' }}
-        />
-      )}
-      {preview.kind === 'file' && !editing && !preview.renderHtml && (
-        <>
-          {preview.rawSource ? (
-            <pre style={{
-              margin: 0, padding: '10px 12px', borderRadius: 9, border: '1px solid var(--paper-edge)',
-              background: 'var(--paper-2)', fontSize: 12, lineHeight: 1.65, color: 'var(--ink-2)',
-              whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 360, overflow: 'auto',
-            }}>{preview.content}</pre>
-          ) : (
-            <div style={{
-              padding: '12px 14px', borderRadius: 9, border: '1px solid var(--paper-edge)',
-              background: 'var(--paper-2)', fontSize: 13, lineHeight: 1.75, color: 'var(--ink)',
-              maxHeight: 380, overflow: 'auto',
-            }}>
-              <AssistantMarkdown variant="document" text={preview.content} />
-            </div>
-          )}
-          {preview.truncated && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: 'var(--ink-3)' }}>
-              <span>{t('v5.studio.file.truncatedNotice')}</span>
-              <button type="button" style={smallBtn} disabled={preview.loadingMore} onClick={() => void loadMoreFile()}>
-                {preview.loadingMore ? `${t('common.loading')}…` : t('v5.studio.file.loadMore')}
-              </button>
-            </div>
-          )}
-        </>
-      )}
-      {preview.kind === 'text' && (
-        <div style={{
-          padding: '12px 14px', borderRadius: 9, border: '1px solid var(--paper-edge)',
-          background: 'var(--paper-2)', fontSize: 13, lineHeight: 1.75, color: 'var(--ink)',
-          maxHeight: 380, overflow: 'auto',
-        }}>
-          <AssistantMarkdown variant="document" text={preview.text} />
-        </div>
-      )}
-      {preview.kind === 'image' && <img src={preview.src} alt={title} style={{ width: '100%', borderRadius: 9, border: '1px solid var(--paper-edge)' }} />}
-      {preview.kind === 'html' && (
-        <iframe
-          sandbox=""
-          referrerPolicy="no-referrer"
-          title={title}
-          srcDoc={preview.html}
-          style={{ width: '100%', height: 340, border: '1px solid var(--paper-edge)', borderRadius: 9, background: '#fff' }}
-        />
-      )}
+      {preview.kind==='file' && !editing && <>
+        <FileDocument filename={title} kind={isHtmlFile?'html':isProseFile?'markdown':'text'} content={preview.content} forceSource={isHtmlFile?!preview.renderHtml:preview.rawSource}/>
+        {preview.truncated && <div role="status">
+          <span>{t(preview.readFailed?'filePreview.readFailed':'v5.studio.file.truncatedNotice')}</span>
+          <button type="button" style={smallBtn} disabled={preview.loadingMore} onClick={()=>void loadMoreFile()}>
+            {t(preview.loadingMore?'common.loading':'v5.studio.file.loadMore')}
+          </button>
+        </div>}
+      </>}
+      {preview.kind==='document' && <FileDocument filename={artifactName || title} kind={preview.mode} content={preview.content} showSource/>}
+      {preview.kind==='image' && <img src={preview.src} alt={title} style={{width:'100%',borderRadius:9}}/>}
     </article>
   );
 }

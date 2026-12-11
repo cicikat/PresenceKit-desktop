@@ -3,6 +3,12 @@ import type { MessageKey } from './zh-CN';
 
 
 export const enUS: Record<MessageKey, string> = {
+  'filePreview.serverOld': 'Update the server to save the original file without changing its bytes.',
+  'filePreview.static': 'Static preview only. Scripts and 3D interaction do not run.',
+  'filePreview.dependencies': 'Linked assets are not loaded in this preview.',
+  'filePreview.download': 'No in-app viewer for this format. Download the original.',
+  'filePreview.unavailable': 'Preview unavailable for this space file.',
+  'filePreview.readFailed': 'Could not load the next section. Retry.',
   'chat.control.more': 'Earlier records',
   'chat.control.stop': 'Stop generating',
   'chat.control.archive': 'Deleted conversations',

@@ -139,6 +139,7 @@ export interface AssistantMarkdownProps {
   inline?: boolean;
   allowTags?: boolean;
   normalizeActions?: boolean;
+  disableLinks?: boolean;
   className?: string;
 }
 
@@ -148,6 +149,7 @@ export const AssistantMarkdown = memo(function AssistantMarkdown({
   inline = false,
   allowTags = true,
   normalizeActions = false,
+  disableLinks = false,
   className,
 }: AssistantMarkdownProps) {
   const source = useMemo(() => {
@@ -172,7 +174,7 @@ export const AssistantMarkdown = memo(function AssistantMarkdown({
       ...(inline ? { p: ({children}) => <span>{children}</span> } : {}),
       a: ({href, children}) => {
         if (allowTags && href?.startsWith('presence-inline:')) return <span className={`chat-inline-${href.split(':')[1]}`}>{children}</span>;
-        if (!href) return <span>{children}</span>;
+        if (disableLinks || !href) return <span>{children}</span>;
         return <a href={href} rel="noopener noreferrer" target="_blank" onClick={event => {event.preventDefault(); void openUrl(href).catch(() => {});}}>{children}</a>;
       },
       table: ({children}) => <div className="chat-markdown-table"><table>{children}</table></div>,

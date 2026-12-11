@@ -1,3 +1,4 @@
+import {fileKind,textMode} from '../../../shared/filePreview';
 // Single-message bubble (extracted from ChatPanel.tsx, Phase 2).
 import { GeneratedImage } from './GeneratedImage';
 import { memo, useEffect, useRef } from 'react';
@@ -180,15 +181,16 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
                   borderRadius: 'var(--radius-sm)',
                 }}
               >
-                {(item.kind === 'image' || /^image\/(png|jpeg|webp)$/.test(item.mime)) && <GeneratedImage artifact={item} />}
+                {fileKind(item) === 'image' && <GeneratedImage artifact={item} />}
                 <Icon name={iconForFilename(item.filename)} size={16} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: assistantFontSize - 1, fontWeight: 500, overflowWrap: 'anywhere' }}>{item.filename}</div>
                   <div className="mono" style={{ fontSize: chatThemeFontSize(9.5), color: 'var(--ink-3)', letterSpacing: 0.6 }}>{item.size} B</div>
                 </div>
-                {item.previewable && item.kind !== 'image' && !item.mime.startsWith('image/') && (
+                {textMode(fileKind(item)) && (
                   <button type="button" className="mono" onClick={() => onPreviewArtifact?.(item)} style={{ fontSize: chatThemeFontSize(10), padding: '3px 8px', borderRadius: 'var(--radius-xs)', cursor: 'pointer', background: 'transparent', border: '1px solid var(--paper-edge)', color: 'var(--ink-3)' }}>{t('chat.artifacts.preview')}</button>
                 )}
+                {!textMode(fileKind(item)) && fileKind(item)!=='image' && <span>{t('filePreview.download')}</span>}
                 <button type="button" className="mono" onClick={() => onDownloadArtifact?.(item)} style={{ fontSize: chatThemeFontSize(10), padding: '3px 8px', borderRadius: 'var(--radius-xs)', cursor: 'pointer', background: 'transparent', border: '1px solid var(--paper-edge)', color: 'var(--ink-3)' }}>{t('chat.artifacts.download')}</button>
               </div>
             ))}

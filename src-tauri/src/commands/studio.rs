@@ -168,12 +168,14 @@ pub async fn load_studio_library(
 pub async fn load_studio_self_item(
     app: tauri::AppHandle,
     path: String,
+    offset: Option<usize>,
     char_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
     studio_send(app, |cfg, client| {
         let request = client
             .get(studio_url(cfg, "/studio/self-item"))
             .query(&[("path", path.as_str())]);
+        let request = if let Some(offset) = offset {request.query(&[("offset",offset)])} else {request};
         with_char_id(request, char_id)
     })
     .await

@@ -1,3 +1,4 @@
+import {readDescriptor} from '../filePreview';
 import { invokeGated } from './authGate';
 import { getActiveCharacterInfo } from '../activeCharacter';
 
@@ -32,6 +33,7 @@ export interface StudioItem {
 }
 
 export interface StudioLibraryArtifact {
+  preview_v1?: import('../filePreview').PreviewDescriptor;
   id: string;
   filename: string;
   mime: string;
@@ -57,6 +59,7 @@ export interface StudioLibrary {
 }
 
 export interface StudioSelfItemContent {
+  next_offset?: number;
   path: string;
   content: string;
   truncated: boolean;
@@ -169,6 +172,7 @@ export async function loadStudioLibrary(limit = 50): Promise<StudioLibrary> {
       filename: typeof rec.filename === 'string' ? rec.filename : '',
       mime: typeof rec.mime === 'string' ? rec.mime : 'application/octet-stream',
       size: Number(rec.size) || 0,
+      ...(rec.preview_v1 != null ? {preview_v1: readDescriptor(rec.preview_v1)} : {}),
       previewable: rec.previewable === true,
       preview_url: typeof rec.preview_url === 'string' ? rec.preview_url : undefined,
       download_url: typeof rec.download_url === 'string' ? rec.download_url : undefined,
@@ -189,10 +193,11 @@ export async function loadStudioLibrary(limit = 50): Promise<StudioLibrary> {
   return { artifacts, self_items: selfItems };
 }
 
-export async function loadStudioSelfItem(path: string): Promise<StudioSelfItemContent> {
-  const raw = asRecord(await invokeGated<unknown>('load_studio_self_item', { path, ...charArgs() }));
+export async function loadStudioSelfItem(path: string, offset = 0): Promise<StudioSelfItemContent> {
+  const raw = asRecord(await invokeGated<unknown>('load_studio_self_item', { path, ...(offset>0?{offset}:{}), ...charArgs() }));
   return {
     path: typeof raw.path === 'string' ? raw.path : path,
+    ...(typeof raw.next_offset==='number' && Number.isSafeInteger(raw.next_offset) && raw.next_offset>offset ? {next_offset:raw.next_offset}:{}),
     content: typeof raw.content === 'string' ? raw.content : '',
     truncated: raw.truncated === true,
     size: Number(raw.size) || 0,
@@ -201,11 +206,16 @@ export async function loadStudioSelfItem(path: string): Promise<StudioSelfItemCo
 }
 
 export interface StudioSpaceFileContent {
+  next_offset?: number;
   item: StudioItem | null;
   content: string;
   truncated: boolean;
   size: number;
   chars: number;
+}
+
+export function saveStudioFileOriginal(spaceId:string,itemId:string):Promise<boolean> {
+  return invokeGated<boolean>('save_studio_file_original',{spaceId,itemId,...charArgs()});
 }
 
 export async function readStudioSpaceFile(
@@ -221,6 +231,7 @@ export async function readStudioSpaceFile(
   }));
   return {
     item: normalizeItem(raw.item),
+    ...(typeof raw.next_offset === 'number' ? { next_offset: raw.next_offset } : {}),
     content: typeof raw.content === 'string' ? raw.content : '',
     truncated: raw.truncated === true,
     size: Number(raw.size) || 0,

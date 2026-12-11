@@ -27,6 +27,7 @@ export interface StickerPayload {
 
 /** Public metadata carried by live replies and persisted chat history. */
 export interface ChatArtifactPayload {
+  preview_v1?: import('../filePreview').PreviewDescriptor;
   kind?: 'image';
   id: string;
   filename: string;

@@ -11,5 +11,6 @@ pub mod dream;
 pub mod group;
 pub mod session;
 pub mod studio;
+pub mod studio_file_export;
 pub mod vault;
 pub mod private_space;
