@@ -37,15 +37,15 @@ interface Context {
   recentWSContentHashesRef: RefObject<Map<string, number>>;
   historyLocalIdsByTurnRef: RefObject<Map<string, string[]>>;
   streamingLocalIdRef: RefObject<Map<string, string[]>>;
-  replaceStreamRef: RefObject<(msgId: string, content: string, normalizedHash: string, artifacts?: ChatArtifactPayload[]) => void>;
+  replaceStreamRef: RefObject<((msgId: string, content: string, normalizedHash: string, artifacts?: ChatArtifactPayload[]) => void) | null>;
   recentFallbacksRef: RefObject<FallbackRecord[]>;
-  scheduleAssistantSegmentsRef: RefObject<(fullText: string, wsMsgId?: string, preGeneratedIds?: string[], sticker?: StickerPayload, canonicalTurnId?: string, artifacts?: ChatArtifactPayload[], requestId?: string) => void>;
-  receiptScope: RefObject<{ backend: string; journal: string; charId: string; }>;
+  scheduleAssistantSegmentsRef: RefObject<((fullText: string, wsMsgId?: string, preGeneratedIds?: string[], sticker?: StickerPayload, canonicalTurnId?: string, artifacts?: ChatArtifactPayload[], requestId?: string) => void) | null>;
+  receiptScope: RefObject<{ backend: string; journal: string; charId: string } | undefined>;
   canonicalRequests: RefObject<Map<string, string>>;
   streamByRequest: RefObject<Map<string, string>>;
   streamingTextRef: RefObject<Map<string, string>>;
   setMessages: (update: React.SetStateAction<ChatMsg[]>) => void;
-  receiptPolling: RefObject<ChatReceiptPolling>;
+  receiptPolling: RefObject<ChatReceiptPolling | undefined>;
   canonicalTurnsRef: RefObject<Map<string, string>>;
 }
 

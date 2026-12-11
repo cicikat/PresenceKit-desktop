@@ -33,7 +33,7 @@ const init = useCallback(async (refreshOnly = false) => {
     const dates = ctx.availableDatesRef.current;
 
     if (dates.length === 0) {
-      ctx.setMessages(previous => previous.filter(item => item.delivery || (item.role === 'assistant' && !item.historyDate)));
+      ctx.setMessages((previous: ChatMsg[]) => previous.filter((item: ChatMsg) => item.delivery || (item.role === 'assistant' && !item.historyDate)));
       ctx.loadedDatesRef.current = [];
       ctx.setHistoryStatus({ kind: 'empty' });
       ctx.noMoreHistoryRef.current = true;
@@ -54,7 +54,7 @@ const init = useCallback(async (refreshOnly = false) => {
       firstDate = today;
 
       // 不够 10 条，兜底拉前一天
-      if (msgs.filter(m => m.role === 'user' || m.role === 'assistant').length < 10) {
+      if (msgs.filter((m: ChatMsg) => m.role === 'user' || m.role === 'assistant').length < 10) {
         const todayIdx = dates.indexOf(today);
         const prevDate = dates[todayIdx + 1];
         if (prevDate) {
@@ -79,7 +79,7 @@ const init = useCallback(async (refreshOnly = false) => {
     // A visibility change must re-read older loaded pages too, not retain a
     // deleted-page cache after another device restores a round there.
     if (rereadLoaded) {
-      for (const date of previouslyLoaded.filter(date=>date<firstDate && dates.includes(date)).sort().reverse()) {
+      for (const date of previouslyLoaded.filter((date: string) => date < firstDate && dates.includes(date)).sort().reverse()) {
         const day=await loadChatLogDay(date);if(!mounted())return;
         msgs=[...entriesToMsgs(date,day.entries,day.raw_fallback),dividerMsg(firstDate),...msgs];
         ctx.loadedDatesRef.current=[date,...ctx.loadedDatesRef.current];firstDate=date;
@@ -87,7 +87,7 @@ const init = useCallback(async (refreshOnly = false) => {
     }
 
     // A background refresh replaces the recent days while keeping earlier pages already on screen.
-    const retainedDates = new Set(refreshOnly ? previouslyLoaded.filter(date => date < firstDate && dates.includes(date)) : []);
+    const retainedDates = new Set(refreshOnly ? previouslyLoaded.filter((date: string) => date < firstDate && dates.includes(date)) : []);
     ctx.loadedDatesRef.current = [...retainedDates, ...ctx.loadedDatesRef.current];
     const noMore = ctx.loadedDatesRef.current[0] === dates[dates.length - 1];
     ctx.noMoreHistoryRef.current = noMore;
@@ -95,14 +95,14 @@ const init = useCallback(async (refreshOnly = false) => {
     const topMarker: ChatMsg = { id: 'history:no_more', role: 'no_more', text: '', time: 0 };
     const recentDivider = dividerMsg(firstDate);
 
-    const historyAssistantCount = msgs.filter(m => m.role === 'assistant').length;
+    const historyAssistantCount = msgs.filter((m: ChatMsg) => m.role === 'assistant').length;
     console.log('[chat] appendSource: history-replay | phase: init | assistantBubbles:', historyAssistantCount, '| totalMsgs:', msgs.length);
     const knownRequestTurns: ReadonlyMap<string, { turn_id?: string }> = new Map(ctx.recoveryIdentities.current);
     const knownMsgTurns: ReadonlyMap<string, string> = new Map(ctx.canonicalTurnsRef.current);
-    ctx.setMessages(previous => {
-      const earlier = previous.filter(item => item.historyDate && retainedDates.has(item.historyDate));
+    ctx.setMessages((previous: ChatMsg[]) => {
+      const earlier = previous.filter((item: ChatMsg) => item.historyDate && retainedDates.has(item.historyDate));
       const history = earlier.length ? [...earlier, recentDivider, ...msgs] : [...msgs];
-      if (noMore) history.unshift(previous.find(item => item.role === 'no_more') ?? topMarker);
+      if (noMore) history.unshift(previous.find((item: ChatMsg) => item.role === 'no_more') ?? topMarker);
       // 原位对账（Phase C.2）：未落盘气泡/工具/实时回复按因果序插回，
       // 已被历史覆盖的轮次不再尾部重推。规则见 chatHistoryMerge.ts。
       return mergeHistoryMessages({ previous, history, knownRequestTurns, knownMsgTurns });
@@ -125,7 +125,7 @@ const init = useCallback(async (refreshOnly = false) => {
         }
       }
     }
-    historyIdsByTurn.forEach((ids, turnId) => {
+    historyIdsByTurn.forEach((ids: string[], turnId: string) => {
       setBoundedMapEntry(ctx.historyLocalIdsByTurnRef.current, turnId, ids, MAX_WS_MSG_ID_MAPPINGS);
     });
     ctx.reconcileHistory();
@@ -141,7 +141,7 @@ const init = useCallback(async (refreshOnly = false) => {
       if (shouldSkipDesktopWake()) {
         console.log('[wake] skip | reason: within WAKE_MIN_GAP_MS of last fired wake');
       } else {
-        const lastAssistantMsg = msgs.filter(m => m.role === 'assistant').slice(-1)[0];
+        const lastAssistantMsg = msgs.filter((m: ChatMsg) => m.role === 'assistant').slice(-1)[0];
         const historyCursorSec = lastAssistantMsg
           ? lastAssistantMsg.time / 1000
           : undefined;
@@ -232,7 +232,7 @@ const loadMore = useCallback(async () => {
   if (targetIdx >= dates.length) {
     ctx.noMoreHistoryRef.current = true;
     ctx.setNoMoreHistory(true);
-    ctx.setMessages(prev => {
+    ctx.setMessages((prev: ChatMsg[]) => {
       if (prev[0]?.role === 'no_more') return prev;
       return [{ id: newId(), role: 'no_more', text: '', time: 0 }, ...prev];
     });
@@ -261,9 +261,9 @@ const loadMore = useCallback(async () => {
     insertMsgs.push(...newMsgs);
     insertMsgs.push(dividerMsg(earliestLoaded));
 
-    const loadMoreAssistantCount = newMsgs.filter(m => m.role === 'assistant').length;
+    const loadMoreAssistantCount = newMsgs.filter((m: ChatMsg) => m.role === 'assistant').length;
     console.log('[chat] appendSource: history-replay | phase: loadMore | date:', targetDate, '| assistantBubbles:', loadMoreAssistantCount);
-    ctx.setMessages(prev => {
+    ctx.setMessages((prev: ChatMsg[]) => {
       // 移除顶部可能存在的 no_more 占位
       const withoutNoMore = prev[0]?.role === 'no_more' ? prev.slice(1) : prev;
       return [...insertMsgs, ...withoutNoMore];
@@ -286,7 +286,7 @@ const loadMore = useCallback(async () => {
         }
       }
     }
-    historyIdsByTurn.forEach((ids, turnId) => {
+    historyIdsByTurn.forEach((ids: string[], turnId: string) => {
       setBoundedMapEntry(ctx.historyLocalIdsByTurnRef.current, turnId, ids, MAX_WS_MSG_ID_MAPPINGS);
     });
     ctx.reconcileHistory();
@@ -303,7 +303,7 @@ const loadMore = useCallback(async () => {
     if (targetIdx >= dates.length - 1) {
       ctx.noMoreHistoryRef.current = true;
       ctx.setNoMoreHistory(true);
-      ctx.setMessages(prev => {
+      ctx.setMessages((prev: ChatMsg[]) => {
         if (prev[0]?.role === 'no_more') return prev;
         return [{ id: 'history:no_more', role: 'no_more', text: '', time: 0 }, ...prev];
       });

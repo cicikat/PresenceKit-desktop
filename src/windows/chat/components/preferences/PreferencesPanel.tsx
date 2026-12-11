@@ -56,7 +56,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
   useDialogFocus(open && !cropSrc && !bgCropSrc, dialogRef, onClose);
   if (!open) return null;
   const navTab = tab === 'characterChat' || tab === 'advanced' ? 'other' : tab;
-  const navIcons = { general: 'chat', interface: 'grid2', local: 'heart', petInteraction: 'pet' };
+  const navIcons: Partial<Record<ChatPreferenceTab, string>> = { general: 'chat', interface: 'grid2', local: 'heart', petInteraction: 'pet' };
 
   const handleFileChange = (role: 'her' | 'you', file: File) => {
     setCropSrc(URL.createObjectURL(file));
@@ -122,7 +122,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
             <div className="everyday-prefs-kicker">PREFERENCES</div>
             {CHAT_PREFERENCE_TABS.map(({ key, labelKey }) => (
               <button type="button" role="tab" aria-selected={navTab === key} key={key} onPointerEnter={() => preloadPreferenceTab(key)} onFocus={() => preloadPreferenceTab(key)} onClick={() => setTab(key)}>
-                {key === 'other' ? <OtherIcon size={17} /> : <Icon name={navIcons[key]} size={17} />}
+                {key === 'other' ? <OtherIcon size={17} /> : <Icon name={navIcons[key] ?? 'chat'} size={17} />}
                 {t(labelKey)}
               </button>
             ))}

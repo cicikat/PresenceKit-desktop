@@ -5,7 +5,7 @@ import type { Dispatch, SetStateAction, RefObject } from 'react';
 
 import { describeDreamBlockedChat, newId, MAX_WS_MSG_ID_MAPPINGS, type ChatMsg } from '../chatPanelUtils';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { open } from '@tauri-apps/plugin-dialog';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
@@ -35,18 +35,18 @@ interface Context {
   setInput: Dispatch<SetStateAction<string>>;
   engine: any;
   state: any;
-  receiptScope: RefObject<{ backend: string; journal: string; charId: string; }>;
+  receiptScope: RefObject<{ backend: string; journal: string; charId: string } | undefined>;
   mountedRef: RefObject<boolean>;
   input: ChatInputState;
   preparingRef: RefObject<boolean>;
   attachments: DraftAttachment[];
   replacedRequests: RefObject<Map<string, string>>;
-  replyTarget: ReplyQuote;
+  replyTarget: ReplyQuote | null;
   chatRequests: ChatRequests;
-  receiptPolling: RefObject<ChatReceiptPolling>;
+  receiptPolling: RefObject<ChatReceiptPolling | undefined>;
   replyFallbacks: ChatReplyFallbacks<{ reply: string; msgId?: string; canonicalTurnId?: string; normalizedHash: string; artifacts?: ChatArtifactPayload[]; token?: ChatRequestToken; requestId?: string; }>;
   flushPendingSegmentsRef: RefObject<(() => void) | null>;
-  setReplyTarget: Dispatch<SetStateAction<ReplyQuote>>;
+  setReplyTarget: Dispatch<SetStateAction<ReplyQuote | null>>;
   setMessages: (update: React.SetStateAction<ChatMsg[]>) => void;
   canonicalRequests: RefObject<Map<string, string>>;
   bindHttpReply: (response: { msg_id?: string; turn_id?: string; }) => { msgId?: string; canonicalTurnId?: string; localIds: readonly string[]; supersededLocalIds: readonly string[]; fromHistory: boolean; };
@@ -54,7 +54,7 @@ interface Context {
   queueHttpReply: (response: { state?: string; reply: string; msg_id?: string; turn_id?: string; request_id?: string; artifacts?: ChatArtifactPayload[]; }, source: ReplySource, token?: ChatRequestToken) => void;
   streamByRequest: RefObject<Map<string, string>>;
   updateDelivery: (id: string, delivery: ChatDelivery, availability?: ReplyAvailability, identity?: ReplyIdentity, quotaExhausted?: boolean) => void;
-  setDraftError: Dispatch<SetStateAction<string>>;
+  setDraftError: Dispatch<SetStateAction<string | null>>;
   sendRef: RefObject<(retry?: ChatMsg) => Promise<void>>;
   t: ReturnType<typeof useI18n>['t'];
   setAttachments: Dispatch<SetStateAction<DraftAttachment[]>>;
@@ -83,10 +83,11 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     return true;
   };
 
+  const doUploadRef = useRef<(retry?: ChatMsg) => Promise<void>>(async () => {});
   const send = async (retry?: ChatMsg) => {
     const t = retry?.retryDraft?.text ?? input.get().trim();
     if (preparingRef.current) return;
-    if (retry?.retryDraft?.attachments.length || (!retry && attachments.length)) { await doUpload(retry); return; }
+    if (retry?.retryDraft?.attachments.length || (!retry && attachments.length)) { await doUploadRef.current(retry); return; }
     if (!t) return;
     if (retry && (!canResendChat(retry.delivery) || !retry.retryDraft || replacedRequests.current.has(retry.id))) return;
     const quote = retry?.retryDraft?.quote ?? (retry ? undefined : replyTarget);
@@ -139,7 +140,6 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
       }
     }
   };
-  sendRef.current = send;
 
   const doUpload = async (retry?: ChatMsg) => {
     if (retry && (!canResendChat(retry.delivery) || !retry.retryDraft || replacedRequests.current.has(retry.id))) return;
@@ -209,15 +209,20 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     }
   };
 
-  const addDrafts = (added: DraftAttachment[]) => {
+  useLayoutEffect(() => {
+    sendRef.current = send;
+    doUploadRef.current = doUpload;
+  });
+
+  const addDrafts = useCallback((added: DraftAttachment[]) => {
     try {
       const next = mergeAttachments(attachmentsRef.current, added);
       attachmentsRef.current = next;
       setAttachments(next);
     } catch (error) { setDraftError(t((error as Error).message as Parameters<typeof t>[0])); }
-  };
+  }, [attachmentsRef, setAttachments, setDraftError, t]);
 
-  const stagePaths = async (paths: string[]) => {
+  const stagePaths = useCallback(async (paths: string[]) => {
     if (preparingRef.current) return;
     preparingRef.current = true;
     setPreparing(true);
@@ -233,7 +238,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
       const key = (error as Error).message;
       setDraftError(key?.startsWith('chat.attachments.') ? t(key as Parameters<typeof t>[0]) : t('chat.attachments.readFailed'));
     } finally { preparingRef.current = false; setPreparing(false); }
-  };
+  }, [addDrafts, attachments, preparingRef, setDraftError, setPreparing, t]);
 
   const pickAttachment = async () => {
     setShowAttachMenu(false);
@@ -243,7 +248,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     } catch { setDraftError(t('chat.attachments.readFailed')); }
   };
   const onClickAttach = () => pickAttachment();
-  const handleDropPaths = (paths: string[]) => { void stagePaths(paths); };
+  const handleDropPaths = useCallback((paths: string[]) => { void stagePaths(paths); }, [stagePaths]);
 
   const pasteAttachments = async (files: File[]) => {
     if (preparingRef.current) return;
@@ -278,7 +283,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
       if (cancelled) { unlisten(); } else { unlistenFn = unlisten; }
     })();
     return () => { cancelled = true; if (unlistenFn) unlistenFn(); };
-  }, []);
+  }, [setIsDraggingOver]);
 
   const sendLatest = useCallback((retry?: ChatMsg) => sendRef.current(retry), [sendRef]);
   return { send: sendLatest, onClickAttach, onInputChange, pasteAttachments };

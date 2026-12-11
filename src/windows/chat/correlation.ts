@@ -52,3 +52,16 @@ export function findRenderedFallback<T extends { msgId?: string; normalizedHash:
   return active.find(record => record.msgId === msgId)
     ?? active.find(record => !record.msgId && record.normalizedHash === normalizedHash);
 }
+
+// True when this wsMsgId was already scheduled (double channel_message):
+// drop its parked segments so the reply is not rendered twice.
+export function dropDuplicateWsMessage(
+  mappings: ReadonlyMap<string, readonly string[]>,
+  pendingByMsgId: Map<string, unknown>,
+  wsMsgId: string | undefined,
+): boolean {
+  if (!hasRegisteredMessage(mappings, wsMsgId)) return false;
+  pendingByMsgId.delete(wsMsgId as string);
+  console.warn('[chat] BUG-duplicate-scheduleAssistantSegments | msg_id:', wsMsgId, '| already processed — skipping to prevent double-render');
+  return true;
+}
