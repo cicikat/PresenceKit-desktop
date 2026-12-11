@@ -28,6 +28,6 @@ describe('built-in night palette', () => {
         expect(contrast(tokens[ink], tokens[surface]), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
       }
     }
-    expect(contrast(tokens['--on-forest-2'], tokens['--forest'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(tokens['--on-forest-2']!, tokens['--forest']!)).toBeGreaterThanOrEqual(4.5);
   });
 });

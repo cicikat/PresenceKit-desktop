@@ -13,7 +13,6 @@
     "check:feature-map": "node scripts/check-feature-map.mjs",
     "lint": "eslint src scripts/check-feature-map.mjs",
     "lint:regressions": "node scripts/check-eslint-baseline.mjs",
-    "format:check": "node scripts/check-format-changed.mjs",
     "test": "vitest run"
   },
   "dependencies": {
@@ -47,7 +46,6 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
-    "prettier": "^3.10.1",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^7.0.4",

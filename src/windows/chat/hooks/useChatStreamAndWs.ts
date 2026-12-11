@@ -93,7 +93,7 @@ const scheduleAssistantSegments = useCallback((fullText: string, wsMsgId?: strin
       : undefined;
     console.log('[chat] pushSeg-append | appendSource:', appendSource, '| msg_id:', wsMsgId ?? '(none)', '| idx:', idx, '| id:', localIds[idx], '| partsTotal:', textParts.length, '| timestamp:', Date.now());
     const afterIds = localIds.slice(0, idx);
-    ctx.setMessages(prev => insertLiveMessage(prev, {
+    ctx.setMessages((prev: ChatMsg[]) => insertLiveMessage(prev, {
       id: localIds[idx],
       role: 'assistant' as const,
       text,
@@ -323,12 +323,12 @@ useEffect(() => {
       normalizedHash,
     );
     if (matchedFallback) {
-      ctx.recentFallbacksRef.current = ctx.recentFallbacksRef.current.filter(r => r !== matchedFallback);
+      ctx.recentFallbacksRef.current = ctx.recentFallbacksRef.current.filter((r: FallbackRecord) => r !== matchedFallback);
       // Wire fallback bubble IDs to this msg_id so message_segments can update segmentedContent
       setBoundedMapEntry(ctx.wsMsgIdToLocalIdsRef.current, msg_id, matchedFallback.renderedMsgIds, MAX_WS_MSG_ID_MAPPINGS);
       if (wsTurnId) {
         setBoundedMapEntry(ctx.historyLocalIdsByTurnRef.current, wsTurnId, [...matchedFallback.renderedMsgIds], MAX_WS_MSG_ID_MAPPINGS);
-        ctx.setMessages(prev => prev.map(m => matchedFallback.renderedMsgIds.includes(m.id) && !m.turnId ? { ...m, turnId: wsTurnId } : m));
+        ctx.setMessages((prev: ChatMsg[]) => prev.map((m: ChatMsg) => matchedFallback.renderedMsgIds.includes(m.id) && !m.turnId ? { ...m, turnId: wsTurnId } : m));
       }
       // Apply pending message_segments immediately if they already arrived before channel_message
       const pending = ctx.pendingSegmentsByMsgIdRef.current.get(msg_id);
@@ -338,7 +338,7 @@ useEffect(() => {
         // Only map per-index when paragraph counts match; otherwise keep raw text.
         // `?? strippedParts[0]` on mismatch duplicated the full message into bubbles.
         const countsMatch = strippedParts.length === matchedFallback.renderedMsgIds.length;
-        ctx.setMessages(prev => prev.map(m => {
+        ctx.setMessages((prev: ChatMsg[]) => prev.map((m: ChatMsg) => {
           const idx = matchedFallback.renderedMsgIds.indexOf(m.id);
           if (idx === -1) return m;
           return { ...m, segments: pending.segments, segmentedContent: countsMatch ? strippedParts[idx] : undefined };
@@ -354,7 +354,7 @@ useEffect(() => {
     // History dedup: canonical turn_id/msg_id is registered during chat-log replay.
     // Content hash remains a short-lived fallback for legacy entries without turn_id.
     const _wsNow = Date.now();
-    ctx.recentHistoryHashesRef.current.forEach((ts, h) => { if (_wsNow - ts > 30_000) ctx.recentHistoryHashesRef.current.delete(h); });
+    ctx.recentHistoryHashesRef.current.forEach((ts: number, h: string) => { if (_wsNow - ts > 30_000) ctx.recentHistoryHashesRef.current.delete(h); });
     if (matchesHistoryReplay(ctx.canonicalTurnsRef.current.get(msg_id), ctx.historyLocalIdsByTurnRef.current,
       !message.request_id && !requestId && ctx.recentHistoryHashesRef.current.has(normalizedHash))) {
       ctx.pendingSegmentsByMsgIdRef.current.delete(msg_id);
@@ -442,10 +442,10 @@ useEffect(() => {
         // (later bubbles kept their raw paragraph) — rendering duplicated text that
         // looked like a double-ctx.send. Keep raw bubble text; attach segments only.
         console.warn('[chat] segments-count-mismatch | msg_id:', msg_id, '| strippedParts:', strippedParts.length, '| localIds:', localIds.length, '| skipping segmentedContent overwrite');
-        ctx.setMessages(prev => prev.map(m => (localIds.includes(m.id) ? { ...m, segments } : m)));
+        ctx.setMessages((prev: ChatMsg[]) => prev.map((m: ChatMsg) => (localIds.includes(m.id) ? { ...m, segments } : m)));
         return;
       }
-      ctx.setMessages(prev => prev.map(m => {
+      ctx.setMessages((prev: ChatMsg[]) => prev.map((m: ChatMsg) => {
         const idx = localIds.indexOf(m.id);
         if (idx === -1) return m;
         return {
@@ -486,7 +486,7 @@ useEffect(() => {
     if (message.request_id) setBoundedMapEntry(streamingRequestIdRef.current, msg_id, message.request_id, MAX_WS_MSG_ID_MAPPINGS);
     if (!message.request_id) flushPendingSegments();
     const m = ctx.engine.get();
-    ctx.setMessages(prev => insertLiveMessage(prev, {
+    ctx.setMessages((prev: ChatMsg[]) => insertLiveMessage(prev, {
       id: firstId,
       role: 'assistant' as const,
       text: '',
@@ -522,17 +522,17 @@ useEffect(() => {
     const turnId = ctx.canonicalTurnsRef.current.get(msg_id);
     const lastIdx = effParts.length - 1;
     const m = ctx.engine.get();
-    ctx.setMessages(prev => {
+    ctx.setMessages((prev: ChatMsg[]) => {
       // Drop any surplus streaming paragraphs if safeChatPrefix temporarily trims a tail.
       let next = prev
-        .filter(item => !staleIds.has(item.id))
-        .map(item => {
+        .filter((item: ChatMsg) => !staleIds.has(item.id))
+        .map((item: ChatMsg) => {
           const i = activeIds.indexOf(item.id);
           if (i === -1) return item;
           return { ...item, text: effParts[i], isStreaming: true, streamingDone: i !== lastIdx };
         });
-      const present = new Set(next.map(x => x.id));
-      activeIds.forEach((id, i) => {
+      const present = new Set(next.map((x: ChatMsg) => x.id));
+      activeIds.forEach((id: string, i: number) => {
         if (present.has(id)) return;
         next = insertLiveMessage(next, {
           id,
@@ -558,7 +558,7 @@ useEffect(() => {
     ctx.chatRequests.streamEnd(msg_id);
     const ids = ctx.streamingLocalIdRef.current.get(msg_id);
     if (!ids) return;
-    ctx.setMessages(prev => prev.map(m => ids.includes(m.id) ? { ...m, streamingDone: true } : m));
+    ctx.setMessages((prev: ChatMsg[]) => prev.map((m: ChatMsg) => ids.includes(m.id) ? { ...m, streamingDone: true } : m));
     void notifyOnMessage(msg_id, getActiveCharacterName(), ctx.streamingTextRef.current.get(msg_id) ?? '');
     console.log('[chat] stream-end | msg_id:', msg_id, '| bubbles:', ids.length);
   });

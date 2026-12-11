@@ -88,7 +88,7 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
     let reader = detailReaders.current.get(spaceId);
     if (!reader) {
       reader = new ReadCache<StudioSpace | null>(); detailReaders.current.set(spaceId, reader);
-      if (detailReaders.current.size > 32) detailReaders.current.delete(detailReaders.current.keys().next().value);
+      if (detailReaders.current.size > 32) { const oldest = detailReaders.current.keys().next().value; if (oldest) detailReaders.current.delete(oldest); }
     }
     return reader;
   }, []);

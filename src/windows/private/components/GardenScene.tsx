@@ -27,7 +27,7 @@ export function GardenScene({ presenter }: { presenter: GardenPresenter }) {
       </div>
       <p>{snapshot.loading && !data ? t('common.loading') : snapshot.error && !data ? t('v5.garden.unavailable') : t('v5.private.garden.summary')}</p>
       {current && <div className="everyday-garden-growth">
-        <span>{t(stages[current.stage] ?? 'v5.garden.growing')}</span>
+        <span>{t(stages[current.stage as keyof typeof stages] ?? 'v5.garden.growing')}</span>
         <progress value={progress} max={100} aria-label={current.name} />
         <span>{progress}%</span>
       </div>}
