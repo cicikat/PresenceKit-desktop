@@ -70,6 +70,22 @@ describe('prompt asset mutation cache boundary', () => {
     expect(missing.chat_configured).toBeUndefined();
   });
 
+  it('drops a prior connection’s pending lookup even after the replacement has settled', async () => {
+    const { invalidateClientConfig } = await import('./config');
+    let finishOld!: (value: unknown) => void;
+    const next = assets(null);
+    next.characters[0].id = 'b'; next.active.active_character = 'b';
+    invokeGated.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+      .mockResolvedValueOnce(next);
+    const old = getPromptAssets();
+    invalidateClientConfig();
+    const fresh = await getPromptAssets();
+    finishOld(assets('/stale.png'));
+    expect((await old).active.active_character).toBe('b');
+    expect(fresh).toEqual(await getPromptAssets());
+    expect(invokeGated).toHaveBeenCalledTimes(2);
+  });
+
   it('an old request follows the fresh request after a character switch', async () => {
     let finishOld!: (value: unknown) => void;
     let finishNew!: (value: unknown) => void;

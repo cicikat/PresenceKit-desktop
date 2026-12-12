@@ -38,6 +38,11 @@ export function setActiveCharacterInfo(info: ActiveCharacterInfo): void {
   setUIPref(KEY, info);
 }
 
+/** Forget the previous backend before anything can open a new scoped session. */
+export function clearActiveCharacter(): void {
+  setActiveCharacterInfo({ ...DEFAULT_INFO });
+}
+
 /** Broadcasts a same-character avatar mutation to every WebView. */
 export function notifyCharacterAvatarChanged(charId: string): void {
   const current = getActiveCharacterInfo();

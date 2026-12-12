@@ -178,7 +178,6 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
   const [proactiveGapHours, setProactiveGapHours] = useState(0.75);
   const [characterAvatarDataUrl, setCharacterAvatarDataUrl] = useState<string | null>(null);
   const [charSwitchKey, setCharSwitchKey] = useState(0);
-  useEffect(() => onClientConfigChange(() => setCharSwitchKey(key => key + 1)), []);
   const avatarRequestRef = useRef(0);
 
   useEffect(() => {
@@ -220,12 +219,18 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
       }
       void loadCharacterAvatar(info.id || null);
     });
-    let disposed = false;
+    let refreshId = 0;
     const refresh = () => {
+      const request = ++refreshId;
       void getPromptAssets({ force: true })
-        .then(assets => { if (!disposed) updateActiveCharacterFromAssets(assets); })
-        .catch(() => { if (!disposed) void loadCharacterAvatar(getActiveCharacterInfo().id || null); });
+        .then(assets => { if (request === refreshId) updateActiveCharacterFromAssets(assets); })
+        .catch(() => { if (request === refreshId) void loadCharacterAvatar(getActiveCharacterInfo().id || null); });
     };
+    const unsubscribeConfig = onClientConfigChange(() => {
+      setCharSwitchKey(key => key + 1);
+      // HTTP can be healthy even when the new WS handshake never arrives.
+      refresh();
+    });
     // Restore cached identity immediately, then reconcile with the backend. A
     // backend that starts after this WebView must get another chance on connect.
     void loadCharacterAvatar(characterId || null);
@@ -233,7 +238,7 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
     const unsubscribeConnection = wsClient.on('state', state => {
       if (state === 'connected') refresh();
     });
-    return () => { disposed = true; avatarRequestRef.current++; unsubscribe(); unsubscribeConnection(); };
+    return () => { refreshId++; avatarRequestRef.current++; unsubscribeConfig(); unsubscribe(); unsubscribeConnection(); };
   }, [loadCharacterAvatar]);
 
   const mouseRef       = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 });

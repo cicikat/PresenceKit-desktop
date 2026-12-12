@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { getTokenStatus, verifySavedToken } from '../../shared/api/connectionSettings';
 import { onAuthInvalidChange, setAuthInvalid } from '../../shared/api/authGate';
 import { authHold, startupProbe } from '../../shared/api/authRecovery';
+import { clearActiveCharacter } from '../../shared/activeCharacter';
+import { onClientConfigChange } from '../../shared/api/config';
 import { wsClient } from '../../shared/api/ws';
 import { useI18n } from '../../shared/i18n';
 import { StartupSurface } from '../../shared/window/StartupSurface';
@@ -16,6 +18,9 @@ let startupResult: StartupTokenGateResult | undefined;
 /** Check local configuration and probe saved token once before mounting chat. */
 export function prepareOnboarding(): void {
   if (startupCheck) return;
+  // Register once in the main WebView, before any child can subscribe. The
+  // onboarding form can replace the connection while chat is unmounted.
+  onClientConfigChange(clearActiveCharacter);
   startupCheck = resolveStartupTokenGate(
     () => checkTokenStatus(getTokenStatus),
     () => startupProbe(verifySavedToken),

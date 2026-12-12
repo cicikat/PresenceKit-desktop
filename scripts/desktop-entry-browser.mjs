@@ -9,10 +9,12 @@ const fixture = `
  if (cmd==='load_ui_prefs') return '{}';
  if (cmd==='get_token_status') return {configured:!!window.site,prefix:'fixture'};
  if (cmd==='test_backend_auth') {
-   if(args.adminToken!=='fixture') throw 'HTTP 401';
+   if(args.adminToken==='late') await new Promise(r=>window.releaseProbe=r);
+   if(!['fixture','late'].includes(args.adminToken)) throw 'HTTP 401';
    return {label:'fixture',scopes:[]};
  }
  if (cmd==='save_client_config') {
+   if(args.adminToken!=='fixture')window.staleSave=true;
    window.site = args.backendBase.includes('beta') ? 'b':'a';
    return;
  }
@@ -66,7 +68,13 @@ try {
  await password.fill('wrong');await password.press('Enter');
  await page.getByText('请检查后端地址和 token。').waitFor();
  check(await calls('save_client_config')===0,'invalid configuration persisted');
- await password.fill('fixture');await password.press('Enter');
+ await password.fill('late');await password.press('Enter');
+ await page.waitForFunction(()=>!!window.releaseProbe);
+ await password.fill('fixture');
+ await page.evaluate(()=>window.releaseProbe());
+ await page.waitForFunction(()=>!document.querySelector('input[type=password]')?.closest('div')?.parentElement?.querySelector('button:disabled'));
+ check(await password.inputValue()==='fixture' && await calls('save_client_config')===0,'late probe overwrote newer input');
+ await password.press('Enter');
  await page.getByText('Alto question',{exact:true}).waitFor();
  await page.locator('.chat-panel [data-character-avatar=image]').first().waitFor();
  console.log('PASS first configuration, incorrect → corrected, portrait and history');
@@ -110,12 +118,12 @@ try {
  await page.waitForFunction(()=>window.wrongScope || document.body.innerText.includes('Beta question'));
  await page.waitForTimeout(450);
  const result=await page.evaluate(()=>({
-   wrongScope:!!window.wrongScope,role:JSON.parse(localStorage.getItem('emerald.ui.character.active')).id,
+   wrongScope:!!window.wrongScope,staleSave:!!window.staleSave,role:JSON.parse(localStorage.getItem('emerald.ui.character.active')).id,
    oldPortrait:!!document.querySelector('.chat-panel [data-character-avatar=image]'),
    history:document.body.innerText.includes('Beta question'), oldCard:!!document.querySelector('[data-task-id]'),
  }));
  console.log('After changing server with old response delayed and new WS offline:',result);
- verify(!result.wrongScope && result.role==='role-b' && !result.oldPortrait && result.history && !result.oldCard,'backend switch reused a previous identity');
+ verify(!result.staleSave && !result.wrongScope && result.role==='role-b' && !result.oldPortrait && result.history && !result.oldCard,'backend switch reused a previous identity');
  check(!errors.length,errors.join(';'));
  console.log('FAILURES',problems);
  check(!problems.length,problems.join('; '));

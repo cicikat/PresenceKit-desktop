@@ -1,5 +1,6 @@
 import { invokeGated, captureRealitySession, isRealitySessionCurrent } from './authGate';
 import { SessionPreparationError, type RealitySessionSnapshot } from './sessionScope';
+import { onClientConfigChange } from './config';
 import { bindDeliveryReceipt } from './deliveryReceipt';
 import type { ChatResponse, DesktopWakeResponse, GardenState, CoplayState, DiaryListResponse, DiaryEntry, ChatLogDatesResponse, ChatLogDay, MoodState, ActivityState, SensorRealtimeResponse, UploadIngestResponse, UploadError, PromptAssetsResponse, PromptAssetsPatch, PromptAssetsPatchResponse, HiddenStateDebugResponse, PromptAssetCharacter, PromptAssetOption, ActivePromptAssets, GroupSummary, GroupDetail, GroupSendResponse, GroupSettings, ReplyToPayload } from './types';
 
@@ -216,6 +217,7 @@ export function validateUploadFile(filePath: string, fileSize: number): UploadEr
 let promptAssetsCache: PromptAssetsResponse | null = null;
 let promptAssetsInFlight: Promise<PromptAssetsResponse> | null = null;
 let promptAssetsGeneration = 0;
+onClientConfigChange(invalidatePromptAssetsCache);
 
 /** Shared within a WebView; concurrent consumers (ChatWindow/presenter/settings)
  * reuse one request. Mutations below invalidate the cache explicitly. */
@@ -225,7 +227,7 @@ export function getPromptAssets(options: { force?: boolean } = {}): Promise<Prom
   const generation = promptAssetsGeneration;
   const request = invokeGated<unknown>('get_prompt_assets')
     .then(response => {
-      if (generation !== promptAssetsGeneration) return getPromptAssets({ force: true });
+      if (generation !== promptAssetsGeneration) return getPromptAssets();
       promptAssetsCache = normalizePromptAssets(response);
       return promptAssetsCache;
     })

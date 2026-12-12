@@ -45,7 +45,8 @@ activity / presence-nag）是独立 webview，没有共享的 JS 单例，所以
 跨窗同步机制，而不是塞进 `StateEngine`（`shared/state/store.ts` 的 `StateEngine` 只在
 `ChatWindow` 自己的组件树里存活，不跨窗口）。
 
-- `ChatWindow.tsx` 是唯一的 writer：每次 `getPromptAssets()` 解析出 `active.active_character`
+- 主窗 `OnboardingGate` 在挂载其他面板前订阅连接变更，清除旧角色缓存；`ChatWindow` 收到变更即通过 HTTP 重新发现角色。连接和角色变更都会使旧角色资源请求失效，迟到的旧响应不能重新绑定。
+- `ChatWindow.tsx` 负责填充身份：每次 `getPromptAssets()` 解析出 `active.active_character`
   后调用 `updateActiveCharacterFromAssets(assets)`，从 `characters` 列表里查到对应 `label`
   写入缓存；`PromptAssetsSettings` 的 `save()` 切换角色成功后同步刷新。
 - 其余窗口/组件只读：`getActiveCharacterName(fallback?)` 同步取「显示名 → 原始 char_id →
