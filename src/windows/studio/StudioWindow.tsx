@@ -73,6 +73,7 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
   const detailReaders = useRef(new Map<string, ReadCache<StudioSpace | null>>());
   const selectedRef = useRef(selectedId); selectedRef.current = selectedId;
   const [detail, setDetail] = useState<StudioSpace | null>(null);
+  const [verifiedSpace, setVerifiedSpace] = useState<string | null>(null);
   const [detailFailed, setDetailFailed] = useState<string | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -156,12 +157,21 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
     return () => { clearInterval(timer); off(); };
   }, [active, reloadAll]);
 
+  // Never borrow a previous visit's in-flight grant when a retained view is restored.
   useEffect(() => {
-    if (!active) return;
-    if (viewState !== 'ready' || !selectedId) { setDetail(null); return; }
+    if (!active || view !== 'space' || !selectedId) return;
+    return () => { detailReaders.current.get(selectedId)?.invalidate(); };
+  }, [active, view, selectedId]);
+
+  useEffect(() => {
+    if (!active || view !== 'space' || viewState !== 'ready' || !selectedId) {
+      setVerifiedSpace(null);
+      if (viewState !== 'ready' || !selectedId) setDetail(null);
+      return;
+    }
     const reader = detailReader(selectedId);
     const cached = reader.get();
-    setDetail(cached.error ? null : cached.data);
+    setDetail(previous => cached.error ? null : cached.data ?? (previous?.id === selectedId ? previous : null));
     setDetailFailed(null);
     let disposed = false;
     // An externally removed artifact can invalidate a published design without changing the space revision.
@@ -169,10 +179,11 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
       if (disposed || reader.get().loading) return;
       const { data, error } = reader.get();
       setDetail(error ? null : data);
+      setVerifiedSpace(error || !data ? null : selectedId);
       setDetailFailed(error || !data ? selectedId : null);
     });
     return () => { disposed = true; };
-  }, [active, viewState, selectedId, spaces, detailReader]);
+  }, [active, view, viewState, selectedId, spaces, detailReader]);
 
   const ensureLibrary = useCallback((force = false): Promise<void> => {
     if (libraryInFlight.current) return libraryInFlight.current;
@@ -189,6 +200,7 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
   const selectSpace = (spaceId: string) => {
+    if (spaceId !== selectedId) setVerifiedSpace(null);
     const cached = detailReaders.current.get(spaceId)?.get();
     setDetail(cached?.error ? null : cached?.data ?? null);
     setSelectedId(spaceId);
@@ -431,7 +443,7 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
         {viewState === 'ready' && view === 'space' && currentSpace && detail?.id === selectedId && (
           <MuseCanvas
             key={detail.id}
-            space={detail}
+            space={verifiedSpace === selectedId ? detail : { ...detail, view_project_v1: undefined }}
             active={active}
             artifactById={artifactById}
             noteOpen={noteOpen}

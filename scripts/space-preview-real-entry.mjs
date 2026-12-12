@@ -20,7 +20,7 @@ const out = await build({
   define:{'process.env.NODE_ENV':'"production"'},
   stdin:{loader:'tsx',resolveDir:root,contents:
     "import {createRoot} from 'react-dom/client';\n"+
-    "import {useRef} from 'react';\n"+
+    "import {useRef,useState} from 'react';import {RetainedView} from './src/shared/ui/RetainedView';\n"+
     "import {initUIPrefs} from './src/shared/uiPreferences';\n"+
     "import {t} from './src/shared/i18n';\n"+
     "import {StudioWindow} from './src/windows/studio/StudioWindow';\n"+
@@ -29,7 +29,8 @@ const out = await build({
     "const messages=[{role:'assistant',text:'',id:'1',historyDate:'today',artifacts:window.chatFixtures}];\n"+
     "function Chat(){const chat=useChatDraftState({t,messages});const rootRef=useRef(null);"+
     "return <ChatPanelView {...chat} t={t} state={{}} avatars={{her:{},you:{}}} chatFontSize={14} mainLayout='stack' rootRef={rootRef} messages={messages} historyStatus={{kind:'ready'}} input={{subscribe:()=>()=>{},get:()=>''}} voice={{isRecording:false}}/>;}\n"+
-    "initUIPrefs().then(()=>createRoot(document.getElementById('root')).render(<><div id='chat'><Chat/></div><div id='studio'><StudioWindow navOpen onToggleNav={()=>{}} onAskBuild={()=>{}}/></div></>));",
+    "function Studio(){const [active,set]=useState(true); window.toggleStudio=set;return <RetainedView active={active}><StudioWindow navOpen onToggleNav={()=>{}} onAskBuild={()=>{}}/></RetainedView>}\n"+
+    "initUIPrefs().then(()=>createRoot(document.getElementById('root')).render(<><div id='chat'><Chat/></div><div id='studio'><Studio/></div></>));",
   },
 });
 
@@ -143,6 +144,10 @@ try {
         case 'list_studio_spaces':return {spaces:[space]};
         case 'get_studio_space':
           if(args.spaceId!=='studio'||args.charId!=='test-role') throw Error('wrong space or role');
+          if (window.revoked) {
+            await new Promise(resolve=>{window.finishCheck=resolve;});
+            return {...space,view_project_v1:undefined};
+          }
           return space;
         case 'get_conversation_state':return {visibility:[],withdrawn_requests:[]};
         case 'reality_connection_key':return 'fixture-key';
@@ -150,7 +155,10 @@ try {
         case 'read_chat_artifact_source':
           if(args.sessionId!=='fixture-session'||args.connectionKey!=='fixture-key') throw Error('wrong chat receipt');
           return args.artifactId===one?chatLive:chatFailure;
-        case 'offline_preview_open':case 'offline_preview_event':case 'offline_preview_close':return window.runWorker(cmd,args);
+        case 'offline_preview_open':
+          window.opens=(window.opens||0)+1;
+          return window.runWorker(cmd,args);
+        case 'offline_preview_event':case 'offline_preview_close':return window.runWorker(cmd,args);
         default:throw Error('Unexpected fixture IPC '+cmd);
       }
     }};
@@ -192,12 +200,18 @@ try {
     for(let i=0;i<after.length;i+=4) if(Math.max(...[0,1,2].map(k=>Math.abs(after[i+k]-before.frame[i+k])))>24) changed++;
   }
   assert(changed>1200,changed);
-  await studio.getByRole('button',{name:'Original layout',exact:true}).click();
-  await studio.getByText('Original fallback content').waitFor();
+  await page.evaluate(()=>{window.revoked=true;window.toggleStudio(false);});
   await studioCanvas.waitFor({state:'detached'});
   // Keep renderer use serialized: opening chat must not overlap the Studio worker.
   for(let i=0;i<30&&sessions.size;i++) await page.waitForTimeout(100);
   assert.equal(sessions.size,0,'Studio worker did not close');
+  await page.evaluate(()=>window.toggleStudio(true));
+  await page.waitForFunction(()=>!!window.finishCheck);
+  await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(()=>window.opens),1,'cached project reopened before reauthorization');
+  await page.evaluate(()=>window.finishCheck());
+  await studio.getByText('Original fallback content').waitFor();
+  assert.equal(await studio.locator('canvas').count(),0);
 
   const openChat=name=>page.locator('#chat').getByText(name,{exact:true}).locator('../..').getByRole('button',{name:'Preview',exact:true}).click();
   await openChat('live.html');
@@ -228,7 +242,7 @@ try {
   assert.deepEqual(errors,[]);
   assert.deepEqual(requests,[]);
   console.log(JSON.stringify({status:'PASS',studioMeshPixels:orange,studioClickChangedPixels:changed,chatCanvasClick:true,
-    safeLongChatFallback:true,hostRequests:requests.length,nativeTauri:false,worker:'packaged executable'}));
+    safeLongChatFallback:true,revokedResumeBlocked:true,hostRequests:requests.length,nativeTauri:false,worker:'packaged executable'}));
 } finally {
   await browser.close();
   await Promise.allSettled([...sessions.values()].map(session=>session.close()));
