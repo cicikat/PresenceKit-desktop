@@ -10,7 +10,7 @@ import { useI18n } from '../../../shared/i18n';
 import { ChatArtifactPayload } from '../../../shared/api/types';
 import { normalizeChatDisplayText, stripMarkdownSyntax } from '../../../shared/chat/chatDisplay';
 import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
-import { BreathingAvatar, ChatAvatar } from './ChatAvatar';
+import { ChatAvatar } from './ChatAvatar';
 import { renderStreamingContent } from './renderStreamingContent';
 import { useSmoothReply } from '../hooks/useSmoothReply';
 import type { HistoryImage } from '../chatHistory';
@@ -134,11 +134,7 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
   return (
     <div className="everyday-bubble-row everyday-bubble-assistant" {...longPress} onContextMenu={e => { if (!e.defaultPrevented) { e.preventDefault(); onBubbleContextMenu?.(msg, e.clientX, e.clientY); } }} style={{ display: 'flex', gap: 10, padding: 0, alignItems: 'flex-end' }}>
       <div style={{ paddingBottom: 18, flexShrink: 0 }}>
-        {herDataUrl ? (
-          <img src={herDataUrl} style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover' }} />
-        ) : (
-          <ChatAvatar hue={hue} size={28} />
-        )}
+        <ChatAvatar hue={hue} size={28} dataUrl={herDataUrl} />
       </div>
       <div className="everyday-bubble-copy" style={{ maxWidth: '80%' }}>
         {hasText && ttsEnabled && !msg.isStreaming && (

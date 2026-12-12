@@ -2,22 +2,9 @@
 import { useEffect, useRef } from 'react';
 import { MOOD_TABLE } from '../../../shared/state/store';
 
-export function ChatAvatar({ hue, size = 40 }: any) {
-  return (
-    <svg viewBox="0 0 40 40" width={size} height={size}>
-      <defs>
-        <radialGradient id={`cv-${Math.floor(hue)}-${size}`} cx="42%" cy="38%">
-          <stop offset="0%" stopColor={`oklch(0.95 0.04 ${hue})`} />
-          <stop offset="100%" stopColor={`oklch(0.75 0.07 ${hue})`} />
-        </radialGradient>
-      </defs>
-      <circle cx="20" cy="20" r="18" fill={`url(#cv-${Math.floor(hue)}-${size})`} stroke={`oklch(0.50 0.06 ${hue} / 0.3)`} strokeWidth="0.8" />
-      <circle cx="14.5" cy="19" r="2.2" fill={`oklch(0.22 0.05 ${hue})`} />
-      <circle cx="25.5" cy="19" r="2.2" fill={`oklch(0.22 0.05 ${hue})`} />
-      <path d="M 15 26 q 5 3 10 0" stroke={`oklch(0.30 0.05 ${hue})`} strokeWidth="1.4" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { ActiveCharacterAvatar as ChatAvatar } from '../../../shared/ui/CharacterAvatar';
+
+export { ChatAvatar };
 
 export function BreathingAvatar({
   engine,
@@ -47,19 +34,9 @@ export function BreathingAvatar({
     return () => cancelAnimationFrame(raf);
   }, [engine]);
 
-  if (dataUrl) {
-    return (
-      <img
-        ref={elemRef}
-        src={dataUrl}
-        style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', transition: 'transform 0.12s ease-out' }}
-      />
-    );
-  }
-
   return (
     <div ref={elemRef} style={{ display: 'inline-flex', transition: 'transform 0.12s ease-out' }}>
-      <ChatAvatar hue={hue} size={size} />
+      <ChatAvatar hue={hue} size={size} dataUrl={dataUrl} />
     </div>
   );
 }

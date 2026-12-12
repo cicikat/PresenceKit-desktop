@@ -214,6 +214,7 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
     const unsubscribe = subscribeActiveCharacter(info => {
       if (info.id !== characterId) {
         characterId = info.id;
+        setCharacterAvatarDataUrl(null);
         void controlComputerUse('stop').catch(() => {});
         setCharSwitchKey(key => key + 1);
       }

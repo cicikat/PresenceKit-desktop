@@ -1,3 +1,4 @@
+import { CharacterAvatar } from '../../../shared/ui/CharacterAvatar';
 // Group chat message bubble + avatar, extracted from GroupChatPanel.tsx
 // (fe-hygiene-r2 S3). Rendering is unchanged; the panel keeps composition,
 // state and the WS orchestration.
@@ -41,27 +42,7 @@ function renderStreamingContent(text: string, isDone: boolean) {
 // ── Avatar placeholder ────────────────────────────────────────────────────────
 
 export function CharAvatar({ entry, size = 32 }: { entry: RosterEntry | undefined; size?: number }) {
-  if (entry?.avatarDataUrl) {
-    return (
-      <img
-        src={entry.avatarDataUrl}
-        style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-      />
-    );
-  }
-  const initial = (entry?.label ?? '?')[0].toUpperCase();
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'oklch(0.85 0.07 210)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: size * 0.44, fontWeight: 600,
-      color: 'oklch(0.28 0.09 210)',
-      fontFamily: 'var(--font-serif)',
-    }}>
-      {initial}
-    </div>
-  );
+  return <CharacterAvatar name={entry?.label} dataUrl={entry?.avatarDataUrl} size={size} hue={210} />;
 }
 
 // ── Bubble ────────────────────────────────────────────────────────────────────

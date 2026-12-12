@@ -1,3 +1,4 @@
+import { CharacterAvatar } from '../../shared/ui/CharacterAvatar';
 import { useEffect, useRef, useState } from 'react';
 import { emitTo } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -91,7 +92,7 @@ export function IncomingCallWindow() {
     <div className="incoming-call__topline"><span className="incoming-call__dot" /> 加密视频通话 <span>LIVE</span></div>
     <div className="incoming-call__center">
       <div className="incoming-call__rings" aria-hidden="true"><i /><i /><i /></div>
-      <div className="incoming-call__avatar" aria-hidden="true">{avatar ? <img src={avatar} alt="" /> : charName.slice(0, 1)}</div>
+      <div className="incoming-call__avatar" aria-hidden="true"><CharacterAvatar name={charId ? charName : null} dataUrl={avatar} size={104} /></div>
       <div className="incoming-call__eyebrow">正在呼叫你</div>
       <h1>{charName}</h1>
       <p>想和你视频聊一会儿</p>

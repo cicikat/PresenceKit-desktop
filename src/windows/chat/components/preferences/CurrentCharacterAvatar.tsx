@@ -1,3 +1,4 @@
+import { ActiveCharacterAvatar } from '../../../../shared/ui/CharacterAvatar';
 import { useEffect, useRef, useState } from 'react';
 import { getCharacterAvatar, uploadCharacterAvatar } from '../../../../shared/api/backend';
 import { getActiveCharacterInfo, notifyCharacterAvatarChanged, subscribeActiveCharacter } from '../../../../shared/activeCharacter';
@@ -8,19 +9,19 @@ import { prefActionButtonStyle } from './PrefAtoms';
 export function CurrentCharacterAvatar() {
   const { t } = useI18n();
   const [character, setCharacter] = useState(getActiveCharacterInfo);
-  const [avatar, setAvatar] = useState<string | null>(null);
+  const [photo, setAvatar] = useState<{ id: string; url: string | null } | null>(null);
   const [crop, setCrop] = useState<{ url: string; id: string } | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const saving = useRef(false);
-  useEffect(() => subscribeActiveCharacter(() => setCharacter(getActiveCharacterInfo())), []);
+  useEffect(() => subscribeActiveCharacter(setCharacter), []);
   useEffect(() => {
     let stale = false;
     setAvatar(null); setError(false);
     if (character.id) void getCharacterAvatar(character.id).then(value => {
-      if (!stale) setAvatar(value);
+      if (!stale) setAvatar({ id: character.id, url: value });
     }).catch(() => { if (!stale) setError(true); });
     return () => { stale = true; };
   }, [character.id, character.avatarRevision, revision]);
@@ -38,7 +39,7 @@ export function CurrentCharacterAvatar() {
   }
   return <>
     <div className="settings-avatar">
-      <div className="settings-avatar__preview">{avatar ? <img src={avatar} alt={t('settings.avatar.title')} /> : <span>{character.name?.slice(0, 1) || '◇'}</span>}</div>
+      <div className="settings-avatar__preview"><ActiveCharacterAvatar size={64} dataUrl={photo?.id === character.id ? photo.url : null} /></div>
       <div className="settings-avatar__copy"><strong>{t('settings.avatar.title')}</strong></div>
       <button style={prefActionButtonStyle} disabled={!character.id || busy} onClick={() => input.current?.click()}>{t(busy ? 'settings.avatar.saving' : 'settings.avatar.change')}</button>
       <input ref={input} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={event => {

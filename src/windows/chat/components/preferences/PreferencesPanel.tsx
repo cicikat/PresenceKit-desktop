@@ -1,3 +1,4 @@
+import { ActiveCharacterAvatar } from '../../../../shared/ui/CharacterAvatar';
 import { useDialogFocus } from '../../../../shared/ui/useDialogFocus';
 import { OtherIcon } from '../../../../shared/ui/OtherIcon';
 import { OtherEntries } from '../OtherEntries';
@@ -349,22 +350,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                         flexShrink: 0, background: 'var(--paper-2)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                       }}>
-                        {avatars.her.dataUrl ? (
-                          <img src={avatars.her.dataUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                          <svg viewBox="0 0 40 40" width={40} height={40}>
-                            <defs>
-                              <radialGradient id="pref-av-her" cx="42%" cy="38%">
-                                <stop offset="0%" stopColor="oklch(0.95 0.04 72)" />
-                                <stop offset="100%" stopColor="oklch(0.75 0.07 72)" />
-                              </radialGradient>
-                            </defs>
-                            <circle cx="20" cy="20" r="18" fill="url(#pref-av-her)" stroke="oklch(0.50 0.06 72 / 0.3)" strokeWidth="0.8" />
-                            <circle cx="14.5" cy="19" r="2.2" fill="oklch(0.22 0.05 72)" />
-                            <circle cx="25.5" cy="19" r="2.2" fill="oklch(0.22 0.05 72)" />
-                            <path d="M 15 26 q 5 3 10 0" stroke="oklch(0.30 0.05 72)" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-                          </svg>
-                        )}
+                        <ActiveCharacterAvatar size={48} dataUrl={avatars.her.dataUrl} />
                       </div>
                       <span className="mono" style={{ fontSize: 10, letterSpacing: 1.4, color: 'var(--ink-3)', flex: 1 }}>HER</span>
                       <button onClick={() => herFileRef.current?.click()} style={{
