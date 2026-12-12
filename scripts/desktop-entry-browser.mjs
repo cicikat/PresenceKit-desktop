@@ -32,7 +32,8 @@ const fixture = `
  if (cmd==='load_chat_log_day') return {entries:[{user:title+' question',assistant:title+' answer',ts:Date.now()/1000-30}],raw_fallback:false};
  if (cmd==='conversation_request' && args.action==='state') return {revision:2,history_revision:1,executions:[],withdrawn_requests:[],recent_terminal:[],visibility:[]};
  if (cmd==='conversation_request' && args.action==='tasks') {
-   if (window.taskOffline) throw 'HTTP 503';
+   if (site==='b') throw 'HTTP 404';
+   if (window.taskOffline) {window.offlineChecks=(window.offlineChecks||0)+1; throw 'HTTP 503';}
    if (!window.task || site!=='a') return {tasks:[]};
    const task = window.task;
    return {tasks:[task,{...task,status:'queued',revision:1,reply:undefined}]};
@@ -43,6 +44,7 @@ const fixture = `
    return {ok:true};
  }
  if (cmd==='send_chat') {
+   if (site==='b') throw 'CHAT_REQUEST_INTERRUPTED';
    const now=Date.now()/1000;
    window.task={task_id:'a'.repeat(32),request_id:args.requestId,turn_id:'',revision:2,status:'running',
      summary:'Fixture task',created_at:now,updated_at:now};
@@ -78,11 +80,15 @@ try {
  await page.getByText('Alto question',{exact:true}).waitFor();
  await page.locator('.chat-panel [data-character-avatar=image]').first().waitFor();
  console.log('PASS first configuration, incorrect → corrected, portrait and history');
+ await page.evaluate(()=>window.taskOffline=true);
  await page.locator('textarea').fill('fixture work');await page.locator('textarea').press('Enter');
  await page.waitForFunction(()=>window.calls.some(c=>c.cmd==='get_chat_request'));
- await event('chat_tasks_changed');
- await card.getByText('运行中').waitFor();
  const retry=page.getByRole('button',{name:'发送失败，点击重新发送'});
+ await page.waitForFunction(()=>window.offlineChecks>0);
+ verify(!await retry.count(),'failed parent offered retry before an inbox read');
+ await page.evaluate(()=>window.taskOffline=false);
+ await page.getByRole('button',{name:'暂时查不到进度 · 重新查询'}).click();
+ await card.getByText('运行中').waitFor();
  verify(!await retry.count(),'dispatched task coexists with a resend button');
  await page.evaluate(()=>window.taskOffline=true);
  await card.locator('button').click();await card.getByText('暂时查不到进度').waitFor();
@@ -124,6 +130,11 @@ try {
  }));
  console.log('After changing server with old response delayed and new WS offline:',result);
  verify(!result.staleSave && !result.wrongScope && result.role==='role-b' && !result.oldPortrait && result.history && !result.oldCard,'backend switch reused a previous identity');
+ await page.keyboard.press('Escape');
+ await page.locator('textarea').fill('unsupported tasks fixture');await page.locator('textarea').press('Enter');
+ await retry.waitFor();
+ check(await retry.count()===1 && await calls('send_chat')===2,'legacy explicit failure or automatic resend');
+ console.log('PASS legacy tasks 404 still allows manual retry on explicit failure');
  check(!errors.length,errors.join(';'));
  console.log('FAILURES',problems);
  check(!problems.length,problems.join('; '));

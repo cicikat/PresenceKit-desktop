@@ -39,3 +39,26 @@ describe('task inbox replay',()=>{
     expect(withTaskCards(messages,[task],true).some(m=>m.task?.status==='failed')).toBe(false);
   });
 });
+
+const retry:ChatMsg = {...messages[0],delivery:'failed',requestId:'req',retryDraft:{text:'do work',attachments:[]}};
+describe('dispatch evidence is independent of the parent reply',()=>{
+  it.each(['queued','running','waiting_user','unknown','succeeded','failed','cancelled'] as const)(
+    'a %s task never invites replay of its parent, including offline',status=>{
+      const card = {...task,status};
+      for(const delivery of ['failed','not_executed','unknown','interrupted_unknown'] as const) {
+        const original={...retry,delivery};
+        const unrelated={...retry,id:'other',requestId:'other',turnId:task.turn_id};
+        const view=withTaskCards([original,unrelated],[card],true);
+        expect(view.find(m=>m.id==='req')?.retryDraft).toBeUndefined();
+        expect(view.find(m=>m.id==='other')?.retryDraft).toBe(unrelated.retryDraft);
+        expect(original.retryDraft).toBeTruthy();
+      }
+    });
+  it('requires an inbox read after parent failure, not after a pre-dispatch rejection',()=>{
+    const refused:ChatMsg={...retry,id:'refused',requestId:'refused',delivery:'not_executed'};
+    const pending=withTaskCards([retry,refused],[],false,new Set());
+    expect(pending[0].taskCheckPending).toBe(true);
+    expect(pending[1]).toBe(refused);
+    expect(withTaskCards([retry],[],false,new Set(['req']))[0]).toBe(retry);
+  });
+});
