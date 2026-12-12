@@ -74,117 +74,95 @@ class AvatarStore {
     this.listeners.forEach(fn => fn(snap));
   }
 
-  async init(): Promise<void> {
-    try {
-      const json = await invoke<string>('read_avatars_json');
-      const data: AvatarsJson = JSON.parse(json);
-      const herPath = data.her?.path ?? null;
-      const youPath = data.you?.path ?? null;
-      const visible = data.you?.visible ?? false;
-      // The first useful avatar is emitted as soon as it is ready; backgrounds are
-      // intentionally lower priority and never delay the preferences/chat header.
-      const loadRole = async (path: string | null) => path ? invoke<string>('load_avatar', { path }).catch(() => null) : null;
-      const [her, you] = await Promise.all([loadRole(herPath), loadRole(youPath)]);
-      if (her && herPath) this.config.her = { path: herPath, dataUrl: her };
-      if (you && youPath) this.config.you = { path: youPath, dataUrl: you, visible };
-      if (her || you) this.emit();
-      void Promise.all([
-        this.loadPrivateCover(data.private_cover?.path),
-        this.loadDreamBackground('day', data.dream_background_day?.path),
-        this.loadDreamBackground('night', data.dream_background_night?.path ?? data.dream_background?.path),
-        this.loadChatBackground(data.chat_background?.path),
-      ]).then(() => this.emit());
-    } catch {}
-    if (!this.config.her.dataUrl && !this.config.you.dataUrl) this.emit();
+  private initialRead?: Promise<void>;
+  private writes: Promise<void> = Promise.resolve();
+
+  init(): Promise<void> {
+    return this.initialRead ??= this.readInitial().catch(error => {
+      this.initialRead = undefined;
+      throw error; // Never overwrite unreadable metadata with an empty snapshot.
+    });
   }
 
-  private async loadDreamBackground(tone: DreamBackgroundTone, path?: string): Promise<void> {
-    if (!path) return;
-    try {
-      const dataUrl = await invoke<string>('load_avatar', { path });
-      this.config.dreamBackgrounds[tone] = { path, dataUrl };
-    } catch {}
-  }
-
-  private async loadPrivateCover(path?: string): Promise<void> {
-    if (!path) return;
-    try { this.config.privateCover = { path, dataUrl: await invoke<string>('load_avatar', { path }) }; } catch {}
-  }
-
-  async setPrivateCover(blob: Blob): Promise<void> {
-    const b64 = await blobToBase64(blob);
-    const path = await invoke<string>('save_avatar', { role: 'private_cover', imageB64: b64 });
-    const previous = this.config.privateCover;
-    this.config.privateCover = { path, dataUrl: 'data:image/png;base64,' + b64 };
-    try { await this.saveJson(); } catch (error) { this.config.privateCover = previous; throw error; }
+  private async readInitial() {
+    const data: AvatarsJson = JSON.parse(await invoke<string>('read_avatars_json'));
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid image preferences');
+    const load = async (path?: string | null): Promise<DreamBackgroundAsset> => {
+      if (!path || typeof path !== 'string') return { path: null, dataUrl: null };
+      return { path, dataUrl: await invoke<string>('load_avatar', { path }).catch(() => null) };
+    };
+    const [her, you] = await Promise.all([load(data.her?.path), load(data.you?.path)]);
+    this.config = { ...this.config, her, you: { ...you, visible: data.you?.visible === true } };
+    this.emit(); // Render portraits first; queued writes wait for all paths.
+    const [day, night, privateCover, chatBackground] = await Promise.all([
+      load(data.dream_background_day?.path), load(data.dream_background_night?.path ?? data.dream_background?.path),
+      load(data.private_cover?.path), load(data.chat_background?.path),
+    ]);
+    this.config = { ...this.config, dreamBackgrounds: { day, night }, privateCover, chatBackground };
     this.emit();
   }
 
-  private async loadChatBackground(path?: string): Promise<void> {
-    if (!path) return;
-    try {
-      const dataUrl = await invoke<string>('load_avatar', { path });
-      this.config.chatBackground = { path, dataUrl };
-    } catch {}
+  private update(change: (next: AvatarConfig) => Promise<void> | void): Promise<void> {
+    const write = this.writes.then(async () => {
+      await this.init();
+      const next: AvatarConfig = { ...this.config, dreamBackgrounds: { ...this.config.dreamBackgrounds } };
+      await change(next);
+      await this.saveJson(next);
+      this.config = next;
+      this.emit();
+    });
+    this.writes = write.catch(() => {});
+    return write;
   }
 
-  async setAvatar(role: 'her' | 'you', blob: Blob): Promise<void> {
-    const b64 = await blobToBase64(blob);
-    const dataUrl = `data:image/png;base64,${b64}`;
-    const path = await invoke<string>('save_avatar', { role, imageB64: b64 });
-    if (role === 'her') {
-      this.config.her = { path, dataUrl };
-    } else {
-      this.config.you = { ...this.config.you, path, dataUrl };
-    }
-    await this.saveJson();
-    this.emit();
+  private async saveImage(role: string, blob: Blob): Promise<DreamBackgroundAsset> {
+    const imageB64 = await blobToBase64(blob);
+    const path = await invoke<string>('save_avatar', { role, imageB64 });
+    return { path, dataUrl: 'data:image/png;base64,' + imageB64 };
   }
 
-  async setYouVisible(visible: boolean): Promise<void> {
-    this.config.you = { ...this.config.you, visible };
-    await this.saveJson();
-    this.emit();
+  setPrivateCover(blob: Blob) {
+    return this.update(async next => { next.privateCover = await this.saveImage('private_cover', blob); });
   }
 
-  async setDreamBackground(tone: DreamBackgroundTone, blob: Blob): Promise<void> {
-    const b64 = await blobToBase64(blob);
-    const dataUrl = `data:image/png;base64,${b64}`;
-    const path = await invoke<string>('save_avatar', { role: `dream_background_${tone}`, imageB64: b64 });
-    this.config.dreamBackgrounds[tone] = { path, dataUrl };
-    await this.saveJson();
-    this.emit();
+  setAvatar(role: 'her' | 'you', blob: Blob) {
+    return this.update(async next => {
+      const image = await this.saveImage(role, blob);
+      if (role === 'her') next.her = image;
+      else next.you = { ...next.you, ...image };
+    });
   }
 
-  async clearDreamBackground(tone: DreamBackgroundTone): Promise<void> {
-    this.config.dreamBackgrounds[tone] = { path: null, dataUrl: null };
-    await this.saveJson();
-    this.emit();
+  setYouVisible(visible: boolean) {
+    return this.update(next => { next.you = { ...next.you, visible }; });
   }
 
-  async setChatBackground(blob: Blob): Promise<void> {
-    const b64 = await blobToBase64(blob);
-    const dataUrl = `data:image/png;base64,${b64}`;
-    const path = await invoke<string>('save_avatar', { role: 'chat_background', imageB64: b64 });
-    this.config.chatBackground = { path, dataUrl };
-    await this.saveJson();
-    this.emit();
+  setDreamBackground(tone: DreamBackgroundTone, blob: Blob) {
+    return this.update(async next => {
+      next.dreamBackgrounds[tone] = await this.saveImage('dream_background_' + tone, blob);
+    });
   }
 
-  async clearChatBackground(): Promise<void> {
-    this.config.chatBackground = { path: null, dataUrl: null };
-    await this.saveJson();
-    this.emit();
+  clearDreamBackground(tone: DreamBackgroundTone) {
+    return this.update(next => { next.dreamBackgrounds[tone] = { path: null, dataUrl: null }; });
   }
 
-  private async saveJson(): Promise<void> {
+  setChatBackground(blob: Blob) {
+    return this.update(async next => { next.chatBackground = await this.saveImage('chat_background', blob); });
+  }
+
+  clearChatBackground() {
+    return this.update(next => { next.chatBackground = { path: null, dataUrl: null }; });
+  }
+
+  private async saveJson(config: AvatarConfig) {
     const data: AvatarsJson = {
-      her: this.config.her.path ? { path: this.config.her.path } : null,
-      you: { path: this.config.you.path, visible: this.config.you.visible },
-      dream_background_day: this.config.dreamBackgrounds.day.path ? { path: this.config.dreamBackgrounds.day.path } : null,
-      dream_background_night: this.config.dreamBackgrounds.night.path ? { path: this.config.dreamBackgrounds.night.path } : null,
-      private_cover: this.config.privateCover?.path ? { path: this.config.privateCover.path } : null,
-      chat_background: this.config.chatBackground.path ? { path: this.config.chatBackground.path } : null,
+      her: config.her.path ? { path: config.her.path } : null,
+      you: { path: config.you.path, visible: config.you.visible },
+      dream_background_day: config.dreamBackgrounds.day.path ? { path: config.dreamBackgrounds.day.path } : null,
+      dream_background_night: config.dreamBackgrounds.night.path ? { path: config.dreamBackgrounds.night.path } : null,
+      private_cover: config.privateCover?.path ? { path: config.privateCover.path } : null,
+      chat_background: config.chatBackground.path ? { path: config.chatBackground.path } : null,
     };
     await invoke('write_avatars_json', { json: JSON.stringify(data) });
   }

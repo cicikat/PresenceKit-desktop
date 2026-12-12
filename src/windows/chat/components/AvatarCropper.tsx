@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import Cropper from 'react-easy-crop';
+import { useI18n } from '../../../shared/i18n';
 import { cropImageToBlob } from '../../../shared/images/cropImageToBlob';
 
 export function AvatarCropper({
@@ -16,18 +17,25 @@ export function AvatarCropper({
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+  const { t } = useI18n();
   const [confirming, setConfirming] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const message = invalid ? t('localImage.invalid') : saveFailed ? t('localImage.saveFailed') : error;
 
   const onCropComplete = useCallback((_: any, areaPixels: any) => {
     setCroppedAreaPixels(areaPixels);
   }, []);
 
   const handleConfirm = async () => {
-    if (!croppedAreaPixels || confirming) return;
+    if (!croppedAreaPixels || confirming || invalid) return;
+    setSaveFailed(false);
     setConfirming(true);
     try {
       const blob = await cropImageToBlob(imageSrc, croppedAreaPixels, 256, 256);
       await onConfirm(blob);
+    } catch {
+      setSaveFailed(true);
     } finally {
       setConfirming(false);
     }
@@ -45,7 +53,9 @@ export function AvatarCropper({
         </div>
         <div className="avatar-cropper__stage">
           <Cropper
+            disableAutomaticStylesInjection
             image={imageSrc}
+            mediaProps={{ onError: () => setInvalid(true) }}
             crop={crop}
             zoom={zoom}
             aspect={1}
@@ -66,18 +76,18 @@ export function AvatarCropper({
               style={{ flex: 1 }}
             />
           </div>
-          {error && (
-            <div className="mono" style={{ color: 'var(--danger)', fontSize: 9.5, letterSpacing: 0.8 }}>
-              {error}
+          {message && (
+            <div role="alert" className="mono" style={{ color: 'var(--danger)', fontSize: 9.5, letterSpacing: 0.8 }}>
+              {message}
             </div>
           )}
           <div className="avatar-cropper__actions">
-            <button onClick={onCancel} style={{
+            <button disabled={confirming} onClick={onCancel} style={{
               minHeight: 40, padding: '8px 20px', borderRadius: 4, fontSize: 12.5,
               background: 'var(--paper)', border: '1px solid var(--paper-edge)',
               color: 'var(--ink-2)', cursor: 'pointer', fontFamily: 'inherit',
             }}>取消</button>
-            <button onClick={handleConfirm} disabled={confirming} style={{
+            <button onClick={handleConfirm} disabled={confirming || invalid || !croppedAreaPixels} style={{
               minHeight: 40, padding: '8px 20px', borderRadius: 4, fontSize: 12.5,
               background: confirming ? 'var(--paper-3)' : 'var(--ink)',
               border: 'none',

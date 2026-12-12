@@ -1,3 +1,4 @@
+import { appStyle } from '../../../shared/appStyle';
 import { DesignMountsSuspended } from '../../../shared/design-mod/mounts';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -232,13 +233,13 @@ export function DesignModHost({ nativePage = false, presentersCovered, engine, p
       if (!isCurrentRequest()) return;
       applyDesignModPackage(pkg);
       if (pkg.styleText) {
-        const style = document.createElement('style');
+        const style = appStyle();
         style.dataset.designModStyle = pkg.manifest.id;
         style.textContent = pkg.styleText;
         document.head.appendChild(style);
         styleRef.current = style;
       }
-      const imported = importDesignMod(pkg.entrySource);
+      const imported = importDesignMod(pkg.entrySource, pkg.manifest.id, pkg.manifest.entry);
       let module: { activate?: unknown };
       try {
         module = await imported.modulePromise;

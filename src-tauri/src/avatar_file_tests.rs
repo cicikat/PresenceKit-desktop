@@ -14,17 +14,30 @@ fn cleanup_removes_only_old_generated_files_for_same_role() {
     ));
     fs::create_dir_all(&dir).unwrap();
 
-    let keep = dir.join("her_200.png");
-    let old_same_role = dir.join("her_100.png");
-    let other_role = dir.join("you_100.png");
-    let default_avatar = dir.join("her_default.png");
+    let images = dir.join("avatars");
+    fs::create_dir_all(&images).unwrap();
+    let keep = images.join("her_200.png");
+    let old_same_role = images.join("her_100.png");
+    let staged = images.join("her_300.png");
+    let other_role = images.join("you_100.png");
+    let default_avatar = images.join("her_default.png");
     let unrelated = dir.join("notes.txt");
-    for path in [&keep, &old_same_role, &other_role, &default_avatar, &unrelated] {
+    for path in [&staged, &keep, &old_same_role, &other_role, &default_avatar, &unrelated] {
         fs::write(path, []).unwrap();
     }
 
-    cleanup_old_generated_avatars(&dir, "her", &keep).unwrap();
+    use crate::commands::avatar::publish_metadata;
+    let metadata = dir.join("avatars.json");
+    let old = serde_json::json!({"her": {"path": old_same_role}, "you": {"path": other_role}});
+    let new = serde_json::json!({"her": {"path": keep}, "you": {"path": other_role}});
+    publish_metadata(&dir, &old.to_string()).unwrap();
+    assert!(publish_metadata(&dir, "[]").is_err());
+    assert_eq!(fs::read_to_string(&metadata).unwrap(), old.to_string());
+    assert!(old_same_role.exists());
 
+    publish_metadata(&dir, &new.to_string()).unwrap();
+    assert_eq!(fs::read_to_string(&metadata).unwrap(), new.to_string());
+    assert!(staged.exists());
     assert!(keep.exists());
     assert!(!old_same_role.exists());
     assert!(other_role.exists());

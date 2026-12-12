@@ -10,6 +10,8 @@ import {
   type DesignSatelliteSnapshot,
 } from "../../shared/design-mod/satellite";
 import { createObjectUrlFromBase64 } from "../../shared/design-mod/disposer";
+import { appStyle } from '../../shared/appStyle';
+import { importDesignMod } from "../../shared/design-mod/entryLoader";
 import { createResourceDisposer } from "../../shared/design-mod/disposer";
 import "./DesignSatelliteWindow.css";
 
@@ -224,7 +226,7 @@ export function DesignSatelliteWindow() {
       const styleText = surface.style ? await readDesignFile(surface.style) : "";
       if (invalidated()) return;
       if (styleText) {
-        const style = document.createElement("style");
+        const style = appStyle();
         style.dataset.designSatelliteStyle = SURFACE_ID;
         style.textContent = styleText;
         document.head.appendChild(style);
@@ -233,9 +235,9 @@ export function DesignSatelliteWindow() {
       const entrySource = await readDesignFile(surface.entry);
       if (invalidated()) return;
       if (/^\s*import\s+|\bimport\s*\(/m.test(entrySource)) throw new Error("设计卫星 entry.js 不得包含裸 import");
-      const entryUrl = URL.createObjectURL(new Blob([entrySource], { type: "text/javascript" }));
-      resources.add(() => URL.revokeObjectURL(entryUrl));
-      const module = (await import(/* @vite-ignore */ entryUrl)) as SurfaceEntryModule;
+      const imported = importDesignMod(entrySource, MOD_ID, surface.entry);
+      resources.add(imported.revoke);
+      const module = (await imported.modulePromise) as SurfaceEntryModule;
       if (invalidated()) return;
       if (typeof module.activate !== "function") throw new Error("设计卫星 entry.js 必须导出 activate(host)");
       if (!rootRef.current || !underlayRef.current || !componentRef.current || !overlayRef.current)

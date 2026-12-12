@@ -1,3 +1,4 @@
+import { appStyle } from '../../../shared/appStyle';
 import { WorkspaceBackButton } from '../../../shared/ui/WorkspaceBackButton';
 /* ============================================================
  * GroupChatPanel — 多角色群聊面板 (spec-10 §4)
@@ -78,7 +79,7 @@ export function GroupChatPanel({
   useEffect(() => {
     const id = 'emerald-streaming-keyframes';
     if (document.getElementById(id)) return;
-    const style = document.createElement('style');
+    const style = appStyle();
     style.id = id;
     style.textContent = `
       @keyframes streaming-cursor-blink { 0%,100%{opacity:.6} 50%{opacity:.15} }

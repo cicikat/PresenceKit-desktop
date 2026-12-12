@@ -1,3 +1,4 @@
+import { appStyle } from '../../../shared/appStyle';
 import { memo } from 'react';
 import { ChatInputState } from '../chatInputState';
 import { ChatPanelView } from './ChatPanelView';
@@ -264,7 +265,7 @@ export const ChatPanel = memo(function ChatPanel({ archiveRequest = 0, hidden = 
   useEffect(() => {
     const id = 'emerald-streaming-keyframes';
     if (document.getElementById(id)) return;
-    const style = document.createElement('style');
+    const style = appStyle();
     style.id = id;
     style.textContent = `
       @keyframes streaming-cursor-blink { 0%,100%{opacity:.6} 50%{opacity:.15} }

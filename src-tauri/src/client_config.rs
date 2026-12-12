@@ -254,12 +254,17 @@ pub(crate) fn read_json(path: &PathBuf) -> Option<String> {
 fn local_config_candidates<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Vec<PathBuf> {
     let mut paths = Vec::new();
 
-    if let Ok(dir) = std::env::current_dir() {
-        paths.push(dir.join("config").join("client.local.json"));
-        paths.push(dir.join("..").join("config").join("client.local.json"));
-    }
-
-    if cfg!(debug_assertions) {
+    // A packaged shortcut can run with any working directory. Never let that
+    // directory override the user's saved server, token or sensor switches.
+    if !cfg!(debug_assertions) {
+        if let Ok(dir) = app.path().app_config_dir() {
+            paths.push(dir.join("client.local.json"));
+        }
+    } else {
+        if let Ok(dir) = std::env::current_dir() {
+            paths.push(dir.join("config").join("client.local.json"));
+            paths.push(dir.join("..").join("config").join("client.local.json"));
+        }
         paths.push(
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("..")
@@ -275,8 +280,10 @@ fn local_config_candidates<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Vec<
         }
     }
 
-    if let Ok(dir) = app.path().app_config_dir() {
-        paths.push(dir.join("client.local.json"));
+    if cfg!(debug_assertions) {
+        if let Ok(dir) = app.path().app_config_dir() {
+            paths.push(dir.join("client.local.json"));
+        }
     }
 
     paths
@@ -434,6 +441,10 @@ fn merge_client_config_json(
 }
 
 pub(crate) fn target_config_path<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {
+    if !cfg!(debug_assertions) {
+        return app.path().app_config_dir()
+            .map(|dir| dir.join("client.local.json")).map_err(|e| e.to_string());
+    }
     let candidates = local_config_candidates(app);
     if let Some(existing) = candidates.iter().find(|p| p.exists()) {
         return Ok(existing.clone());
@@ -442,6 +453,20 @@ pub(crate) fn target_config_path<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -
         .into_iter()
         .last()
         .ok_or_else(|| "无法定位配置目录".to_string())
+}
+
+// Portable installs can seed settings next to the executable. Preserve those
+// fields on the first save, then keep all subsequent writes in the user profile.
+fn config_for_save(app: &tauri::AppHandle) -> Result<serde_json::Value, String> {
+    for path in local_config_candidates(app) {
+        if !path.try_exists().map_err(|e| e.to_string())? { continue; }
+        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        let value: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+            .map_err(|e| e.to_string())?;
+        if !value.is_object() { return Err("无效的客户端配置".into()); }
+        return Ok(value);
+    }
+    Ok(serde_json::json!({}))
 }
 
 #[tauri::command]
@@ -456,9 +481,7 @@ pub fn save_client_config(
         std::fs::create_dir_all(parent).map_err(|e| format!("无法创建配置目录: {e}"))?;
     }
 
-    let existing = read_json(&path)
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
+    let existing = config_for_save(&app)?;
     let merged = merge_client_config_json(
         existing,
         &backend_base,
@@ -484,9 +507,7 @@ pub fn save_visual_perception_config(
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("无法创建配置目录: {e}"))?;
     }
-    let existing = read_json(&path)
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
+    let existing = config_for_save(app)?;
     let mut root = existing.as_object().cloned().unwrap_or_default();
     root.insert(
         "visualPerceptionConfig".into(),

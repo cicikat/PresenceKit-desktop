@@ -86,28 +86,6 @@ fn is_generated_avatar_for_role(file_name: &str, role: &str) -> bool {
     !timestamp.is_empty() && timestamp.bytes().all(|byte| byte.is_ascii_digit())
 }
 
-fn cleanup_old_generated_avatars(dir: &Path, role: &str, keep_path: &Path) -> Result<(), String> {
-    for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let path = entry.path();
-        if path == keep_path || !path.is_file() {
-            continue;
-        }
-        let Some(file_name) = path.file_name().and_then(|value| value.to_str()) else {
-            continue;
-        };
-        if is_generated_avatar_for_role(file_name, role) {
-            if let Err(error) = fs::remove_file(&path) {
-                eprintln!(
-                    "[avatar] 无法清理同用途旧头像 {}: {error}",
-                    path.display()
-                );
-            }
-        }
-    }
-    Ok(())
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()

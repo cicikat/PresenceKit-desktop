@@ -244,8 +244,6 @@ export function DreamPrefsPane({
     try {
       await avatarStore.setDreamBackground(backgroundCropTone, blob);
       closeBackgroundCropper();
-    } catch (error) {
-      setBackgroundError(String(error));
     } finally {
       setBackgroundSaving(false);
     }

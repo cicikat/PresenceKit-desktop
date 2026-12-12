@@ -1,3 +1,6 @@
+// CSP can block react-easy-crop's runtime <style> in a packaged WebView.
+import 'react-easy-crop/react-easy-crop.css';
+
 export interface PixelCrop {
   x: number;
   y: number;
@@ -30,5 +33,8 @@ export async function cropImageToBlob(
     pixelCrop.x, pixelCrop.y, pixelCrop.width, pixelCrop.height,
     0, 0, canvas.width, canvas.height,
   );
-  return new Promise(resolve => canvas.toBlob(blob => resolve(blob!), 'image/png'));
+  return new Promise((resolve, reject) => canvas.toBlob(blob => {
+    if (blob) resolve(blob);
+    else reject(new Error('PNG encoding failed'));
+  }, 'image/png'));
 }

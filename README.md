@@ -80,7 +80,7 @@ On **Windows**, the Tauri process can capture keyboard / mouse / focused-window 
 By default the client expects a backend at `http://127.0.0.1:8080` on the same machine. To point it elsewhere or set your device token:
 
 - **Recommended**: open the app → Preferences → Connection Settings, and fill in the backend URL and token from inside the UI. No file editing required.
-- **Advanced / headless**: copy `config/client.example.json` to `config/client.local.json` and edit `backendBase`, `websocketBase`, and `adminToken` directly.
+- **Advanced / headless**: for development, copy `config/client.example.json` to `config/client.local.json` and edit `backendBase`, `websocketBase`, and `adminToken`. A packaged Windows app checks `%APPDATA%\com.presencekit.desktop\client.local.json` first, then `config/client.local.json` and `client.local.json` beside the executable. Settings save to the current account, regardless of the shortcut’s working directory.
 
 See [docs/backend-integration.md](docs/backend-integration.md) for the full HTTP/WS/Tauri-IPC contract, and the backend's [docs/token-rotation.md](https://github.com/cicikat/PresenceKit/blob/main/docs/modules/config/token-rotation.md) for how to issue a desktop-scoped token.
 

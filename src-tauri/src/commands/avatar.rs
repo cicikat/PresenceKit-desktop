@@ -10,24 +10,26 @@ pub async fn save_avatar(app: tauri::AppHandle, role: String, image_b64: String)
     let ts = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| e.to_string())?
-        .as_millis();
+        .as_nanos();
     let filename = format!("{}_{}.png", role, ts);
     let path = dir.join(&filename);
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(&image_b64)
         .map_err(|e| e.to_string())?;
-    fs::write(&path, &bytes).map_err(|e| e.to_string())?;
-    if role != "private_cover" {
-        if let Err(error) = cleanup_old_generated_avatars(&dir, &role, &path) {
-            eprintln!("[avatar] 无法扫描同用途旧头像: {error}");
-        }
-    }
+    use std::io::Write;
+    let mut output = fs::File::create_new(&path).map_err(|e| e.to_string())?;
+    output.write_all(&bytes).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().to_string())
 }
 
 #[tauri::command]
-pub async fn load_avatar(path: String) -> Result<String, String> {
-    let bytes = fs::read(&path).map_err(|e| e.to_string())?;
+pub async fn load_avatar(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    let dir = avatar_dir(&app)?.canonicalize().map_err(|e| e.to_string())?;
+    let file = Path::new(&path).canonicalize().map_err(|e| e.to_string())?;
+    if file.parent() != Some(dir.as_path()) || !file.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
+        return Err("无效的头像路径".into());
+    }
+    let bytes = fs::read(file).map_err(|e| e.to_string())?;
     let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
     Ok(format!("data:image/png;base64,{}", b64))
 }
@@ -50,16 +52,32 @@ pub async fn write_avatars_json(app: tauri::AppHandle, json: String) -> Result<(
         .app_data_dir()
         .map_err(|e| e.to_string())?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let json_path = dir.join("avatars.json");
-    fs::write(&json_path, &json).map_err(|e| e.to_string())?;
-    // Keep the previous cover intact until the new metadata is committed.
-    if let Ok(value) = serde_json::from_str::<serde_json::Value>(&json) {
-        if let Some(path) = value["private_cover"]["path"].as_str() {
-            let keep = Path::new(path);
-            let images = avatar_dir(&app)?;
-            if keep.parent() == Some(images.as_path()) && keep.file_name().and_then(|name| name.to_str()).is_some_and(|name| is_generated_avatar_for_role(name, "private_cover")) {
-                let _ = cleanup_old_generated_avatars(&images, "private_cover", keep);
-            }
+    publish_metadata(&dir, &json)
+}
+
+pub(crate) fn publish_metadata(dir: &Path, json: &str) -> Result<(), String> {
+    use std::io::Write;
+    let value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let obj = value.as_object().ok_or_else(|| "Invalid avatar metadata".to_string())?;
+    let path = dir.join("avatars.json");
+    let images = dir.join("avatars");
+    let previous = fs::read(&path).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+    let mut pending = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
+    pending.write_all(json.as_bytes()).map_err(|e| e.to_string())?;
+    pending.as_file().sync_all().map_err(|e| e.to_string())?;
+    pending.persist(&path).map_err(|e| e.error.to_string())?;
+
+    // Only retire previously referenced generated images, after metadata is durable.
+    // A second save may have staged an image in the same directory in the meantime.
+    if let Some(old) = previous.as_ref().and_then(|v| v.as_object()) {
+        for (role, entry) in old {
+            if !is_known_avatar_role(role) || !obj.contains_key(role) { continue; }
+            let Some(old_path) = entry["path"].as_str() else { continue };
+            let old_file = Path::new(old_path);
+            if old_file.parent() != Some(images.as_path())
+                || !old_file.file_name().and_then(|n| n.to_str()).is_some_and(|n| is_generated_avatar_for_role(n, role))
+                || obj.values().any(|v| v["path"].as_str() == Some(old_path)) { continue; }
+            let _ = fs::remove_file(old_file);
         }
     }
     Ok(())

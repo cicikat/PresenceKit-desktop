@@ -77,12 +77,15 @@ pub fn read_room_asset(app: tauri::AppHandle, kind: String, file_name: String) -
     };
     let real_dir = base_dir.canonicalize().map_err(|e| e.to_string())?;
     let real = path.canonicalize().map_err(|e| format!("读取 {} 失败: {e}", path.display()))?;
-    if real.parent() != Some(real_dir.as_path()) {
+    if real.parent() != Some(real_dir.as_path()) || !real.is_file()
+        || !real.extension().is_some_and(|e| e.eq_ignore_ascii_case("glb")) {
         return Err("GLB 必须位于模型目录内".to_string());
     }
     if fs::metadata(&real).map_err(|e| e.to_string())?.len() > 200 * 1024 * 1024 {
         return Err("GLB 文件超过 200MB 上限".to_string());
     }
+    // Grant only this validated GLB, not every similarly named room directory.
+    app.asset_protocol_scope().allow_file(&real).map_err(|e| e.to_string())?;
     Ok(real.display().to_string())
 }
 
@@ -149,11 +152,13 @@ pub fn read_room_motion_file(app: tauri::AppHandle, motion_name: String) -> Resu
         let path = dir.join(&motion_name);
         if !path.is_file() { continue; }
         let (Ok(real), Ok(real_dir)) = (path.canonicalize(), dir.canonicalize()) else { continue };
-        if real.parent() != Some(real_dir.as_path()) {
+        if real.parent() != Some(real_dir.as_path()) || !real.is_file()
+            || !real.extension().is_some_and(|e| e.eq_ignore_ascii_case("glb")) {
             return Err("动作文件必须位于 motions 目录内".to_string());
         }
         let meta = fs::metadata(&real).map_err(|e| format!("读取动作文件失败: {e}"))?;
         if meta.len() > 20 * 1024 * 1024 { return Err("动作文件超过 20MB".to_string()); }
+        app.asset_protocol_scope().allow_file(&real).map_err(|e| e.to_string())?;
         return Ok(Some(real.display().to_string()));
     }
     Ok(None)
@@ -187,10 +192,11 @@ pub fn list_room_assets(app: tauri::AppHandle, kind: String) -> Result<serde_jso
     if kind != "character" && kind != "scene" {
         return Err(format!("无效的 kind 参数 '{kind}'，仅接受 character|scene"));
     }
-    let dir = room_assets_dir(&app, &kind)?;
     let mut assets = Vec::new();
-    let live_dir = room_live_dir(&app, &kind)?;
-    let dirs = if live_dir == dir { vec![dir] } else { vec![dir, live_dir] };
+    let mut dirs = vec![room_live_dir(&app, &kind)?];
+    if let Ok(dir) = room_assets_dir(&app, &kind) {
+        if dir != dirs[0] { dirs.push(dir); }
+    }
     for dir in dirs.into_iter().filter(|dir| dir.is_dir()) {
         for entry in fs::read_dir(&dir).map_err(|e| format!("无法读取目录 {}: {e}", dir.display()))? {
             let entry = entry.map_err(|e| e.to_string())?;

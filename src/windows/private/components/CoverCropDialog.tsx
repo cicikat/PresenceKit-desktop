@@ -12,6 +12,7 @@ export function CoverCropDialog({ src, onSave, onClose }: { src: string; onSave:
   const [zoom, setZoom] = useState(1);
   const [area, setArea] = useState<PixelCrop | null>(null);
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
+  const [invalid, setInvalid] = useState(false);
   const close = () => { if (!busy) onClose(); };
   useDialogFocus(true, root, close);
   const confirm = async () => {
@@ -25,13 +26,13 @@ export function CoverCropDialog({ src, onSave, onClose }: { src: string; onSave:
       <header><h2>{t('private.cover.crop')}</h2><button type="button" disabled={busy} onClick={close} aria-label={t('chat.control.close')}>×</button></header>
       <p>{t('private.cover.cropHint')}</p>
       <div className="private-cover-crop-stage">
-        <Cropper image={src} crop={crop} zoom={zoom} aspect={6} showGrid onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={(_, pixels) => setArea(pixels)} />
+        <Cropper disableAutomaticStylesInjection image={src} mediaProps={{ onError: () => setInvalid(true) }} crop={crop} zoom={zoom} aspect={6} showGrid onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={(_, pixels) => setArea(pixels)} />
       </div>
-      {failed && <p role="alert">{t('private.cover.failed')}</p>}
+      {(failed || invalid) && <p role="alert">{t(invalid ? 'localImage.invalid' : 'private.cover.failed')}</p>}
       <footer>
         <label>{t('private.cover.zoom')}<input aria-label={t('private.cover.zoom')} type="range" min={1} max={4} step={0.01} value={zoom} onChange={event => setZoom(Number(event.target.value))} /></label>
         <button type="button" disabled={busy} onClick={close}>{t('chat.control.cancel')}</button>
-        <button type="button" className="is-primary" disabled={busy || !area} onClick={() => void confirm()}>{t(busy ? 'private.cover.saving' : 'private.cover.confirm')}</button>
+        <button type="button" className="is-primary" disabled={busy || invalid || !area} onClick={() => void confirm()}>{t(busy ? 'private.cover.saving' : 'private.cover.confirm')}</button>
       </footer>
     </div>
   </div>, document.body);

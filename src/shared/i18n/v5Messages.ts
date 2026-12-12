@@ -5,6 +5,10 @@ import { privateSpaceMessages } from './privateSpaceMessages';
 export const v5Messages = {
   'zh-CN': {
     ...privateSpaceMessages['zh-CN'],
+    'localImage.invalid': '这张图打不开。请重新选择 PNG、JPG 或 WebP 图片。',
+    'localImage.saveFailed': '未能保存。请检查可用空间和写入权限后重试。',
+    'localImage.fallback': '本机备用头像',
+    'localImage.you': '我的头像',
     'v5.flow.unavailable': '暂时没能更新动向，稍后会再试。',
     'v5.garden.kicker': 'OUR GARDEN',
     'v5.garden.seed': '等待发芽',
@@ -233,6 +237,10 @@ export const v5Messages = {
   },
   'en-US': {
     ...privateSpaceMessages['en-US'],
+    'localImage.invalid': 'Cannot open this image. Choose a PNG, JPEG, or WebP file.',
+    'localImage.saveFailed': 'Could not save. Check available space and write permissions, then retry.',
+    'localImage.fallback': 'Local fallback avatar',
+    'localImage.you': 'My avatar',
     'v5.flow.unavailable': 'Updates are paused for a moment. We’ll try again shortly.',
     'v5.garden.kicker': 'OUR GARDEN',
     'v5.garden.seed': 'Waiting to sprout',

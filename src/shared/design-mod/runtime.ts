@@ -259,18 +259,7 @@ export function restoreDefaultDesign(): void {
   restoreConfiguredLayout();
 }
 
-export function importDesignMod(entrySource: string): {
-  modulePromise: Promise<{ activate?: unknown }>;
-  revoke: () => void;
-} {
-  const url = URL.createObjectURL(new Blob([entrySource], { type: "text/javascript" }));
-  return {
-    modulePromise: import(/* @vite-ignore */ url) as Promise<{
-      activate?: unknown;
-    }>,
-    revoke: () => URL.revokeObjectURL(url),
-  };
-}
+export { importDesignMod } from './entryLoader';
 
 export function createTrustedComponentRegistry() {
   const registry = new ComponentAttachmentRegistry();

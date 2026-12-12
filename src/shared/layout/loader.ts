@@ -1,3 +1,4 @@
+import { appStyle } from '../appStyle';
 import { MAIN_LAYOUT_IDS, SLOT_IDS, type SlotId } from './contract';
 import type { LayoutManifest, SlotSpec } from './types';
 
@@ -40,7 +41,7 @@ export function validateLayout(manifest: unknown): string[] {
 export function applyLayoutCss(id: string, cssText: string | null): void {
   document.querySelectorAll('style[data-layout-css]').forEach(element => element.remove());
   if (!cssText) return;
-  const style = document.createElement('style');
+  const style = appStyle();
   style.setAttribute('data-layout-css', id);
   style.textContent = cssText;
   document.head.appendChild(style);

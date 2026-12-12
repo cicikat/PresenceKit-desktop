@@ -80,7 +80,7 @@
 默认情况下客户端会连接同一台机器上的 `http://127.0.0.1:8080`。如需连接其他地址或填写设备 token：
 
 - **推荐方式**：打开应用 → 偏好设置 → 连接设置，在界面里直接填写后端地址和 token，无需手动改文件。
-- **进阶 / 无界面场景**：把 `config/client.example.json` 复制为 `config/client.local.json`，直接编辑 `backendBase`、`websocketBase`、`adminToken`。
+- **进阶 / 无界面场景**：开发环境可把 `config/client.example.json` 复制为 `config/client.local.json`，编辑 `backendBase`、`websocketBase`、`adminToken`。Windows 安装版优先读取 `%APPDATA%\com.presencekit.desktop\client.local.json`，没有时才读取程序旁的 `config/client.local.json` 或 `client.local.json`。从界面保存会写入当前账户的配置目录，不受快捷方式的起始位置影响。
 
 完整的 HTTP/WS/Tauri-IPC 协议见 [docs/backend-integration.md](docs/backend-integration.md)；如何签发桌面端专属 token 见后端仓库的 [docs/token-rotation.md](https://github.com/cicikat/PresenceKit/blob/main/docs/modules/config/token-rotation.md)。
 

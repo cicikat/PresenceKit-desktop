@@ -1,3 +1,4 @@
+import { appStyle } from '../appStyle';
 import { ALL_TOKENS, REQUIRED_TOKENS } from './contract';
 import type { ThemeManifest } from './types';
 
@@ -32,7 +33,7 @@ export function clearTheme(): void {
 export function applyThemeCss(id: string, cssText: string | null): void {
   document.querySelectorAll('style[data-theme-css]').forEach(el => el.remove());
   if (!cssText) return;
-  const style = document.createElement('style');
+  const style = appStyle();
   style.setAttribute('data-theme-css', id);
   style.textContent = cssText;
   document.head.appendChild(style);

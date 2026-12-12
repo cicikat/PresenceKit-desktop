@@ -21,10 +21,10 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' http://localhost:1420 https://asset.localhost asset: http://asset.localhost; media-src 'self' http://asset.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'",
+      "csp": "default-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost https://asset.localhost; media-src 'self' blob: data: asset: http://asset.localhost https://asset.localhost; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost asset: http://asset.localhost https://asset.localhost blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'",
       "assetProtocol": {
         "enable": true,
-        "scope": ["**/room/**", "**/room/**/**"]
+        "scope": []
       }
     }
   },

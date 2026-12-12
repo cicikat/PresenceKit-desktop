@@ -28,6 +28,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const [cropRole, setCropRole] = useState<'her' | 'you' | null>(null);
   const [bgCropSrc, setBgCropSrc] = useState<string | null>(null);
+  const [imageError, setImageError] = useState(false);
   const [bgSaving, setBgSaving] = useState(false);
   const [fonts, setFonts] = useState<ChatFontOption[]>([]);
   const [fontLoadError, setFontLoadError] = useState<string | null>(null);
@@ -82,10 +83,11 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
   };
   const handleBgCropConfirm = async (blob: Blob) => {
     setBgSaving(true);
-    try { await avatarStore.setChatBackground(blob); } catch (e) { console.warn('[bg] 保存失败:', e); }
-    if (bgCropSrc) URL.revokeObjectURL(bgCropSrc);
-    setBgCropSrc(null);
-    setBgSaving(false);
+    try {
+      await avatarStore.setChatBackground(blob);
+      if (bgCropSrc) URL.revokeObjectURL(bgCropSrc);
+      setBgCropSrc(null);
+    } finally { setBgSaving(false); }
   };
   const handleBgCropCancel = () => {
     if (bgCropSrc) URL.revokeObjectURL(bgCropSrc);
@@ -104,9 +106,9 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
           <DreamBackgroundCropper imageSrc={bgCropSrc} onConfirm={handleBgCropConfirm} onCancel={handleBgCropCancel} />
         </div>
       )}
-      <input ref={herFileRef} type="file" accept="image/jpeg,image/png" style={{ display: 'none' }}
+      <input ref={herFileRef} type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }}
         onChange={e => { const f = e.target.files?.[0]; if (f) handleFileChange('her', f); e.target.value = ''; }} />
-      <input ref={youFileRef} type="file" accept="image/jpeg,image/png" style={{ display: 'none' }}
+      <input ref={youFileRef} type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }}
         onChange={e => { const f = e.target.files?.[0]; if (f) handleFileChange('you', f); e.target.value = ''; }} />
       <input ref={bgFileRef} type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }}
         onChange={e => { const f = e.target.files?.[0]; if (f) handleBgFileChange(f); e.target.value = ''; }} />
@@ -278,7 +280,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     </button>
                     {avatars.chatBackground.dataUrl && (
                       <button
-                        onClick={() => avatarStore.clearChatBackground().catch(console.warn)}
+                        onClick={() => { setImageError(false); void avatarStore.clearChatBackground().catch(() => setImageError(true)); }}
                         style={{ ...prefActionButtonStyle, color: 'var(--danger)', borderColor: 'var(--danger)' }}>
                         清除
                       </button>
@@ -340,7 +342,8 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                 {/* 头像分区 */}
                 <div>
                   <div style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink)', marginBottom: 2 }}>头像</div>
-                  <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-3)', letterSpacing: 1.1, marginBottom: 14 }}>管理对话里的 HER / YOU 头像</div>
+                  <CurrentCharacterAvatar />
+                  {imageError && <p role="alert">{t('localImage.saveFailed')}</p>}
                   <div style={{ display: 'grid', gap: 12 }}>
                     {/* HER 行 */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -352,7 +355,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                       }}>
                         <ActiveCharacterAvatar size={48} dataUrl={avatars.her.dataUrl} />
                       </div>
-                      <span className="mono" style={{ fontSize: 10, letterSpacing: 1.4, color: 'var(--ink-3)', flex: 1 }}>HER</span>
+                      <span className="mono" style={{ fontSize: 10, letterSpacing: 1.4, color: 'var(--ink-3)', flex: 1 }}>{t('localImage.fallback')}</span>
                       <button onClick={() => herFileRef.current?.click()} style={{
                         padding: '6px 14px', borderRadius: 'var(--radius-sm)', fontSize: 12,
                         background: 'var(--paper-2)', border: '1px solid var(--paper-edge)',
@@ -373,7 +376,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                           <span style={{ fontSize: 18, fontWeight: 600, color: 'var(--ink-3)', fontFamily: 'var(--font-serif)' }}>Y</span>
                         )}
                       </div>
-                      <span className="mono" style={{ fontSize: 10, letterSpacing: 1.4, color: 'var(--ink-3)', flex: 1 }}>YOU</span>
+                      <span className="mono" style={{ fontSize: 10, letterSpacing: 1.4, color: 'var(--ink-3)', flex: 1 }}>{t('localImage.you')}</span>
                       <button onClick={() => youFileRef.current?.click()} style={{
                         padding: '6px 14px', borderRadius: 'var(--radius-sm)', fontSize: 12,
                         background: 'var(--paper-2)', border: '1px solid var(--paper-edge)',
@@ -388,7 +391,7 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                       </div>
                       <PrefSwitch
                         active={avatars.you.visible}
-                        onClick={() => avatarStore.setYouVisible(!avatars.you.visible)}
+                        onClick={() => { setImageError(false); void avatarStore.setYouVisible(!avatars.you.visible).catch(() => setImageError(true)); }}
                       />
                     </div>
                   </div>
