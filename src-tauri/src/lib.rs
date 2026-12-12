@@ -19,6 +19,7 @@ mod design_satellite;
 mod ui_prefs;
 mod ws_bridge;
 mod window_lifecycle;
+mod offline_preview;
 mod live2d_backgrounds;
 pub mod sensor;
 mod character_package;
@@ -115,6 +116,7 @@ pub fn run() {
         .manage(actions::PresenceNagState::default())
         .manage(computer_use::Executor::default())
         .manage(device_file_agent::Executor::default())
+        .manage(offline_preview::PreviewState::default())
         .manage(window_lifecycle::WindowLifecycleState::default())
         .manage(design_satellite::DesignSatelliteState::default())
         .plugin(tauri_plugin_http::init())
@@ -129,6 +131,7 @@ pub fn run() {
                     design_satellite::sync_from_main_event(&app_handle, event);
                     if matches!(event, tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed) {
                         app_handle.state::<computer_use::Executor>().stop();
+                        app_handle.state::<offline_preview::PreviewState>().close_window(design_satellite::MAIN_WINDOW_LABEL);
                         design_satellite::destroy_for_main_close(&app_handle);
                     }
                 });
@@ -188,6 +191,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            offline_preview::offline_preview_open, offline_preview::offline_preview_event, offline_preview::offline_preview_close,
             device_file_agent::device_file_status,
             device_file_agent::device_file_mode,
             device_file_agent::device_file_pick,
