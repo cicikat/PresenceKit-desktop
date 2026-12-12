@@ -105,7 +105,7 @@ pub fn valid_chat_request_id(id: &str) -> bool {
 
 pub fn with_chat_request_id(request: reqwest::RequestBuilder, id: Option<String>) -> Result<reqwest::RequestBuilder, String> {
     match id {
-        Some(id) if valid_chat_request_id(&id) => Ok(request.header("X-Presence-Chat-Request", id)),
+        Some(id) if valid_chat_request_id(&id) => Ok(request.header("X-Presence-Chat-Request", id).header("X-Presence-Tasks", "1")),
         Some(_) => Err("CHAT_NOT_EXECUTED".into()),
         None => Ok(request),
     }
@@ -138,6 +138,8 @@ pub async fn conversation_request(session_id: String, connection_key: String, ap
         return Err("HTTP 422".into());
     }
     let (path, post) = match action.as_str() {
+        "tasks" => ("/v1/chat/tasks".to_string(), false),
+        "task_ack" => ("/v1/chat/tasks/ack".to_string(), true),
         "state" => ("/conversation/state".to_string(), false),
         "mutations" => (body.get("after").and_then(|value| value.as_u64()).map(|after| format!("/conversation/mutations?after={after}&limit=200")).unwrap_or_else(|| "/conversation/mutations?limit=200".to_string()), false),
         "list" => (body.get("before").and_then(|value| value.as_f64()).filter(|value| value.is_finite()).map(|before| format!("/conversation/deletions?before={before}")).unwrap_or_else(|| "/conversation/deletions".to_string()), false),

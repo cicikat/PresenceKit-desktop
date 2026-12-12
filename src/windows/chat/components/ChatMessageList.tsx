@@ -1,4 +1,6 @@
 import { memo } from 'react';
+import { useChatTasks } from '../hooks/useChatTasks';
+import type { TaskMessage } from '../chatTaskCards';
 // Message transcript region (extracted from ChatPanel.tsx, Phase 2).
 // Receives the panel scope as props; markup is verbatim.
 import { Bubble } from './ChatBubble';
@@ -13,6 +15,7 @@ import { canResendChat } from '../chatReconciliation';
 
 export const ChatMessageList = memo(function ChatMessageList(props: any) {
   const { artifactNotice, avatars, chatOpacity, chatRequests, currentHue, engine, fontSizes, herDataUrl, hidden, historyRetryCountdown, historyStatus, init, isHud, isLoadingMore, loadMore, loadMoreError, loading, messages, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, checkProgress, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, youDataUrl, youVisible } = props;
+  const { projected, syncTasks } = useChatTasks(messages, historyStatus.kind !== 'loading');
   return (
 <ReplyRevealProvider><div
         ref={scrollRef}
@@ -77,15 +80,20 @@ export const ChatMessageList = memo(function ChatMessageList(props: any) {
         )}
 
         {(() => {
-          const visibleItems = messages.filter((m: ChatMsg) => (!m.isStreaming || m.text.trim()) && (toolActivityVisible || (!m.toolActivities && !m.narration)));
+          const visibleItems = projected.filter((m: ChatMsg) => (!m.isStreaming || m.text.trim()) && (toolActivityVisible || (!m.toolActivities && !m.narration)));
           let lastUserIndex = -1;
           for (let i = visibleItems.length - 1; i >= 0; i--) {
             if (visibleItems[i].role === 'user') { lastUserIndex = i; break; }
           }
-          return visibleItems.map((m: ChatMsg, index: number) => (
+          return visibleItems.map((m: TaskMessage, index: number) => (
           <div key={m.renderKey ?? m.id} className={(m.role === 'user' || m.role === 'assistant') && !m.historyDate ? 'msg-enter' : undefined}>
             {reasoningVisible && reasoningStarts.has(m.id) && <TurnReasoningPanel turnId={m.turnId} pending={Boolean(m.wsMsgId && !m.turnId) || Boolean(m.isStreaming && !m.streamingDone)} cache={reasoningCache} />}
-            {m.toolActivities ? <ToolActivityChain items={m.toolActivities} /> : <Bubble revealOrder={index}
+            {m.task ? <div className="tool-timeline" data-task-id={m.task.task_id} role="status">
+              <button type="button" className="tool-timeline-toggle" onClick={syncTasks}>
+                <span className={'tool-timeline-dot tool-timeline-dot--'+(m.task.status==='succeeded'?'success':m.task.status==='failed'?'error':m.task.status)} />
+                <span>{m.task.summary}</span><span>{m.task.status==='failed'?'❗ ':''}{t('chat.task.'+m.task.status)}</span>
+              </button>
+            </div> : m.toolActivities ? <ToolActivityChain items={m.toolActivities} /> : <Bubble revealOrder={index}
               forceRevealComplete={index < lastUserIndex}
               msg={m}
               chatOpacity={chatOpacity}

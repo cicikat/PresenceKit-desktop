@@ -23,6 +23,7 @@ import { WsDiagnostics, type WsDiagnosticsSnapshot } from './wsDiagnostics';
 const acceptAvatarDirective = createAvatarDirectiveGate();
 
 type EventMap = {
+  chat_tasks_changed: {char_id:string; domain:'reality'};
   conversation_changed: { char_id: string; domain: string; revision: number };
   tool_activity: ToolActivity;
   state: ConnectionState;
@@ -220,6 +221,9 @@ class WSClient {
         break;
       case 'ping':
         this._send({ type: 'pong' });
+        break;
+      case 'chat_tasks_changed':
+        if (msg.char_id===getActiveCharacterInfo().id && msg.domain==='reality') this.emit('chat_tasks_changed',msg);
         break;
       case 'conversation_changed':
         this.emit('conversation_changed', msg);

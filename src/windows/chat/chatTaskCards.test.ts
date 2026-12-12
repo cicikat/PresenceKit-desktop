@@ -1,0 +1,41 @@
+import {describe,it,expect,vi} from 'vitest';
+import {readTasks,withTaskCards,type ChatTask} from './chatTaskCards';
+import type {ChatMsg} from './chatPanelUtils';
+
+vi.mock('../../shared/api/authGate',()=>({}));
+const task:ChatTask = {task_id:'a'.repeat(32),revision:1,request_id:'req',turn_id:'turn1',summary:'desktop',
+  status:'running',created_at:100,updated_at:101};
+const reply = {msg_id:'b'.repeat(32),turn_id:'c'.repeat(32),content:'ready',ts:120,
+  artifacts:[{id:'d'.repeat(32),filename:'result.txt',size:2,previewable:true}]};
+const done:ChatTask={...task,status:'succeeded',revision:2,reply};
+const messages:ChatMsg[] = [
+  {id:'req',role:'user',text:'do work',time:99000,delivery:'unknown'},
+  {id:'r',role:'assistant',text:'working',time:102000,requestId:'req'},
+  {id:'second',role:'user',text:'other',time:104000},
+];
+
+describe('task inbox replay',()=>{
+  it('does not project a retryable delivery failure while offline',()=>{
+    const view=withTaskCards(messages,[task],true);
+    expect(view[1].task?.status).toBe('unknown');
+    expect(view[0].delivery).toBeUndefined();
+    expect(messages[0].delivery).toBe('unknown');
+    expect(withTaskCards(messages,[task],false)[1].task?.status).toBe('running');
+  });
+  it('one card, one reply and one artifact survive reconnect and duplicate history',()=>{
+    const tasks=readTasks({tasks:[done,task,done]});
+    const once=withTaskCards(messages,tasks,false);
+    const replay=withTaskCards(once,tasks,false);
+    expect(replay).toEqual(once);
+    expect(replay.map(m=>m.task?.status??m.text)).toEqual(['do work','succeeded','working','other','ready']);
+    expect(replay.flatMap(m=>m.artifacts??[]).map(file=>file.filename)).toEqual(['result.txt']);
+    expect(replay.filter(m=>m.wsMsgId===reply.msg_id)).toHaveLength(1);
+    expect(withTaskCards(messages,[],false)).toEqual(messages);
+  });
+  it('never invents a failure and ignores malformed task identities',()=>{
+    expect(readTasks({tasks:[{...task,task_id:'bad'},null]})).toEqual([]);
+    const failed=withTaskCards(messages,[{...task,status:'failed'}],true);
+    expect(failed.filter(m=>m.task?.status==='failed')).toHaveLength(1);
+    expect(withTaskCards(messages,[task],true).some(m=>m.task?.status==='failed')).toBe(false);
+  });
+});

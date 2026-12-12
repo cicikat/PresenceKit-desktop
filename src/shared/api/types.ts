@@ -60,6 +60,7 @@ export interface ToolStatusPayload {
 export type ServerMessage =
   | import('./toolActivity').ToolActivity
   | { type: 'hello_ack'; server_version: string }
+  | { type: 'chat_tasks_changed'; char_id:string; domain:'reality' }
   | { type: 'conversation_changed'; char_id: string; domain: 'reality'; revision: number }
   | { type: 'channel_message'; content: string; msg_id: string; request_id?: string; turn_id?: string; source?: string; domain?: GroupDomain; char_id?: string; round_id?: string; sticker?: StickerPayload; artifacts?: ChatArtifactPayload[] }
   | { type: 'message_segments'; content: string; segments: NarrativeSegment[]; msg_id: string; turn_id?: string; source?: string; domain?: GroupDomain; char_id?: string; round_id?: string }
