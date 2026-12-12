@@ -17,7 +17,7 @@ pub(crate) struct PreviewState {
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 pub(crate) enum InputEvent {
-    Frame,
+    Frame {},
     Click { x: i32, y: i32 },
     Wheel { x: i32, y: i32, dy: i32 },
     Key { key: String },
@@ -28,7 +28,7 @@ impl InputEvent {
         let point =
             |x: i32, y: i32| (0..width as i32).contains(&x) && (0..height as i32).contains(&y);
         match self {
-            Self::Frame => true,
+            Self::Frame {} => true,
             Self::Click { x, y } => point(*x, *y),
             Self::Wheel { x, y, dy } => point(*x, *y) && (-2000..=2000).contains(dy),
             Self::Key { key } => {

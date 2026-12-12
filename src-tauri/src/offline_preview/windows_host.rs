@@ -534,16 +534,18 @@ mod tests {
             .unwrap();
         assert_eq!(frame.session.len(), 43);
         assert!(registry
-            .event("pet", &frame.session, InputEvent::Frame)
+            .event("pet", &frame.session, InputEvent::Frame {})
             .is_err());
-        assert!(registry.event("main", "wrong", InputEvent::Frame).is_err());
+        assert!(registry
+            .event("main", "wrong", InputEvent::Frame {})
+            .is_err());
         let clicked = registry
             .event("main", &frame.session, InputEvent::Click { x: 15, y: 20 })
             .unwrap();
         assert_ne!(frame.jpeg, clicked.jpeg);
         registry.close_window("main");
         assert!(registry
-            .event("main", &frame.session, InputEvent::Frame)
+            .event("main", &frame.session, InputEvent::Frame {})
             .is_err());
 
         let hung = "<script>while (true) {}</script>";
