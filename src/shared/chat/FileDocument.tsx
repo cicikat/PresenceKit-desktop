@@ -11,8 +11,13 @@ export const OfflineProjectPreview = lazy(() => import('./OfflineProject').then(
 export function staticDocument(source:string) {
   const tree=document.implementation.createHTMLDocument('');
   tree.documentElement.innerHTML=source;
-  const interactive=!!tree.querySelector('script,canvas,iframe,object,embed') || Array.from(tree.querySelectorAll('*')).some(e=>Array.from(e.attributes).some(a=>/^on/i.test(a.name)));
-  tree.querySelectorAll('base,meta[http-equiv],script,iframe,frame,object,embed,link').forEach(e=>e.remove());
+  let interactive = Boolean(tree.querySelector('script,canvas,iframe,object,embed'));
+  tree.querySelectorAll('*').forEach(element => {
+    for (const attribute of Array.from(element.attributes)) {
+      if (/^on/i.test(attribute.name)) { interactive = true; element.removeAttributeNode(attribute); }
+    }
+  });
+  tree.querySelectorAll('base,meta[http-equiv],script,iframe,frame,object,embed,link,template,portal,fencedframe,animate,animateMotion,animateTransform,set').forEach(e=>e.remove());
   tree.querySelectorAll('form').forEach(e=>{e.removeAttribute('action');e.setAttribute('inert','');});
   tree.querySelectorAll('button,input,select,textarea').forEach(e=>e.setAttribute('disabled',''));
   tree.querySelectorAll('a,area').forEach(e=>{e.removeAttribute('href');e.removeAttribute('target');e.removeAttribute('xlink:href');});

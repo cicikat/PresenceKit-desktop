@@ -1,81 +1,185 @@
-/** Real production React entry components. Only file IPC, save dialog and labels are replaced with local fixtures. */
+/** React chat and Studio windows with real API decoders; only Tauri IPC is synthetic. */
 import {build} from 'esbuild';
-import fs from 'node:fs';
-import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-const root=fileURLToPath(new URL('../',import.meta.url));
-const require=createRequire(import.meta.url);
-function findPlaywright(){
- if(process.env.PLAYWRIGHT_PACKAGE_JSON) return createRequire(process.env.PLAYWRIGHT_PACKAGE_JSON)('playwright');
- try{return require('playwright')}catch{}
- const cache=process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA,'npm-cache','_npx');
- if(cache && fs.existsSync(cache)){
-  const pkg=fs.readdirSync(cache).map(n=>path.join(cache,n,'node_modules','playwright','package.json')).find(f=>fs.existsSync(f));
-  if(pkg) return createRequire(pkg)('playwright');
- }
- throw Error('Install Playwright or set PLAYWRIGHT_PACKAGE_JSON');
-}
-const {chromium}=findPlaywright();
-const fixture={
- studio:'export const saveStudioFileOriginal=async(s,i)=>{window.spaceSaved.push([s,i]);return true};export const readStudioSpaceFile=async(s,i,offset)=>{window.offsets.push(offset);const a=window.long;return offset===0?{content:a,truncated:true,item:{revision:1}}:{content:"<p>TAIL</p>",truncated:false,item:{revision:window.revision}}};',
- artifact:'export const normalizeChatArtifacts=x=>x;export const previewChatImage=async()=>{throw Error("unused")}; export const readChatArtifactSource=async id=>{window.reads.push(id);if(id==="f".repeat(32))throw Error("missing");return window.docs[id]}; export const downloadChatArtifact=async(id,path)=>window.saved.push([id,path]);',
- label:'export const useI18n=()=>({t:k=>k}); export const t=k=>k;',
- dialog:'export const save=async()=>"fixture-output";',
-};
-const out=await build({write:false,bundle:true,loader:{'.css':'empty'},jsx:'automatic',platform:'browser',define:{'process.env.NODE_ENV':'"production"'},stdin:{loader:'tsx',resolveDir:root,contents:
-"import {createRoot} from 'react-dom/client';import {Bubble} from './src/windows/chat/components/ChatBubble';import {MuseCanvas} from './src/windows/studio/components/MuseCanvas';import {useChatDraftState} from './src/windows/chat/hooks/useChatDraftState';import {FileDocument} from './src/shared/chat/FileDocument';function App(){ const items=window.items; const chat=useChatDraftState({t:k=>k,messages:[]});return <><section id='chat'><Bubble msg={{role:'assistant',text:'',id:'1',historyDate:'today',artifacts:items}} assistantFontSize={14} userFontSize={14} onPreviewArtifact={chat.onPreviewArtifact} onDownloadArtifact={chat.onDownloadArtifact}/><span role='alert'>{chat.artifactNotice}</span>{chat.artifactPreview && <FileDocument key={chat.artifactPreview.filename} {...chat.artifactPreview} showSource/>}</section><section id='studio'><MuseCanvas space={{id:'s',layout:'list',items:[{id:'long',type:'file',ref:'long.html',title:'Long document'}, ...items.map((it,i)=>({id:it.id,type:'artifact_ref',ref:it.id,title:it.filename,data:i===0?it:{}}))]}} artifactById={new Map(items.slice(1).map(it=>[it.id,it]))}/></section></>}createRoot(document.getElementById('root')).render(<App/>);"},
-plugins:[{name:'local-fixtures',setup(b){
- for(const [filter,key] of [[/shared\/api\/studio$/,'studio'],[/shared\/api\/chatArtifacts$/,'artifact'],[/\/i18n$/,'label'],[/^@tauri-apps\/plugin-dialog$/,'dialog']])b.onResolve({filter},()=>({path:key,namespace:'fixture'}));
- b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:fixture[a.path]}));
-}}]});
-const browser=await chromium.launch({channel:process.env.PREVIEW_BROWSER_CHANNEL || (process.platform==='win32'?'msedge':undefined),headless:true});
-try{
-const page=await browser.newPage({viewport:{width:1280,height:2400}});page.setDefaultTimeout(6000);const requests=[],errors=[];
-page.on('pageerror',e=>errors.push(e.message));
-await page.route(/^https?:/,r=>{if(r.request().url()==='http://fixture.invalid/')return r.fulfill({contentType:'text/html',body:'<div id="root"></div>'});requests.push(r.request().url());return r.abort()});
-await page.goto('http://fixture.invalid/');
-await page.evaluate(()=>{
-  const artifact=(c,filename,mime,kind)=>({id:c.repeat(32),filename,mime,preview_v1:{version:1,kind},size:96});
-  window.items=[artifact('a','piece.html','text/html','html'),artifact('b','note.md','text/markdown','markdown'),artifact('c','letter.pdf','application/pdf','pdf'),artifact('d','thing.glb','model/gltf-binary','model'),artifact('f','missing.txt','text/plain','text')];
-  window.docs={['a'.repeat(32)]:'<!doctype html><html><head><style>.dark{background:rgb(1, 2, 3)}</style></head><body class="dark"><h3>Static content</h3><script>document.body.dataset.ran=1</script><canvas></canvas><iframe srcdoc="fixture"></iframe><form action="http://missing.invalid/"><input></form><img src="http://missing.invalid/track"><a href="https://missing.invalid/">external site</a></body></html>', ['b'.repeat(32)]:'# Markdown Title\n\n![alternative](http://missing.invalid/i) [safe label](http://missing.invalid/l)'};
-  window.long='<p>\u{1F431} FIRST</p>';window.offsets=[];window.reads=[];window.saved=[];window.spaceSaved=[];window.revision=1;
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const require = createRequire(process.env.PLAYWRIGHT_PACKAGE_JSON || import.meta.url);
+const {chromium} = require('playwright');
+const out = await build({
+  write:false, bundle:true, outdir:'browser-smoke', platform:'browser', jsx:'automatic',
+  define:{'process.env.NODE_ENV':'"production"'},
+  stdin:{loader:'tsx',resolveDir:root,contents:`
+    import {createRoot} from 'react-dom/client';
+    import {useRef} from 'react';
+    import {initUIPrefs} from './src/shared/uiPreferences';
+    import {t} from './src/shared/i18n';
+    import {StudioWindow} from './src/windows/studio/StudioWindow';
+    import {ChatPanelView} from './src/windows/chat/components/ChatPanelView';
+    import {useChatDraftState} from './src/windows/chat/hooks/useChatDraftState';
+    const messages=[{role:'assistant',text:'',id:'1',historyDate:'today',artifacts:window.chatFixtures}];
+    function Chat() {
+      const chat=useChatDraftState({t,messages});
+      const rootRef=useRef(null);
+      return <ChatPanelView {...chat} t={t} state={{}} avatars={{her:{},you:{}}} chatFontSize={14}
+        mainLayout="stack" rootRef={rootRef} messages={messages} historyStatus={{kind:'ready'}}
+        input={{subscribe:()=>()=>{},get:()=>''}} voice={{isRecording:false}} />;
+    }
+    initUIPrefs().then(() => createRoot(document.getElementById('root')).render(
+      <><div id="chat"><Chat/></div><div id="studio"><StudioWindow navOpen onToggleNav={()=>{}} onAskBuild={()=>{}}/></div></>
+    ));
+  `},
 });
-await page.addScriptTag({content:out.outputFiles[0].text});
-const studio=page.locator('#studio'),chat=page.locator('#chat'),long=studio.locator('article').filter({hasText:'Long document'});const key=(name)=>({name,exact:true});
-const toggle=part=>part.getByRole('button',key('v5.studio.widget.openPreview')).click();
-await long.getByRole('button',key('chat.artifacts.download')).click();assert.deepEqual(await page.evaluate(()=>window.spaceSaved),[['s','long']]);
-await toggle(long);await long.frameLocator('iframe').getByText('\u{1F431} FIRST').waitFor();
-await long.getByRole('button',key('v5.studio.file.loadMore')).click();
-await long.frameLocator('iframe').getByText('TAIL').waitFor();
-assert.deepEqual(await page.evaluate(()=>window.offsets),[0,Array.from('<p>\u{1F431} FIRST</p>').length]);
-assert.equal(await long.getByRole('button',key('v5.studio.file.loadMore')).count(),0);
-await long.getByRole('button',key('v5.studio.widget.closePreview')).click();await toggle(long);await page.evaluate(()=>window.revision=2);
-await long.getByRole('button',key('v5.studio.file.loadMore')).click();await long.getByText('v5.studio.file.previewUnavailable').waitFor();
-for(const [idx,name] of [['a','piece.html'],['b','note.md']]){
- const art=studio.locator('article').filter({hasText:name});await toggle(art);
- const row=chat.getByText(name,{exact:true}).locator('../..');await row.getByRole('button',key('chat.artifacts.preview')).click();
- for(const area of [art,chat]){
-  if(idx==='a'){
-   const f=area.frameLocator('iframe');await f.getByRole('heading',key('Static content')).waitFor();
-   assert.equal(await f.locator('body').getAttribute('data-ran'),null);
-   assert.equal(await f.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(1, 2, 3)');
-   assert.equal(await f.locator('iframe').count(),0);assert.equal(await f.locator('input').isDisabled(),true);
-   assert.equal(await f.getByText('external site').getAttribute('href'),null);await area.getByText('filePreview.static').waitFor();
-  } else{
-   await area.getByRole('heading',key('Markdown Title')).waitFor();assert.equal(await area.getByRole('link',key('safe label')).count(),0);
-   await area.getByText('alternative',{exact:true}).waitFor();
+
+const browser = await chromium.launch({channel:process.env.PREVIEW_BROWSER_CHANNEL || (process.platform==='win32'?'msedge':undefined),headless:true});
+try {
+  const page = await browser.newPage({viewport:{width:1280,height:770}});
+  page.setDefaultTimeout(7000);
+  const requests=[], errors=[];
+  page.on('pageerror', error=>errors.push(error.message));
+  await page.route(/^https?:/, route => {
+    if (route.request().url()==='http://fixture.invalid/') return route.fulfill({contentType:'text/html',
+      body:'<div id="root" style="display:flex;height:96vh"><div></div></div><style>#chat,#studio{display:flex;width:50%;min-width:0}#chat>div{width:100%}</style>'});
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('http://fixture.invalid/');
+  await page.evaluate(() => {
+    localStorage.setItem('presencekit.language','en-US');
+    const artifact=(c,filename,mime,kind)=>({id:c.repeat(32),filename,mime,preview_v1:{version:1,kind},size:96});
+    const staticHtml='<h1>Static start</h1>'+'<p>Static paragraph.</p>'.repeat(150)+'<p>STATIC TAIL</p>';
+    const pageOne='<h1>Stars begin</h1>🐱'+'<p>Stars in view.</p>'.repeat(150)+'<script>';
+    const pageTwo='window.PWNED = 1</script><img src="https://outside.invalid/track"><p>STARS TAIL</p>';
+    const liveHtml='<h1>Morning constellation</h1><canvas></canvas><script>window.PWNED=2</script>';
+    const markdown='# Chat first line\n\n'+'A paragraph to scroll.\n\n'.repeat(180)+'[inactive](https://outside.invalid/)\n\nCHATTED TAIL';
+    const docs={['a'.repeat(32)]:staticHtml,['b'.repeat(32)]:markdown,['c'.repeat(32)]:liveHtml};
+    const spaceFile={id:'space-file', type:'file', title:'Star exhibition', ref:'stars.html', revision:5};
+    const widget={id:'widget', type:'widget', title:'Morning card', data:{kind:'html_artifact',artifact_id:'c'.repeat(32)}};
+    const featured=[spaceFile,widget];
+    const items=[...featured,...['gallery.html','scene.js'].map(ref=>({id:ref,type:'file',ref}))];
+    const space={id:'studio',name:'Studio work',layout:'list',revision:6,items};
+    const projected={version:1,revision:5,title:'Regular layout fallback',theme:'rose',columns:1,
+      sections:[{title:'Gallery',items:featured.map(item=>({item_id:item.id,preview:'full',span:1}))}]};
+    const project={version:1,revision:6,entry:'gallery.html',files:{'gallery.html':'<script src="scene.js"></script>','scene.js':'let sample=1;'}};
+    window.chatFixtures=[
+      artifact('a','chat-static.html','text/html','html'),artifact('b','chat-long.md','text/markdown','markdown'),
+      artifact('d','chat-only-download.pdf','application/pdf','pdf'),
+    ];
+    window.requests=[];
+    window.offsets=[]; window.saved=[]; window.openings=[];
+    window.__TAURI_INTERNALS__={invoke:async (cmd,args)=>{
+      window.requests.push(cmd);
+      switch(cmd) {
+        case 'load_ui_prefs': return '{"character.active":{"id":"fixture-role"}}';
+        case 'save_ui_prefs': return;
+        case 'list_studio_spaces': return {spaces:[space]};
+        case 'get_studio_space':
+          if(args.spaceId!=='studio'||args.charId!=='fixture-role') throw Error('wrong scope');
+          return {...space,view_v1:projected,view_project_v1:project};
+        case 'reality_connection_key': return 'fixture-connection';
+        case 'open_reality_session': return {session_id:'fixture-session',char_id:args.charId,owner_id:'fixture-owner',domain:'reality',expires_at:Date.now()/1000+300,connection_key:'fixture-connection'};
+        case 'read_chat_artifact_source':
+          if(args.sessionId!=='fixture-session'||args.connectionKey!=='fixture-connection') throw Error('wrong session');
+          return docs[args.artifactId];
+        case 'read_studio_space_file': {
+          if(args.itemId!==spaceFile.id || args.charId!=='fixture-role') throw Error('wrong file scope');
+          const offset=args.offset??0;
+          window.offsets.push(offset);
+          if(!offset) return {content:pageOne,truncated:true,item:spaceFile,next_offset:Array.from(pageOne).length};
+          if(offset!==Array.from(pageOne).length) throw Error('wrong cursor');
+          return {content:pageTwo,truncated:false,item:spaceFile};
+        }
+        case 'offline_preview_open': window.openings.push(args); throw Error('Synthetic runtime failure');
+        case 'save_studio_file_original':window.saved.push(args.itemId);return true;
+        case 'plugin:dialog|save': return 'synthetic-download';
+        case 'download_chat_artifact':window.saved.push(args.artifactId);return;
+        case 'get_conversation_state': return {visibility:[],withdrawn_requests:[]};
+        default: throw Error('Unexpected fixture IPC: '+cmd);
+      }
+    }};
+  });
+  for (const file of out.outputFiles) {
+    if(file.path.endsWith('.css')) await page.addStyleTag({content:file.text});
+    else await page.addScriptTag({content:file.text});
   }
- }
-}
-for(const name of ['letter.pdf','thing.glb']){
- const art=studio.locator('article').filter({hasText:name}),row=chat.getByText(name,{exact:true}).locator('../..');
- for(const area of [art,row]){await area.getByText('filePreview.download').waitFor();await area.getByRole('button',key('chat.artifacts.download')).click();}
-}
-const missing=studio.locator('article').filter({hasText:'missing.txt'});await toggle(missing);await missing.getByText('v5.studio.widget.previewUnavailable').waitFor();
-await chat.getByText('missing.txt',{exact:true}).locator('../..').getByRole('button',key('chat.artifacts.preview')).click();await chat.getByText('chat.artifacts.previewFailed').waitFor();
-assert.deepEqual(await page.evaluate(()=>window.saved),['c','c','d','d'].map(c=>[c.repeat(32),'fixture-output']));
-assert(!await page.evaluate(()=>window.reads.some(id=>id.startsWith('c')||id.startsWith('d'))));
-assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);console.log('PASS: actual chat bubble/hook and studio canvas; shared HTML/Markdown body, isolation, Unicode pagination/revision, binary original-save IPC, missing source.');
-}finally{await browser.close()}
+  const chat=page.locator('#chat'), studio=page.locator('#studio');
+  const card=(scope,title)=>scope.getByText(title,{exact:true}).locator('../..');
+  const chatPreview=title=>card(chat,title).getByRole('button',{name:'Preview',exact:true});
+  const openStudio=title=>studio.locator('article').filter({hasText:title}).getByRole('button',{name:/preview/i});
+  const focused=locator=>locator.evaluate(el=>document.activeElement===el);
+  const closing=dialog=>dialog.getByRole('button',{name:'Close',exact:true});
+
+  await studio.getByRole('heading',{name:'Regular layout fallback'}).waitFor();
+  const projects=await page.evaluate(()=>window.openings);
+  assert.deepEqual(projects.map(p=>p.entry),['gallery.html']);
+  assert.deepEqual(Object.keys(projects[0].files),['gallery.html','scene.js']);
+
+  const markdownButton=chatPreview('chat-long.md');
+  await markdownButton.click();
+  const markdown=page.getByRole('dialog',{name:'chat-long.md'});
+  await markdown.getByRole('heading',{name:'Chat first line'}).waitFor();
+  const scroller=markdown.locator('.file-document-reading');
+  await scroller.hover();
+  await page.mouse.wheel(0,20000);
+  await page.waitForFunction(()=>document.querySelector('.file-document-reading')?.scrollTop>300);
+  assert.equal(await scroller.evaluate(el=>Math.abs(el.scrollHeight-el.clientHeight-el.scrollTop)<3),true);
+  assert.equal(await markdown.getByRole('link').count(),0);
+  await page.keyboard.press('Escape');
+  await markdown.waitFor({state:'detached'});
+  assert.equal(await focused(markdownButton),true);
+
+  const staticButton=chatPreview('chat-static.html');
+  await staticButton.click();
+  const staticDialog=page.getByRole('dialog',{name:'chat-static.html'});
+  const staticFrame=staticDialog.frameLocator('iframe');
+  await staticFrame.getByRole('heading',{name:'Static start'}).waitFor();
+  const staticBody=staticFrame.locator('body');
+  await staticBody.hover({position:{x:20,y:45}});
+  await page.mouse.wheel(0,20000);
+  await staticBody.evaluate(el=>{if(el.ownerDocument.scrollingElement.scrollTop<100) return Promise.reject(Error('static HTML did not scroll'));});
+  assert.equal(await staticFrame.getByText('STATIC TAIL').isVisible(),true);
+  assert.equal(await staticDialog.getByRole('button',{name:/source/i}).count(),0);
+  assert.equal(await staticDialog.getByRole('status').count(),0);
+  await staticFrame.getByText('STATIC TAIL').click();
+  // The opaque, scriptless iframe cannot forward escape to its host.
+  await closing(staticDialog).click();
+  await staticDialog.waitFor({state:'detached'});
+  assert.equal(await focused(staticButton),true);
+
+  const fileButton=openStudio('Star exhibition');
+  await fileButton.click();
+  const fileDialog=page.getByRole('dialog',{name:'Star exhibition'});
+  await fileDialog.getByRole('status').filter({hasText:'Interactive preview unavailable'}).waitFor();
+  const staticFallback=fileDialog.frameLocator('iframe');
+  await staticFallback.getByText('STARS TAIL').waitFor();
+  const fallbackBody=staticFallback.locator('body');
+  await fallbackBody.hover({position:{x:20,y:45}});
+  await page.mouse.wheel(0,20000);
+  await fallbackBody.evaluate(el=>{if(el.ownerDocument.scrollingElement.scrollTop<100) return Promise.reject(Error('Studio HTML did not scroll'));});
+  assert.equal(await staticFallback.locator('script').count(),0);
+  assert.equal(await fileDialog.getByRole('button',{name:/source/i}).count(),0);
+  const opens=await page.evaluate(()=>window.openings);
+  assert.equal(opens[1].entry,'index.html');
+  assert.match(opens[1].files['index.html'], /<script>window.PWNED = 1<\/script>/);
+  assert.equal(await page.evaluate(()=>window.offsets.length),2);
+  const download=fileDialog.locator('header button[title]').first();
+  assert.equal(await download.locator('svg').count(),1);
+  await download.click();
+  assert.deepEqual(await page.evaluate(()=>window.saved),['space-file']);
+  await page.mouse.click(2,2);
+  await fileDialog.waitFor({state:'detached'});
+  assert.equal(await focused(fileButton),true);
+
+  const widgetButton=openStudio('Morning card');
+  await widgetButton.click();
+  const widgetDialog=page.getByRole('dialog',{name:'Morning card'});
+  await widgetDialog.frameLocator('iframe').getByRole('heading',{name:'Morning constellation'}).waitFor();
+  assert.equal(await widgetDialog.frameLocator('iframe').locator('script').count(),0);
+  await page.keyboard.press('Escape');
+  await widgetDialog.waitFor({state:'detached'});
+  assert.equal(await focused(widgetButton),true);
+  assert.deepEqual(requests,[]);
+  assert.deepEqual(errors,[]);
+  console.log('PASS: chat/Studio entry, scroll to end in Markdown and static/paginated HTML, dialog dismissal and focus restoration, download icon, native fallback and project payload gates.');
+} finally { await browser.close(); }

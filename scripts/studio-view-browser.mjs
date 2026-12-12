@@ -74,6 +74,7 @@ try {
           detail.revision++;
           return item;
         }
+        case 'offline_preview_open': throw Error('Synthetic offline runtime unavailable');
         case 'read_studio_space_file':
           assertFixture(args.itemId === 'file' && args.charId === 'fixture-character');
           return {item:file, content:'<script>window.pwned=1</script><img src="https://outside.invalid/html"><canvas>interactive</canvas>', truncated:false};
@@ -127,8 +128,12 @@ try {
 
   const staticCard = design.locator('article').filter({hasText:'Static fallback'});
   await staticCard.locator('button').filter({hasText:'Preview'}).first().click();
-  await staticCard.locator('pre').getByText(/window.pwned/).waitFor();
-  assert.equal(await design.locator('iframe').count(), 0);
+  const preview = page.getByRole('dialog', {name:'Static fallback'});
+  await preview.getByText(/Interactive preview unavailable/).waitFor();
+  await preview.frameLocator('iframe').locator('canvas').waitFor();
+  assert.equal(await preview.frameLocator('iframe').locator('script').count(), 0);
+  await page.keyboard.press('Escape');
+  await preview.waitFor({state:'detached'});
 
   await host.getByRole('button', {name:'All content'}).click();
   await host.getByText('OMITTED CONTENT').waitFor();

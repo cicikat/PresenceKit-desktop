@@ -1,4 +1,5 @@
 import { readStudioView, type StudioViewV1 } from './studioView';
+import { readStudioProject, type StudioProjectV1 } from './studioProject';
 import {readDescriptor} from '../filePreview';
 import { invokeGated } from './authGate';
 import { getActiveCharacterInfo } from '../activeCharacter';
@@ -21,6 +22,7 @@ export interface StudioSpace {
   item_count: number;
   items?: StudioItem[];
   view_v1?: StudioViewV1;
+  view_project_v1?: StudioProjectV1;
 }
 
 export interface StudioItem {
@@ -96,6 +98,10 @@ function normalizeSpace(raw: unknown, isDetail = false): StudioSpace | null {
     : undefined;
   const view = isDetail && items && typeof rec.revision === 'number'
     ? readStudioView(rec.view_v1, rec.revision, items.map(item => item.id)) : null;
+  const candidate = isDetail && items && typeof rec.revision === 'number'
+    ? readStudioProject(rec.view_project_v1, rec.revision) : null;
+  const visibleFiles = candidate ? new Set(items?.filter(item => item.type === 'file').map(item => item.ref)) : null;
+  const project = candidate && Object.keys(candidate.files).every(filename => visibleFiles?.has(filename)) ? candidate : null;
   return {
     id,
     name: typeof rec.name === 'string' ? rec.name : '',
@@ -106,6 +112,7 @@ function normalizeSpace(raw: unknown, isDetail = false): StudioSpace | null {
     item_count: Number(rec.item_count) || (items ? items.length : 0),
     ...(items ? { items } : {}),
     ...(view ? { view_v1: view } : {}),
+    ...(project ? { view_project_v1: project } : {}),
   };
 }
 

@@ -4,41 +4,52 @@
  * POST /spaces/{id}/items）、self 文件可查看正文（安全读取）。
  * ============================================================ */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { NewStudioItem, StudioLibrary, StudioLibraryArtifact } from '../../../shared/api/studio';
 import {fileKind,textMode,type TextPreview} from '../../../shared/filePreview';
 import {FileDocument} from '../../../shared/chat/FileDocument';
+import {PreviewDialog, PreviewDownload} from '../../../shared/chat/PreviewDialog';
 import {save} from '@tauri-apps/plugin-dialog';
 import { previewChatImage, readChatArtifactSource, downloadChatArtifact } from '../../../shared/api/chatArtifacts';
 import { useI18n } from '../../../shared/i18n';
 
-function LibraryFileActions({artifact}:{artifact:StudioLibraryArtifact}) {
+function LibraryFileActions({artifact,active}:{artifact:StudioLibraryArtifact;active:boolean}) {
   const {t}=useI18n();
   const [doc,setDoc]=useState<TextPreview|null>(null);
   const [busy,setBusy]=useState(false), [error,setError]=useState<''|'save'|'read'>('');
   const mode=fileKind(artifact);
+  const sequence = useRef(0);
+  useEffect(() => {
+    if (!active) { setDoc(null); setBusy(false); }
+    return () => { ++sequence.current; };
+  }, [active]);
   const open=async()=>{
     if(doc){setDoc(null);return;} if(!textMode(mode) || busy)return;
+    const seq = ++sequence.current;
     setBusy(true);setError('');
-    try{const content=await readChatArtifactSource(artifact.id);setDoc({filename:artifact.filename,kind:mode,content});}
-    catch{setError('read');}finally{setBusy(false);}
+    try { const content=await readChatArtifactSource(artifact.id); if(seq===sequence.current) setDoc({filename:artifact.filename,kind:mode,content}); }
+    catch { if(seq===sequence.current) setError('read'); } finally { if(seq===sequence.current) setBusy(false); }
   };
   const download=async()=>{
     setError('');
     try{const path=await save({defaultPath:artifact.filename});if(path) await downloadChatArtifact(artifact.id,path);}
     catch{setError('save');}
   };
-  return <div>
-    {textMode(mode) ? <button type="button" disabled={busy} onClick={()=>void open()}>{t(doc?'v5.studio.widget.closePreview':'v5.studio.widget.openPreview')}</button> :
+  return <div style={{display:'flex',gap:8,alignItems:'center'}}>
+    {textMode(mode) ? <button type="button" aria-busy={busy} onClick={()=>void open()}>{t(doc?'v5.studio.widget.closePreview':'v5.studio.widget.openPreview')}</button> :
       mode!=='image' && <span>{t('filePreview.download')}</span>}
-    <button type="button" onClick={()=>void download()}>{t('chat.artifacts.download')}</button>
+    <span style={{marginInlineStart:'auto'}}><PreviewDownload onClick={()=>void download()} /></span>
     {error && <span role="alert">{t(error==='save'?'chat.artifacts.downloadFailed':'chat.artifacts.previewFailed')}</span>}
-    {doc && <FileDocument {...doc} showSource/>}
+    {active && doc && <PreviewDialog filename={doc.filename} onClose={()=>setDoc(null)} onDownload={()=>void download()}>
+      <FileDocument {...doc} />
+      {error==='save' && <div className="file-preview-status" role="status">{t('chat.artifacts.downloadFailed')}</div>}
+    </PreviewDialog>}
   </div>;
 }
 
-export function ArtifactLibraryView({ library, loading, failed, currentSpaceName, onPutIn, onViewSelfItem, onRetry }: {
+export function ArtifactLibraryView({ library, active, loading, failed, currentSpaceName, onPutIn, onViewSelfItem, onRetry }: {
   library: StudioLibrary | null;
+  active: boolean;
   loading: boolean;
   failed: boolean;
   currentSpaceName: string | null;
@@ -110,7 +121,7 @@ export function ArtifactLibraryView({ library, loading, failed, currentSpaceName
                       </div>
                       <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artifact.filename}</div>
                       <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{artifact.mime}</div>
-                      <LibraryFileActions artifact={artifact}/>
+                      <LibraryFileActions active={active} artifact={artifact}/>
                       <div>{putInButton(artifact.id, { type: 'artifact_ref', ref: artifact.id, title: artifact.filename })}</div>
                     </div>
                   );

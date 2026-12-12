@@ -28,6 +28,16 @@ import { AssistantMarkdown } from '../../shared/chat/AssistantMarkdown';
 type ViewState = 'loading' | 'ready' | 'error';
 type StudioView = 'space' | 'library';
 
+async function refreshStudioDetail(spaceId: string, previous: StudioSpace | null) {
+  const next = await getStudioSpace(spaceId);
+  const candidate = next?.view_project_v1, prior = previous?.view_project_v1;
+  if (!next || !candidate || !prior || candidate.revision !== prior.revision || candidate.entry !== prior.entry) return next;
+  const names = Object.keys(candidate.files);
+  // Do not restart an open project just because the detail poll produced fresh JSON.
+  return names.length === Object.keys(prior.files).length && names.every(name => candidate.files[name] === prior.files[name])
+    ? { ...next, view_project_v1: prior } : next;
+}
+
 async function openDiaryDetail(date: string): Promise<void> {
   const charId = getActiveCharacterInfo().id || '';
   const safeCharId = charId.replace(/[^a-zA-Z0-9_-]/g, c => `u${c.codePointAt(0)!.toString(16)}`);
@@ -99,8 +109,9 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
   }, []);
   const loadDetail = useCallback(async (spaceId: string) => {
     const reader = detailReader(spaceId);
+    const previous = reader.get().data;
     reader.invalidate(); // Mutation results supersede any older in-flight projection.
-    await reader.read(() => getStudioSpace(spaceId), 60_000, true);
+    await reader.read(() => refreshStudioDetail(spaceId, previous), 60_000, true);
     const { data, error } = reader.get();
     if (mounted.current && selectedRef.current === spaceId) {
       setDetail(error ? null : data);
@@ -154,8 +165,8 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
     setDetailFailed(null);
     let disposed = false;
     // An externally removed artifact can invalidate a published design without changing the space revision.
-    void reader.read(() => getStudioSpace(selectedId), 60_000, true).then(() => {
-      if (disposed) return;
+    void reader.read(() => refreshStudioDetail(selectedId, cached.data), 60_000, true).then(() => {
+      if (disposed || reader.get().loading) return;
       const { data, error } = reader.get();
       setDetail(error ? null : data);
       setDetailFailed(error || !data ? selectedId : null);
@@ -405,6 +416,7 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
         {viewState === 'ready' && view === 'library' && (
           <ArtifactLibraryView
             library={library}
+            active={active}
             loading={libraryLoading}
             failed={libraryFailed}
             currentSpaceName={currentSpace?.name ?? null}
@@ -420,6 +432,7 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
           <MuseCanvas
             key={detail.id}
             space={detail}
+            active={active}
             artifactById={artifactById}
             noteOpen={noteOpen}
             onNoteOpenChange={setNoteOpen}
