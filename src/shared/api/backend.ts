@@ -1,5 +1,6 @@
 import { invokeGated, captureRealitySession, isRealitySessionCurrent } from './authGate';
 import { SessionPreparationError, type RealitySessionSnapshot } from './sessionScope';
+import { bindDeliveryReceipt } from './deliveryReceipt';
 import type { ChatResponse, DesktopWakeResponse, GardenState, CoplayState, DiaryListResponse, DiaryEntry, ChatLogDatesResponse, ChatLogDay, MoodState, ActivityState, SensorRealtimeResponse, UploadIngestResponse, UploadError, PromptAssetsResponse, PromptAssetsPatch, PromptAssetsPatchResponse, HiddenStateDebugResponse, PromptAssetCharacter, PromptAssetOption, ActivePromptAssets, GroupSummary, GroupDetail, GroupSendResponse, GroupSettings, ReplyToPayload } from './types';
 
 import { publishBehavior } from '../character/behaviorEvents';
@@ -48,7 +49,7 @@ export async function sendChat(message: string, replyTo?: ReplyToPayload, videoO
     const at = Date.now();
     void announce.then(() => publishBehavior({ kind: 'request-end', id: behaviorId, charId: behaviorCharacter, at,
       msgId: response.msg_id, text: response.reply, emotion: response.emotion }));
-    return response;
+    return bindDeliveryReceipt(response, requestId, scope);
   } catch (error) {
     const at = Date.now();
     void announce.then(() => publishBehavior({ kind: 'request-end', id: behaviorId, charId: behaviorCharacter, at }));
@@ -73,7 +74,15 @@ export function getChatRequest(requestId: string, scope: string): Promise<Deskto
   const key = `presencekit.chat.receipt:${scope}:${requestId}`;
   const existing = chatReceiptReads.get(key);
   if (existing) return existing;
-  const read = () => invokeGated<DesktopChatReceipt>('get_chat_request', { requestId });
+  const read = async () => {
+    const grant = await captureRealitySession();
+    const receipt = await invokeGated<DesktopChatReceipt>('get_chat_request', { requestId }, grant);
+    if (receipt.result) {
+      return { ...receipt, result: bindDeliveryReceipt(receipt.result,
+        receipt.status === 'completed' && receipt.request_id === requestId ? requestId : undefined, grant) };
+    }
+    return receipt;
+  };
   // A second WebView should not issue a concurrent GET for the same request.
   const query = globalThis.navigator?.locks
     ? navigator.locks.request(key, { ifAvailable: true }, lock => lock ? read() : undefined)
@@ -432,14 +441,18 @@ export async function uploadDocument(
   requestId?: string,
   replyTo?: ReplyToPayload,
 ): Promise<UploadIngestResponse> {
+  const scope = requestId ? await captureRealitySession() : undefined;
   try {
-    return await invokeGated<UploadIngestResponse>('upload_document', {
+    const args = {
       ...(Array.isArray(filePath) ? { attachments: filePath } : { filePath }),
       message,
       ...(requestId ? { requestId } : {}),
       // 引用回复走结构化 reply_to（与 sendChat 同契约），不再把引用拼进 message 正文。
       ...(replyTo ? { replyTo } : {}),
-    });
+    };
+    if (!scope) return await invokeGated<UploadIngestResponse>('upload_document', args);
+    const response = await invokeGated<UploadIngestResponse>('upload_document', args, scope);
+    return bindDeliveryReceipt(response, requestId, scope);
   } catch (err) {
     if (err === 'CHAT_NOT_EXECUTED') throw err;
     // err 是 Rust 返回的 String,可能形如 "HTTP 413: ..."

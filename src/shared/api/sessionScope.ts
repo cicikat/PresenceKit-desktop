@@ -19,7 +19,7 @@ export interface RealitySessionSnapshot {
 export class SessionPreparationError extends Error {}
 
 export const realityCommands = new Set([
-  'conversation_request', 'transcribe_audio', 'send_chat', 'get_chat_request', 'upload_document', 'desktop_wake',
+  'conversation_request', 'transcribe_audio', 'send_chat', 'get_chat_request', 'confirm_chat_delivery_receipt', 'upload_document', 'desktop_wake',
   'load_today_moments', 'load_private_memories',
   'load_chat_log_dates', 'load_chat_log_day', 'load_turn_reasoning',
   'download_chat_artifact', 'preview_chat_artifact', 'read_chat_artifact_source', 'preview_chat_image',

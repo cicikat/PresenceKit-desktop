@@ -135,6 +135,9 @@ export type DesktopActionPayload = {
 };
 
 export interface ChatResponse {
+  char_id?: string;
+  domain?: string;
+  critical_written?: boolean;
   state?: string;
   incomplete?: boolean;
   request_id?: string;

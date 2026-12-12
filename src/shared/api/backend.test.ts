@@ -16,12 +16,13 @@ describe('receipt reads stay read-only and scoped', () => {
     const first = getChatRequest('request', 'backend/character');
     const second = getChatRequest('request', 'backend/character');
     expect(second).toBe(first);
+    await vi.waitFor(() => expect(reject).toBeTypeOf('function'));
     reject(new Error('offline'));
     await expect(first).rejects.toThrow('offline');
     invokeGated.mockResolvedValueOnce({ request_id: 'request', status: 'unknown' });
     await getChatRequest('request', 'backend/character');
     expect(invokeGated.mock.calls).toEqual([
-      ['get_chat_request', { requestId: 'request' }], ['get_chat_request', { requestId: 'request' }],
+      ['get_chat_request', { requestId: 'request' }, scope], ['get_chat_request', { requestId: 'request' }, scope],
     ]);
   });
 
@@ -34,7 +35,7 @@ describe('receipt reads stay read-only and scoped', () => {
     expect(invokeGated).not.toHaveBeenCalled();
     invokeGated.mockResolvedValueOnce({ request_id: 'request', status: 'completed' });
     expect(await getChatRequest('request', 'backend/character')).toMatchObject({ status: 'completed' });
-    expect(invokeGated).toHaveBeenCalledExactlyOnceWith('get_chat_request', { requestId: 'request' });
+    expect(invokeGated).toHaveBeenCalledExactlyOnceWith('get_chat_request', { requestId: 'request' }, scope);
   });
 });
 
@@ -131,7 +132,7 @@ describe('chat transport compatibility', () => {
     await uploadDocument('photo.png', 'clean caption', 'req-1', replyTo);
     expect(invokeGated).toHaveBeenLastCalledWith('upload_document', {
       filePath: 'photo.png', message: 'clean caption', requestId: 'req-1', replyTo,
-    });
+    }, scope);
   });
 });
 

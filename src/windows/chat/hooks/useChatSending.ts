@@ -20,7 +20,7 @@ import { useI18n } from '../../../shared/i18n';
 
 import { chatSessionMetrics } from '../../../shared/design-mod/metrics';
 
-import type { ChatArtifactPayload } from '../../../shared/api/types';
+import type { ChatArtifactPayload, ChatResponse } from '../../../shared/api/types';
 
 import { setBoundedMapEntry } from '../correlation';
 import { mergeAttachments, fileToDraft, attachmentKind, type DraftAttachment } from '../draftAttachments';
@@ -49,6 +49,7 @@ interface Context {
   setReplyTarget: Dispatch<SetStateAction<ReplyQuote | null>>;
   setMessages: (update: React.SetStateAction<ChatMsg[]>) => void;
   canonicalRequests: RefObject<Map<string, string>>;
+  rememberDeliveryReceipt: (reply: ChatResponse, requestId: string) => void;
   bindHttpReply: (response: { msg_id?: string; turn_id?: string; }) => { msgId?: string; canonicalTurnId?: string; localIds: readonly string[]; supersededLocalIds: readonly string[]; fromHistory: boolean; };
   recoveryIdentities: RefObject<Map<string, ReplyIdentity>>;
   queueHttpReply: (response: { state?: string; reply: string; msg_id?: string; turn_id?: string; request_id?: string; artifacts?: ChatArtifactPayload[]; }, source: ReplySource, token?: ChatRequestToken) => void;
@@ -64,7 +65,7 @@ interface Context {
   setIsDraggingOver: Dispatch<SetStateAction<boolean>>;
 }
 
-export function useChatSending({ setInput, engine, state, receiptScope, mountedRef, input, preparingRef, attachments, replacedRequests, replyTarget, chatRequests, receiptPolling, replyFallbacks, flushPendingSegmentsRef, setReplyTarget, setMessages, canonicalRequests, bindHttpReply, recoveryIdentities, queueHttpReply, streamByRequest, updateDelivery, setDraftError, sendRef, t, setAttachments, attachmentsRef, setPreparing, setShowAttachMenu, setIsDraggingOver }: Context) {
+export function useChatSending({ setInput, engine, state, receiptScope, mountedRef, input, preparingRef, attachments, replacedRequests, replyTarget, chatRequests, receiptPolling, replyFallbacks, flushPendingSegmentsRef, setReplyTarget, setMessages, canonicalRequests, rememberDeliveryReceipt, bindHttpReply, recoveryIdentities, queueHttpReply, streamByRequest, updateDelivery, setDraftError, sendRef, t, setAttachments, attachmentsRef, setPreparing, setShowAttachMenu, setIsDraggingOver }: Context) {
   const inputTimer = useRef(createLatestTimer());
   const onInputChange = (v: string) => {
     setInput(v);
@@ -116,6 +117,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
       if (safeChatPrefix(response.reply) !== response.reply || (response.request_id && response.request_id !== userId)) {
         throw new Error('Invalid chat response');
       }
+      rememberDeliveryReceipt(response, userId);
       if (!chatRequests.isCurrent(token)) {
         if (response.msg_id && canonicalRequests.current.get(userId) === response.msg_id) bindHttpReply(response);
         else if (recoveryIdentities.current.has(userId) && !canonicalRequests.current.has(userId)) {
@@ -187,6 +189,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
       if (safeChatPrefix(resp.reply) !== resp.reply || (resp.request_id && resp.request_id !== userId)) {
         throw new Error('Invalid chat response');
       }
+      rememberDeliveryReceipt(resp, userId);
       if (!chatRequests.isCurrent(token)) {
         if (resp.msg_id && canonicalRequests.current.get(userId) === resp.msg_id) bindHttpReply(resp);
         else if (recoveryIdentities.current.has(userId) && !canonicalRequests.current.has(userId)) {

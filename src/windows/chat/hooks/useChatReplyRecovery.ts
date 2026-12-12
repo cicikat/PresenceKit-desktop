@@ -14,7 +14,7 @@ import { wsClient } from '../../../shared/api/ws';
 
 import { getActiveCharacterInfo } from '../../../shared/activeCharacter';
 
-import type { ChatArtifactPayload, StickerPayload } from '../../../shared/api/types';
+import type { ChatArtifactPayload, ChatResponse, StickerPayload } from '../../../shared/api/types';
 
 import { hasRegisteredMessage, pruneRenderedFallbacks, setBoundedMapEntry } from '../correlation';
 
@@ -46,10 +46,11 @@ interface Context {
   streamingTextRef: RefObject<Map<string, string>>;
   setMessages: (update: React.SetStateAction<ChatMsg[]>) => void;
   receiptPolling: RefObject<ChatReceiptPolling | undefined>;
+  rememberDeliveryReceipt: (reply: ChatResponse, requestId: string) => void;
   canonicalTurnsRef: RefObject<Map<string, string>>;
 }
 
-export function useChatReplyRecovery({ chatRequests, bindHttpReply, retireStoppedRequest, refreshHistory, updateDelivery, replyFallbacks, recoveryIdentities, setWakeLoading, wsMsgIdToLocalIdsRef, mountedRef, recentWSContentHashesRef, historyLocalIdsByTurnRef, streamingLocalIdRef, replaceStreamRef, recentFallbacksRef, scheduleAssistantSegmentsRef, receiptScope, canonicalRequests, streamByRequest, streamingTextRef, setMessages, receiptPolling, canonicalTurnsRef }: Context) {
+export function useChatReplyRecovery({ chatRequests, bindHttpReply, retireStoppedRequest, refreshHistory, updateDelivery, replyFallbacks, recoveryIdentities, setWakeLoading, wsMsgIdToLocalIdsRef, mountedRef, recentWSContentHashesRef, historyLocalIdsByTurnRef, streamingLocalIdRef, replaceStreamRef, recentFallbacksRef, scheduleAssistantSegmentsRef, receiptScope, canonicalRequests, streamByRequest, streamingTextRef, setMessages, receiptPolling, rememberDeliveryReceipt, canonicalTurnsRef }: Context) {
   const queueHttpReply = useCallback((
     response: { state?: string; reply: string; msg_id?: string; turn_id?: string; request_id?: string; artifacts?: ChatArtifactPayload[] },
     source: ReplySource,
@@ -150,6 +151,7 @@ export function useChatReplyRecovery({ chatRequests, bindHttpReply, retireStoppe
           chatRequests.release(id);
           return true;
         }
+        if (result && receipt.result && receipt.status === 'completed') rememberDeliveryReceipt(receipt.result, id);
         recoveringBody = Boolean(result && (result.reply.trim() || normalizeChatArtifacts(result.artifacts)?.length));
         const { msgId, fromHistory } = bindHttpReply(identity);
         setBoundedMapEntry(recoveryIdentities.current, id, identity, MAX_WS_MSG_ID_MAPPINGS);
@@ -184,7 +186,7 @@ export function useChatReplyRecovery({ chatRequests, bindHttpReply, retireStoppe
       if (isCurrent()) updateDelivery(id, 'unknown');
       return false;
     }
-  }, [bindHttpReply, chatRequests, queueHttpReply, updateDelivery]);
+  }, [bindHttpReply, chatRequests, queueHttpReply, rememberDeliveryReceipt, updateDelivery]);
 
   useEffect(() => {
     let active = true;

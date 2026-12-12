@@ -286,6 +286,7 @@ pub fn run() {
             commands::session::clear_period_date,
             commands::chat::upload_document,
             commands::chat::get_chat_request,
+            commands::chat::confirm_chat_delivery_receipt,
             commands::chat::conversation_request,
             commands::chat::preview_chat_attachment,
             commands::chat::transcribe_audio,

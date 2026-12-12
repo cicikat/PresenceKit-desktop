@@ -4,6 +4,7 @@ import { ChatPanelView } from './ChatPanelView';
 import { useChatDraftState } from '../hooks/useChatDraftState';
 import { useChatVoice } from '../hooks/useChatVoice';
 import { useChatReplyRecovery } from '../hooks/useChatReplyRecovery';
+import { useChatDeliveryAcceptance } from '../hooks/useChatDeliveryAcceptance';
 import { useChatSending } from '../hooks/useChatSending';
 /* ============================================================
  * ChatPanel — 聊天窗口
@@ -210,6 +211,7 @@ export const ChatPanel = memo(function ChatPanel({ archiveRequest = 0, hidden = 
   const streamingTextRef = useRef<Map<string, string>>(new Map());
 
   const settledStoppedRequests = useRef(new Set<string>());
+  const rememberDeliveryReceipt = useChatDeliveryAcceptance(messages, mountedRef, hiddenTurns, settledStoppedRequests, replacedRequests);
   const retireStoppedRequest = useCallback((requestId: string) => {
     if(settledStoppedRequests.current.has(requestId) && !streamByRequest.current.has(requestId))return;
     settledStoppedRequests.current.add(requestId);
@@ -299,7 +301,7 @@ export const ChatPanel = memo(function ChatPanel({ archiveRequest = 0, hidden = 
 
   // HTTP send/upload/wake share one fallback adapter. Each local request keeps
   // its own slot; the owner cancels/replaces timers before render runs.
-  const { queueHttpReply, reconcileHistory } = useChatReplyRecovery({ chatRequests, bindHttpReply, retireStoppedRequest, refreshHistory, updateDelivery, replyFallbacks, recoveryIdentities, setWakeLoading, wsMsgIdToLocalIdsRef, mountedRef, recentWSContentHashesRef, historyLocalIdsByTurnRef, streamingLocalIdRef, replaceStreamRef, recentFallbacksRef, scheduleAssistantSegmentsRef, receiptScope, canonicalRequests, streamByRequest, streamingTextRef, setMessages, receiptPolling, canonicalTurnsRef });
+  const { queueHttpReply, reconcileHistory } = useChatReplyRecovery({ chatRequests, bindHttpReply, retireStoppedRequest, refreshHistory, updateDelivery, replyFallbacks, recoveryIdentities, setWakeLoading, wsMsgIdToLocalIdsRef, mountedRef, recentWSContentHashesRef, historyLocalIdsByTurnRef, streamingLocalIdRef, replaceStreamRef, recentFallbacksRef, scheduleAssistantSegmentsRef, receiptScope, canonicalRequests, streamByRequest, streamingTextRef, setMessages, receiptPolling, rememberDeliveryReceipt, canonicalTurnsRef });
 
   // Dream 打开期间屏蔽 channel_message
   const dreamActiveRef = useRef(dreamActive);
@@ -416,7 +418,7 @@ export const ChatPanel = memo(function ChatPanel({ archiveRequest = 0, hidden = 
   });
   // ── 输入处理 ──────────────────────────────────────────────────────────────
 
-  const { send, onClickAttach, onInputChange, pasteAttachments } = useChatSending({ setInput, engine, state, receiptScope, mountedRef, input, preparingRef, attachments, replacedRequests, replyTarget, chatRequests, receiptPolling, replyFallbacks, flushPendingSegmentsRef, setReplyTarget, setMessages, canonicalRequests, bindHttpReply, recoveryIdentities, queueHttpReply, streamByRequest, updateDelivery, setDraftError, sendRef, t, setAttachments, attachmentsRef, setPreparing, setShowAttachMenu, setIsDraggingOver });
+  const { send, onClickAttach, onInputChange, pasteAttachments } = useChatSending({ setInput, engine, state, receiptScope, mountedRef, input, preparingRef, attachments, replacedRequests, replyTarget, chatRequests, receiptPolling, replyFallbacks, flushPendingSegmentsRef, setReplyTarget, setMessages, canonicalRequests, rememberDeliveryReceipt, bindHttpReply, recoveryIdentities, queueHttpReply, streamByRequest, updateDelivery, setDraftError, sendRef, t, setAttachments, attachmentsRef, setPreparing, setShowAttachMenu, setIsDraggingOver });
 
   return <ChatPanelView {...{ state, characterAvatarDataUrl, avatars, chatFontSize, compactLayout, mainLayout, hidden, rootRef, headerVisible, engine, language, onOpenPrefs, messages, historyStatus, artifactNotice, chatOpacity, chatRequests, historyRetryCountdown, init, isLoadingMore, loadMore, loadMoreError, loading, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, artifactPreview, setArtifactPreview, ctxMenu, onReplyToMsg, setDeleteTurn, setCtxMenu, onCopyMsg, archiveRequest, attachments, controlRereadDates, deleteTurn, deletedLocalIds, draftError, handleMicClick, hiddenTurns, input, onClickAttach, onInputChange, onOpenRoom, pasteAttachments, rawSetMessages, refreshHistory, replyTarget, retireStoppedRequest, setAttachments, setDraftError, setReplyTarget, setShowAttachMenu, setStopButtonMount, showAttachMenu, stopButtonMount, voice, isDraggingOver }} />;
 });
