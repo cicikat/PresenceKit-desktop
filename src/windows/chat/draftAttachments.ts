@@ -23,7 +23,13 @@ export function mergeAttachments(current: DraftAttachment[], added: DraftAttachm
 }
 
 export async function fileToDraft(file: File): Promise<DraftAttachment> {
-  const kind = attachmentKind(file.name);
+  // Clipboard providers can supply a bare name even for a typed image.
+  const extensions: Record<string, string> = {
+    'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif',
+  };
+  const ext = extensions[file.type.toLowerCase()];
+  const filename = !file.name.includes('.') && ext ? (file.name || 'image') + '.' + ext : file.name;
+  const kind = attachmentKind(filename);
   if (!kind) throw new Error('chat.attachments.unsupported');
   if (file.size > (kind === 'image' ? 10 : 5) * 1024 * 1024) throw new Error('chat.attachments.sizeLimit');
   const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -32,5 +38,5 @@ export async function fileToDraft(file: File): Promise<DraftAttachment> {
     reader.onerror = () => reject(new Error('chat.attachments.readFailed'));
     reader.readAsDataURL(file);
   });
-  return { id: crypto.randomUUID(), filename: file.name, dataB64: dataUrl.split(',')[1], preview: kind === 'image' ? dataUrl : undefined };
+  return { id: crypto.randomUUID(), filename, dataB64: dataUrl.split(',')[1], preview: kind === 'image' ? dataUrl : undefined };
 }

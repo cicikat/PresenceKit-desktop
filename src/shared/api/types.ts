@@ -250,6 +250,7 @@ export interface DiaryEntry {
 }
 
 export interface ChatLogEntry {
+  media_refs?: unknown;
   request_id?: string;
   artifacts?: ChatArtifactPayload[];
   entry_kind?: 'narration';

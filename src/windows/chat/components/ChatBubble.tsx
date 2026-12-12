@@ -12,6 +12,7 @@ import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import { BreathingAvatar, ChatAvatar } from './ChatAvatar';
 import { renderStreamingContent } from './renderStreamingContent';
 import { useSmoothReply } from '../hooks/useSmoothReply';
+import type { HistoryImage } from '../chatHistory';
 import { iconForFilename, truncateForPreview } from '../chatPanelUtils';
 
 function useBubbleLongPress(msg: any, onOpen: any) {
@@ -91,6 +92,8 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
             boxShadow: 'none',
             whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word',
           }}>
+            {msg.images?.map((image: HistoryImage, i: number) =>
+              <GeneratedImage key={image.sha256 + i} artifact={image} />)}
             {isAttachment ? (
               <div>
                 <div style={{
@@ -100,7 +103,12 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
                   borderRadius: 'var(--radius-sm)',
                   marginBottom: attachNote ? 6 : 0,
                 }}>
-                  {msg.attachmentPreview ? <img src={msg.attachmentPreview} alt={attachFilename!} style={{ width: 140, maxHeight: 140, objectFit: 'contain', borderRadius: 4 }} /> : <Icon name={iconForFilename(attachFilename!)} size={16} />}
+                  {msg.attachmentPreviews?.length ? (
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', minWidth: 0 }}>
+                      {msg.attachmentPreviews.map((src: string, index: number) =>
+                        <img key={index} src={src} alt={attachFilename!} style={{ width: 140, maxWidth: '100%', maxHeight: 140, objectFit: 'contain', borderRadius: 4 }} />)}
+                    </div>
+                  ) : <Icon name={iconForFilename(attachFilename!)} size={16} />}
                   <span style={{ fontSize: userFontSize - 1, fontWeight: 500, opacity: 0.9 }}>{attachFilename}</span>
                 </div>
                 {attachNote && <div style={{ fontSize: userFontSize }}><AssistantMarkdown text={attachNote} allowTags={false} normalizeActions /></div>}

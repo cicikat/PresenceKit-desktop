@@ -1,7 +1,24 @@
 import { expect, it, vi } from 'vitest';
-vi.mock('./authGate', () => ({ invokeGated: vi.fn().mockResolvedValue(undefined) }));
-import { invokeGated } from './authGate';
-import { downloadChatArtifact, normalizeChatArtifacts, previewChatArtifact, previewChatImage } from './chatArtifacts';
+vi.mock('./authGate', () => ({
+  invokeGated: vi.fn().mockResolvedValue(undefined),
+  captureRealitySession: async () => ({ generation: 4 }),
+  isRealitySessionCurrent: vi.fn().mockResolvedValue(true),
+}));
+import { invokeGated, isRealitySessionCurrent } from './authGate';
+import { downloadChatArtifact, normalizeChatArtifacts, previewChatArtifact, previewChatImage, previewChatMedia } from './chatArtifacts';
+import { realityCommands } from './sessionScope';
+
+it('requests validated media with a frozen session and discards late results after switching', async () => {
+  const sha256 = 'ab'.repeat(32);
+  expect(realityCommands.has('preview_chat_media')).toBe(true);
+  await expect(previewChatMedia('../path')).rejects.toThrow('invalid_media_reference');
+  expect(invokeGated).not.toHaveBeenCalled();
+  vi.mocked(invokeGated).mockResolvedValueOnce('image');
+  expect(await previewChatMedia(sha256)).toBe('image');
+  expect(invokeGated).toHaveBeenCalledWith('preview_chat_media', { sha256 }, { generation: 4 });
+  vi.mocked(isRealitySessionCurrent).mockResolvedValueOnce(false);
+  await expect(previewChatMedia(sha256)).rejects.toThrow('session_scope_stale');
+});
 
 it('keeps bounded public fields and drops invalid ids', () => {
   expect(normalizeChatArtifacts([

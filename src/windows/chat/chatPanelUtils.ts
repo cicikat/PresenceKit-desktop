@@ -14,7 +14,7 @@ import { MainLayoutId } from '../../shared/layout/contract';
 import { prunePendingSegments } from './correlation';
 import { type DraftAttachment } from './draftAttachments';
 import { safeChatPrefix, type ChatDelivery, type ReplyAvailability, type ReplyIdentity } from './chatReconciliation';
-import { historyAssistantParts, historyReplyTo, historyVisibleText } from './chatHistory';
+import { historyAssistantParts, historyReplyTo, historyUserPart, type HistoryImage } from './chatHistory';
 
 export function splitReply(text: string): string[] {
   return splitReplyParagraphs(text);
@@ -107,7 +107,8 @@ export interface ChatMsg {
   role: 'user' | 'assistant' | 'system' | 'divider' | 'raw_fallback' | 'no_more';
   requestId?: string;
   historyDate?: string;
-  attachmentPreview?: string;
+  attachmentPreviews?: string[];
+  images?: HistoryImage[];
   delivery?: ChatDelivery;
   quotaExhausted?: boolean;
   replyAvailability?: ReplyAvailability;
@@ -257,8 +258,9 @@ export function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallb
       if (chain) chain.toolActivities = mergeToolActivity(chain.toolActivities!, activity);
       else msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'assistant', chainId: activity.chain_id }), role: 'system', text: '', time: ts, turnId: entry.turn_id ?? activity.turn_id, historyDate: dateStr, toolActivities: [activity] });
     }
-    if (entry.user) {
-      msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'user', turnId: entry.turn_id, requestId: entry.request_id }), role: 'user', text: historyVisibleText(entry.user), time: ts, turnId: entry.turn_id, userTurnId: entry.user_turn_id, requestId: entry.request_id, historyDate: dateStr, replyTo: historyReplyTo(entry) });
+    const userPart = historyUserPart(entry);
+    if (userPart) {
+      msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'user', turnId: entry.turn_id, requestId: entry.request_id }), role: 'user', ...userPart, time: ts, turnId: entry.turn_id, userTurnId: entry.user_turn_id, requestId: entry.request_id, historyDate: dateStr, replyTo: historyReplyTo(entry) });
     }
     if (activity) return; // Structured and legacy tool rows never render raw result text.
     historyAssistantParts(entry).forEach(({ text, artifacts }, partIndex) => {

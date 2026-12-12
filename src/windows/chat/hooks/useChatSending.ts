@@ -167,7 +167,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
     setMessages(prev => retry ? prev.map(item => item.id === retry.id ? { ...item, id: userId, renderKey: item.renderKey ?? item.id, requestId: userId, delivery: 'sending', replyAvailability: undefined, replyIdentity: undefined } : item) : [...prev, {
       retryDraft: { text: userMessage, attachments: submitted, quote: quote ?? undefined },
       delivery: 'sending',
-      id: userId, requestId: userId, role: 'user', text: placeholderText, time: Date.now(), replyTo: quote ?? undefined, attachmentPreview: submitted.length === 1 ? submitted[0].preview : undefined,
+      id: userId, requestId: userId, role: 'user', text: placeholderText, time: Date.now(), replyTo: quote ?? undefined, attachmentPreviews: submitted.flatMap(item => item.preview ? [item.preview] : []),
     }]);
     if (!retry) {
       setInput('');
@@ -205,7 +205,11 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
         updateDelivery(userId, 'not_executed');
         setDraftError(err.message);
       } else if (err === 'CHAT_NOT_EXECUTED') updateDelivery(userId, 'not_executed');
-      else {
+      else if (err && typeof err === 'object' && 'kind' in err &&
+        (err.kind === 'size_limit' || err.kind === 'unsupported_type')) {
+        updateDelivery(userId, 'not_executed');
+        setDraftError(t(err.kind === 'size_limit' ? 'chat.attachments.sizeLimit' : 'chat.attachments.unsupported'));
+      } else {
         updateDelivery(userId, 'unknown');
         receiptPolling.current?.observe(userId);
       }

@@ -7,6 +7,15 @@ const { invokeGated, scope } = vi.hoisted(() => ({ invokeGated: vi.fn(), scope: 
 vi.mock('./authGate', () => ({ invokeGated, captureRealitySession: async () => scope, isRealitySessionCurrent: async () => true }));
 afterEach(() => vi.unstubAllGlobals());
 
+it('preserves a session refusal before upload and recognizes status-only attachment errors', async () => {
+  const { SessionPreparationError } = await import('./sessionScope');
+  const refusal = new SessionPreparationError('refused');
+  invokeGated.mockRejectedValueOnce(refusal);
+  await expect(uploadDocument('photo.png', '')).rejects.toBe(refusal);
+  invokeGated.mockRejectedValueOnce('HTTP 413');
+  await expect(uploadDocument('photo.png', '')).rejects.toMatchObject({ kind: 'size_limit' });
+});
+
 describe('receipt reads stay read-only and scoped', () => {
   it('coalesces concurrent reads and releases the slot after a failed query', async () => {
     vi.stubGlobal('navigator', {});

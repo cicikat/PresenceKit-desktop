@@ -254,24 +254,6 @@ pub async fn bounded_artifact_bytes(mut response: reqwest::Response) -> Result<V
 }
 
 #[tauri::command]
-pub async fn preview_chat_image(session_id: String, connection_key: String, app: tauri::AppHandle, artifact_id: String) -> Result<String, String> {
-    if !is_chat_artifact_id(&artifact_id) { return Err("HTTP 422".into()); }
-    let cfg = load_client_config(&app);
-    let client = reqwest::Client::builder().no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .connect_timeout(std::time::Duration::from_secs(8))
-        .timeout(std::time::Duration::from_secs(60)).build().map_err(|_| "Cannot connect")?;
-    let response = session_request(&cfg, client.get(chat_artifact_url(&cfg, &artifact_id, true)?), &session_id, &connection_key)?
-        .send().await.map_err(|_| "Image preview failed")?;
-    let mime = response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok())
-        .unwrap_or("").split(';').next().unwrap_or("").trim().to_string();
-    if !response.status().is_success() { return Err(format!("HTTP {}", response.status().as_u16())); }
-    if !matches!(mime.as_str(), "image/png" | "image/jpeg" | "image/webp") { return Err("HTTP 415".into()); }
-    let bytes = bounded_artifact_bytes(response).await?;
-    Ok(format!("data:{};base64,{}", mime, base64::engine::general_purpose::STANDARD.encode(bytes)))
-}
-
-#[tauri::command]
 pub async fn preview_chat_artifact(session_id: String, connection_key: String, app: tauri::AppHandle, artifact_id: String) -> Result<String, String> {
     if !is_chat_artifact_id(&artifact_id) {
         return Err("HTTP 422".to_string());

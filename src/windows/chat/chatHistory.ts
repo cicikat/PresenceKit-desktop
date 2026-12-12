@@ -3,6 +3,25 @@ import type { ChatArtifactPayload, ChatLogEntry } from '../../shared/api/types';
 import { normalizeChatArtifacts } from '../../shared/api/chatArtifacts';
 import { splitReplyParagraphs } from './replyParagraphs';
 
+export interface HistoryImage { sha256: string; filename: string }
+
+export function historyUserPart(entry: ChatLogEntry) {
+  const images: HistoryImage[] = [];
+  let text = historyVisibleText(entry.user || '');
+  const refs = Array.isArray(entry.media_refs) ? entry.media_refs.slice(0, 10) : [];
+  for (const ref of refs) {
+    if (!ref || typeof ref.filename !== 'string' || !ref.filename || /[\\/\r\n]/.test(ref.filename)) continue;
+    const filename = ref.filename.slice(0, 180);
+    if (ref.kind === 'file' && !text.startsWith('📎 ')) {
+      text = '📎 ' + filename + (text ? '\n' + text : '');
+    } else if (ref.kind === 'image' && ref.availability === 'available' &&
+        typeof ref.sha256 === 'string' && /^[a-f0-9]{64}$/i.test(ref.sha256)) {
+      images.push({ sha256: ref.sha256.toLowerCase(), filename });
+    }
+  }
+  return text || images.length ? { text, images } : undefined;
+}
+
 // Both initial history and pagination must restore sidecars, including file-only turns.
 export function historyAssistantParts(entry: ChatLogEntry): { text: string; artifacts?: ChatArtifactPayload[] }[] {
   const artifacts = normalizeChatArtifacts(entry.artifacts);

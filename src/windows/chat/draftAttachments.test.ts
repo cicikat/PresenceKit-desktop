@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { attachmentKind, mergeAttachments, type DraftAttachment } from './draftAttachments';
+import { fileToDraft, attachmentKind, mergeAttachments, type DraftAttachment } from './draftAttachments';
 
 const draft = (filename: string): DraftAttachment => ({ id: filename, filename });
 describe('attachment draft contract', () => {
+  it('normalizes extensionless clipboard images before multipart upload', async () => {
+    const saved = globalThis.FileReader;
+    try {
+      globalThis.FileReader = class {
+        result = 'data:image/png;base64,YQ==';
+        onload?: () => void;
+        readAsDataURL() { this.onload?.(); }
+      } as unknown as typeof FileReader;
+      expect(await fileToDraft(new File(['a'], 'image', { type: 'image/png' }))).toMatchObject({
+        filename: 'image.png', dataB64: 'YQ==',
+      });
+    } finally { globalThis.FileReader = saved; }
+  });
   it('stages multiple images without changing the existing draft', () => {
     const first = [draft('first.png')];
     expect(mergeAttachments(first, [draft('second.JPG')])).toHaveLength(2);

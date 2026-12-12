@@ -454,10 +454,10 @@ export async function uploadDocument(
     const response = await invokeGated<UploadIngestResponse>('upload_document', args, scope);
     return bindDeliveryReceipt(response, requestId, scope);
   } catch (err) {
-    if (err === 'CHAT_NOT_EXECUTED') throw err;
+    if (err instanceof SessionPreparationError || err === 'CHAT_NOT_EXECUTED') throw err;
     // err 是 Rust 返回的 String,可能形如 "HTTP 413: ..."
     const msg = String(err);
-    const m = msg.match(/^HTTP (\d+):/);
+    const m = msg.match(/^HTTP (\d+)(?::|$)/);
     const status = m ? Number(m[1]) : null;
     let kind: UploadError['kind'] = 'unknown';
     if (status === 413) kind = 'size_limit';

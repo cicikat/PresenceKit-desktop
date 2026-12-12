@@ -1,5 +1,17 @@
 import { expect, it } from 'vitest';
-import { historyAssistantParts, historyReplyTo, historyVisibleText } from './chatHistory';
+import { historyUserPart, historyAssistantParts, historyReplyTo, historyVisibleText } from './chatHistory';
+
+it('restores image-only turns and captions without accepting paths or missing media', () => {
+  const image = { kind: 'image', sha256: 'af'.repeat(32), availability: 'available', filename: 'paste.png', url: 'private' };
+  const entry = { time: '12:00', user: '', assistant: '', media_refs: [image, { ...image, sha256: '../x' },
+    { ...image, availability: 'unavailable' }, { ...image, sha256: 'ef'.repeat(32) }] };
+  expect(historyUserPart(entry)).toEqual({ text: '', images: [
+    { sha256: image.sha256, filename: 'paste.png' }, { sha256: 'ef'.repeat(32), filename: 'paste.png' },
+  ] });
+  expect(historyUserPart({ ...entry, user: 'caption' })?.text).toBe('caption');
+  expect(historyUserPart({ ...entry, media_refs: [] })).toBeUndefined();
+  expect(historyUserPart({ ...entry, media_refs: [{ ...image, kind: 'file', filename: 'a.pdf' }] })?.text).toBe('📎 a.pdf');
+});
 
 const artifact = { id: 'aa'.repeat(16), filename: 'report.html', mime: 'text/html', size: 12, previewable: true };
 

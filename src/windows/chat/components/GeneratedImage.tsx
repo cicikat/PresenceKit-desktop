@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { previewChatImage } from '../../../shared/api/chatArtifacts';
+import { previewChatImage, previewChatMedia } from '../../../shared/api/chatArtifacts';
 import type { ChatArtifactPayload } from '../../../shared/api/types';
 import { useI18n } from '../../../shared/i18n';
 
 /** Images are fetched by authenticated IPC, never by a URL containing a token. */
-export function GeneratedImage({ artifact }: { artifact: ChatArtifactPayload }) {
+export function GeneratedImage({ artifact }: { artifact: ChatArtifactPayload | { sha256: string; filename: string } }) {
+  const upload = 'sha256' in artifact;
+  const identity = upload ? artifact.sha256 : artifact.id;
   const { t } = useI18n();
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -22,10 +24,10 @@ export function GeneratedImage({ artifact }: { artifact: ChatArtifactPayload }) 
     let cancelled = false;
     setSource(undefined); setFailed(false);
     if (active) {
-      previewChatImage(artifact.id).then(data => { if (!cancelled) setSource(data); }, () => { if (!cancelled) setFailed(true); });
+      (upload ? previewChatMedia(identity) : previewChatImage(identity)).then(data => { if (!cancelled) setSource(data); }, () => { if (!cancelled) setFailed(true); });
     }
     return () => { cancelled = true; };
-  }, [artifact.id, active, attempt]);
+  }, [identity, upload, active, attempt]);
   useEffect(() => {
     if (!expanded) return;
     const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setExpanded(false); };

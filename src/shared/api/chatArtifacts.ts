@@ -1,5 +1,5 @@
 import {readDescriptor} from '../filePreview';
-import { invokeGated } from './authGate';
+import { captureRealitySession, invokeGated, isRealitySessionCurrent } from './authGate';
 import type { ChatArtifactPayload } from './types';
 
 export const CHAT_ARTIFACT_ID_RE = /^[A-Fa-f0-9]{32}$/;
@@ -43,6 +43,14 @@ export function previewChatArtifact(artifactId: string): Promise<string> {
 // Original UTF-8, not the HTML wrapper returned by older /preview routes.
 export function readChatArtifactSource(artifactId:string): Promise<string> {
   return invokeGated<string>('read_chat_artifact_source',{artifactId});
+}
+
+export async function previewChatMedia(sha256: string): Promise<string> {
+  if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error('invalid_media_reference');
+  const scope = await captureRealitySession();
+  const data = await invokeGated<string>('preview_chat_media', { sha256 }, scope);
+  if (!await isRealitySessionCurrent(scope)) throw new Error('session_scope_stale');
+  return data;
 }
 
 export function previewChatImage(artifactId: string): Promise<string> {
