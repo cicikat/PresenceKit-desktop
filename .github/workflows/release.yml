@@ -69,6 +69,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python scripts/check-browser-sidecar.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/build-space-preview.ps1 -UseInstalled -Python ./browser-sidecar/.venv/Scripts/python.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install pillow==12.2.0 pywin32==311
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/check-space-preview.py --packaged --allow-missing-webgl
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Build and publish
         id: tauri

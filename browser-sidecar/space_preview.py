@@ -150,11 +150,11 @@ class Preview:
             raise Failure("runtime_unavailable") from None
         self.runtime = sync_playwright().start()
         self.browser = self.runtime.chromium.launch(chromium_sandbox=True, headless=True, timeout=8_000,
+            ignore_default_args=["--enable-unsafe-swiftshader"],
             args=["--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>",
                   "--host-resolver-rules=MAP * ~NOTFOUND", "--disable-dns-prefetch", "--disable-quic",
                   "--disable-background-networking", "--disable-extensions", "--no-pings",
-                  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-                  "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+                  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
         self.context = self.browser.new_context(viewport={"width": self.width, "height": self.height},
             accept_downloads=False, service_workers="block", permissions=[], offline=True)
         self.context.route("**/*", self.route)

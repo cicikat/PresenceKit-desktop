@@ -30,6 +30,27 @@ If an enclosing execution sandbox blocks the Chromium sandbox, fail closed,
 not with a --no-sandbox launch. The Windows regression creates isolated
 temporary profiles and runs one Chromium context at a time.
 
+The Windows release and CI workflows build this worker after the existing
+browser worker and run packaged IPC acceptance before bundling. They reuse the
+existing workbench's pinned Python toolchain; neither workflow uses a prebuilt
+worker from a developer checkout. Hosted runners lacking default-safe WebGL2
+must still pass actual DOM scripting and show their capability absence
+explicitly. The manual regression requires WebGL2. macOS does not build or
+enable this worker.
+
+To run the independent frontend acceptance manually on Windows with Node,
+Edge, Playwright and the packaged worker:
+
+~~~powershell
+node scripts/space-preview-real-entry.mjs
+~~~
+
+Set PLAYWRIGHT_PACKAGE_JSON to an existing Playwright package.json if Playwright
+is not installed in the desktop checkout. This smoke loads the production
+React Studio/chat entries in Edge, using only a fixture bridge in place of
+Tauri IPC to run the same worker executable. It does not exercise the NSIS
+installer or a WebView2/Tauri launch.
+
 ## IPC and bounds
 
 One UTF-8 JSON line per packet. First packet has op=open, entry, files, width,
@@ -44,7 +65,7 @@ external dependencies, add-ons, eval, network loaders, binary assets, data
 images, filesystem calls, clipboard, service workers or arbitrary bridges.
 
 A cross-origin outer frame confines script navigation. Chromium is sandboxed
-with a temporary browser profile, offline Playwright context, scoped CSP and
+without unsafe SwiftShader, with a temporary browser profile, offline context, scoped CSP and
 routing, WebSocket/worker/WebRTC blocks, a deny proxy/fixed resolver, and
 no downloads or browser file chooser. No external origin is served. These
 controls are not an OS-wide packet filter or proof against browser

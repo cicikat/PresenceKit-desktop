@@ -19,15 +19,23 @@ ROOT = Path(__file__).resolve().parents[1]
 SCENE = """
 import * as T from 'three';
 import {tell} from './模块.js';
-const r = new T.WebGLRenderer({preserveDrawingBuffer:true}); r.setSize(320, 170, false);
-const scene = new T.Scene(); scene.background = new T.Color(0x192638);
-const cam = new T.PerspectiveCamera(35, 320 / 170, .1, 30); cam.position.z = 4;
-const mesh = new T.Mesh(new T.BoxGeometry(1.4,.8,.6), new T.MeshBasicMaterial({color:0xe07752}));
-scene.add(mesh); let bar=document.querySelector('#bar');
+const bar=document.querySelector('#bar');
 bar.style.background=tell(T.REVISION);
-document.body.append(r.domElement);
-const draw = () => r.render(scene, cam); draw();
-document.querySelector('button').onclick = () => {mesh.rotation.set(.4,.9,.3); draw();};
+const canvas=document.createElement('canvas');
+const context=canvas.getContext('webgl2',{preserveDrawingBuffer:true});
+if (!context) {
+  bar.style.background='#eecc10';
+  document.querySelector('button').onclick=()=>{bar.style.background='#d42ce0';};
+} else {
+  const r = new T.WebGLRenderer({canvas,context}); r.setSize(320,170,false);
+  const scene = new T.Scene(); scene.background = new T.Color(0x192638);
+  const cam = new T.PerspectiveCamera(35,320 / 170,.1,30); cam.position.z=4;
+  const mesh = new T.Mesh(new T.BoxGeometry(1.4,.8,.6),new T.MeshBasicMaterial({color:0xe07752}));
+  scene.add(mesh);
+  document.body.append(r.domElement);
+  const draw = () => r.render(scene,cam); draw();
+  document.querySelector('button').onclick=()=>{mesh.rotation.set(.4,.9,.3); draw();};
+}
 """
 HTML = """<!doctype html><title>Synthetic space</title><link rel=stylesheet href="./样式.css">
 <div id=bar></div><button>Rotate</button><script type=module src="./app.js"></script>"""
@@ -109,7 +117,7 @@ def frame(out):
     return image.convert("RGB")
 
 
-def accept(command, packaged):
+def accept(command, packaged, allow_missing_webgl):
     def session():
         return Session(command, packaged)
 
@@ -120,15 +128,21 @@ def accept(command, packaged):
                     "button{width:100px;height:26px} canvas{display:block}",
         })))
         pixel = first.getpixel((30, 12))
-        assert pixel[1] > 155 and pixel[0] < 50 and pixel[2] > 85, pixel
-        crop = (0, 52, 320, 218)
-        rendered = first.crop(crop)
-        orange = sum(r > g + 35 and g > b + 20 for r,g,b in rendered.get_flattened_data())
-        assert orange > 1500, orange
-        after = frame(proc.run({"op":"click", "x":50, "y":36})).crop(crop)
-        changed = sum(max(pixel) > 24 for pixel in ImageChops.difference(rendered, after).get_flattened_data())
-        assert changed > 1200, changed
-        print(f"three: {orange} mesh pixels; {changed} pixels visibly changed; global + bare import + local JS/CSS passed")
+        if pixel[0] > 180 and pixel[1] > 150 and pixel[2] < 70:
+            assert allow_missing_webgl, "Chromium has no default-safe WebGL2"
+            updated = frame(proc.run({"op":"click", "x":50, "y":36})).getpixel((30, 12))
+            assert updated[0] > 160 and updated[1] < 75 and updated[2] > 160, updated
+            print("no default-safe WebGL2 on this runner; local JS/CSS, Three imports and DOM click passed")
+        else:
+            assert pixel[1] > 155 and pixel[0] < 50 and pixel[2] > 85, pixel
+            crop = (0, 52, 320, 218)
+            rendered = first.crop(crop)
+            orange = sum(r > g + 35 and g > b + 20 for r,g,b in rendered.get_flattened_data())
+            assert orange > 1500, orange
+            after = frame(proc.run({"op":"click", "x":50, "y":36})).crop(crop)
+            changed = sum(max(pixel) > 24 for pixel in ImageChops.difference(rendered, after).get_flattened_data())
+            assert changed > 1200, changed
+            print(f"three: {orange} mesh pixels; {changed} pixels visibly changed; global + bare import + local JS/CSS passed")
 
     with session() as proc:
         letter = ("<!doctype html><style>body{margin:0} p{height:90px;margin:0}"
@@ -161,7 +175,8 @@ def accept(command, packaged):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("--packaged", action="store_true")
+    cli.add_argument("--allow-missing-webgl", action="store_true", help="Hosted runner capability only")
     args = cli.parse_args()
     command = ([str(ROOT / "browser-sidecar/runtime/space-preview.exe")] if args.packaged
                else [sys.executable, "-I", str(ROOT / "browser-sidecar/space_preview.py")])
-    accept(command, args.packaged)
+    accept(command, args.packaged, args.allow_missing_webgl)
