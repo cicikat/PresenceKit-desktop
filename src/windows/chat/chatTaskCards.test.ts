@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from 'vitest';
-import {readTasks,withTaskCards,type ChatTask} from './chatTaskCards';
+import {readTasks,taskRequestIds,withTaskCards,type ChatTask} from './chatTaskCards';
 import type {ChatMsg} from './chatPanelUtils';
 
 vi.mock('../../shared/api/authGate',()=>({}));
@@ -54,6 +54,13 @@ describe('dispatch evidence is independent of the parent reply',()=>{
         expect(original.retryDraft).toBeTruthy();
       }
     });
+  it('does not mistake a skipped or uncorrelated card for evidence of no dispatch',()=>{
+    const newer={tasks:[{...task,status:'future_status'}]};
+    expect(readTasks(newer)).toEqual([]);
+    expect(taskRequestIds(newer)).toEqual(new Set(['req']));
+    expect(taskRequestIds({tasks:[null]})).toBeNull();
+    expect(taskRequestIds({tasks:[]})).toEqual(new Set());
+  });
   it('requires an inbox read after parent failure, not after a pre-dispatch rejection',()=>{
     const refused:ChatMsg={...retry,id:'refused',requestId:'refused',delivery:'not_executed'};
     const pending=withTaskCards([retry,refused],[],false,new Set());

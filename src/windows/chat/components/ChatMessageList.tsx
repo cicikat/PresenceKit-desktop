@@ -108,13 +108,13 @@ export const ChatMessageList = memo(function ChatMessageList(props: any) {
               onDownloadArtifact={onDownloadArtifact}
               onPreviewArtifact={onPreviewArtifact}
             />}
-            {(m.delivery === 'unknown' || m.delivery === 'interrupted_unknown') && (
+            {(m.taskCheckPending || m.delivery === 'unknown' || m.delivery === 'interrupted_unknown') && (
               <div style={{ textAlign:'right', marginBottom:8 }}>
                 <button type="button" style={{color:'var(--ink-3)',background:'none',border:0,cursor:'pointer'}}
-                  onClick={() => void checkProgress(m.id)}>{t('chat.send.checkProgress')}</button>
+                  onClick={() => m.taskCheckPending ? syncTasks() : void checkProgress(m.id)}>{t('chat.send.checkProgress')}</button>
               </div>
             )}
-            {canResendChat(m.delivery) && m.retryDraft && <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -5, marginBottom: 8 }}>
+            {!m.taskCheckPending && canResendChat(m.delivery) && m.retryDraft && <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -5, marginBottom: 8 }}>
               <button type="button"
                 aria-label={t(m.quotaExhausted ? 'chat.send.quotaRetry' : m.delivery === 'not_executed' ? 'chat.send.notExecuted' : 'chat.send.failedRetry')}
                 title={t(m.quotaExhausted ? 'chat.send.quotaRetry' : m.delivery === 'not_executed' ? 'chat.send.notExecuted' : 'chat.send.failedRetry')}

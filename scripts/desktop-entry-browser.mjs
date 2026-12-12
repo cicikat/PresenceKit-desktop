@@ -33,6 +33,7 @@ const fixture = `
  if (cmd==='conversation_request' && args.action==='state') return {revision:2,history_revision:1,executions:[],withdrawn_requests:[],recent_terminal:[],visibility:[]};
  if (cmd==='conversation_request' && args.action==='tasks') {
    if (site==='b') throw 'HTTP 404';
+   if(window.holdGrant){window.holdGrant=false;await new Promise(r=>window.releaseGrant=r);throw 'HTTP 401';}
    if (window.taskOffline) {window.offlineChecks=(window.offlineChecks||0)+1; throw 'HTTP 503';}
    if (!window.task || site!=='a') return {tasks:[]};
    const task = window.task;
@@ -110,9 +111,9 @@ try {
  check(await calls('send_chat')===1 && await page.evaluate(()=>window.acks===1&&!window.badAck),'duplicate send/ack');
  verify(!await retry.count(),'completed task coexists with a resend button');
  console.log('PASS task invalidation, offline progress, one reply/attachment and scoped ACK');
- await page.evaluate(()=>window.holdRead=true);
+ await page.evaluate(()=>{window.holdRead=true;window.holdGrant=true});
  await event('hello_ack');
- await page.waitForFunction(()=>!!window.releaseRead);
+ await page.waitForFunction(()=>!!window.releaseRead && !!window.releaseGrant);
  await page.getByRole('button',{name:'客户端偏好设置',exact:true}).first().click();
  await page.getByRole('tab',{name:/常规/}).click();
  await page.getByPlaceholder('http://127.0.0.1:8080').fill('http://beta.invalid');
@@ -120,7 +121,7 @@ try {
  await page.getByRole('button',{name:'保存',exact:true}).click();
  await page.getByRole('button',{name:'确认修改',exact:true}).click();
  await page.getByText(/已保存，正在重新连接/).waitFor();
- await page.evaluate(()=>window.releaseRead());
+ await page.evaluate(()=>{window.releaseGrant();window.releaseRead()});
  await page.waitForFunction(()=>window.wrongScope || document.body.innerText.includes('Beta question'));
  await page.waitForTimeout(450);
  const result=await page.evaluate(()=>({
@@ -130,6 +131,7 @@ try {
  }));
  console.log('After changing server with old response delayed and new WS offline:',result);
  verify(!result.staleSave && !result.wrongScope && result.role==='role-b' && !result.oldPortrait && result.history && !result.oldCard,'backend switch reused a previous identity');
+ check(await page.evaluate(()=>!localStorage.getItem('presencekit.auth.manualRetry')),'old 401 invalidated new authorization');
  await page.keyboard.press('Escape');
  await page.locator('textarea').fill('unsupported tasks fixture');await page.locator('textarea').press('Enter');
  await retry.waitFor();

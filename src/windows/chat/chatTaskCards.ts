@@ -1,6 +1,6 @@
 import type { ChatMsg } from './chatPanelUtils';
 import { normalizeChatArtifacts } from '../../shared/api/chatArtifacts';
-import { safeChatPrefix } from './chatReconciliation';
+import { canResendChat, safeChatPrefix } from './chatReconciliation';
 
 const statuses = ['queued','running','waiting_user','succeeded','failed','cancelled','unknown'] as const;
 type Status = typeof statuses[number];
@@ -9,8 +9,21 @@ export type ChatTask = {
   created_at:number; updated_at:number; summary:string;
   reply?: { msg_id:string; turn_id:string; content:string; ts:number; delivered_at?:number|null; artifacts:unknown[] };
 };
-export type TaskMessage = ChatMsg & { task?: ChatTask };
+export type TaskMessage = ChatMsg & { task?: ChatTask; taskCheckPending?: boolean };
 export const isOpen = (task: ChatTask) => !['succeeded','failed','cancelled'].includes(task.status);
+
+// Rendering can skip a future/invalid card, but a skipped row is not proof
+// that its request never dispatched. Missing correlation makes a retry unsafe.
+export function taskRequestIds(raw:unknown): Set<string> | null {
+  const rows = (raw as {tasks?:unknown})?.tasks;
+  if (!Array.isArray(rows)) return null;
+  const ids = new Set<string>();
+  for (const row of rows) {
+    if (typeof row?.request_id !== 'string' || !row.request_id) return null;
+    ids.add(row.request_id);
+  }
+  return ids;
+}
 
 export function readTasks(raw:unknown): ChatTask[] {
   const rows = (raw as {tasks?:unknown})?.tasks;
@@ -30,20 +43,23 @@ export function readTasks(raw:unknown): ChatTask[] {
   return [...cards.values()];
 }
 
-export function withTaskCards(messages:ChatMsg[], cards:ChatTask[], offline:boolean): TaskMessage[] {
-  if (!cards.length) return messages;
-  const visible:TaskMessage[] = [...messages];
+export function withTaskCards(messages:ChatMsg[], cards:ChatTask[], offline:boolean, checked?:ReadonlySet<string>): TaskMessage[] {
+  if (!cards.length && !checked) return messages;
+  // A failed parent reply is not proof that a separately dispatched task failed.
+  const visible:TaskMessage[] = messages.map(m =>
+    checked && m.role === 'user' && m.delivery === 'failed' && m.retryDraft && !checked.has(m.requestId || m.id)
+      ? {...m,taskCheckPending:true} : m);
   const add = (row:TaskMessage, floor:number) => {
     const later = visible.findIndex((item,i) => i >= floor && item.time > row.time);
     visible.splice(later < 0 ? visible.length : later, 0, row);
   };
   for (const card of cards) {
     const {task_id:id, request_id:req, turn_id:turn, reply} = card;
-    const start = visible.findIndex(m => m.role === 'user' && (m.id === req || m.requestId === req || (turn && m.turnId === turn)));
+    const start = visible.findIndex(m => m.role === 'user' && (m.id === req || m.requestId === req || (!m.requestId && turn && m.turnId === turn)));
     if (start >= 0) {
       const original = visible[start];
-      if (original.delivery === 'unknown' || original.delivery === 'interrupted_unknown')
-        visible[start] = {...original,delivery:undefined,retryDraft:undefined};
+      if (original.delivery === 'unknown' || original.delivery === 'interrupted_unknown' || canResendChat(original.delivery))
+        visible[start] = {...original,delivery:undefined,retryDraft:undefined,taskCheckPending:undefined};
     }
     const cardId = 'task:' + id;
     if (!visible.some(m => m.id === cardId)) {
