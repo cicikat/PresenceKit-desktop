@@ -57,6 +57,7 @@ describe('canonical desktop delivery acceptance', () => {
     h.commit(rows.slice(0, 1));
     h.commit(rows.map(r => ({ ...r, requestId: 'unrelated' })));
     h.commit(rows.map(r => ({ ...r, text: 'different' })));
+    h.commit(rows.map(r => ({ ...r, deleted: 'withdrawn' })));
     expect(submitted()).toEqual([]);
     h.commit();
     await vi.waitFor(() => expect(submitted()).toEqual([

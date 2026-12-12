@@ -39,7 +39,7 @@ export class ChatDeliveryAcceptance {
         if (blockedNow()) return false;
         const rows = committed().filter(row => row.role === 'assistant' && row.turnId === turnId);
         return rows.length === parts.length && rows.every((row, i) =>
-          !row.isStreaming && (row.requestId === candidate.requestId ||
+          !row.isStreaming && !row.deleted && (row.requestId === candidate.requestId ||
             (!row.requestId && Boolean(row.historyDate))) && row.text === parts[i]);
       };
       if (!matches()) continue;

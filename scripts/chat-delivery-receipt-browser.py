@@ -119,7 +119,7 @@ def main():
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="msedge", headless=True, args=["--disable-gpu", "--no-proxy-server"])
-        page = browser.new_page()
+        page = browser.new_page(reduced_motion='reduce')
         page_errors = []
         console_errors = []
         page.on('console', lambda entry: console_errors.append(entry.text) if entry.type in {'error', 'warning'} else None)
@@ -144,7 +144,9 @@ def main():
             assert not page.evaluate("window.receiptCalls"), "stream text triggered receipt"
             page.evaluate("window.releaseCanonical()")
         page.wait_for_function("window.receiptCalls.length === 1", timeout=20000)
-        assert page.evaluate("window.receiptCalls") == [{"isInTranscript": True, "accepted": True}]
+        result = page.evaluate("window.receiptCalls")
+        assert result == [{"isInTranscript": True, "accepted": True}], (
+            result, page.locator('[data-chat-region="transcript"]').inner_text()[:400])
         assert not page_errors, page_errors
         fresh_grant = fixture_fetch(dict(path="/v1/sessions", payload={"char_id": args.role}))
         lookup = fixture_fetch(dict(path="/desktop/chat", session=fresh_grant["session_id"],
