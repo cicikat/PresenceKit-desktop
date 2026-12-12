@@ -10,7 +10,7 @@ import { usePlaybackLevel } from '../../../shared/voice/usePlaybackLevel';
 
 const PET_LIVE2D_ZOOM_KEY = 'pet.live2d.zoom';
 
-export function Live2DStage({ snapshot, reaction }: PetRendererProps) {
+export function Live2DStage({ snapshot, reaction, onFailure }: PetRendererProps & { onFailure: () => void }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(() => getUIPref<number>(PET_LIVE2D_ZOOM_KEY, 1));
 
@@ -44,6 +44,10 @@ export function Live2DStage({ snapshot, reaction }: PetRendererProps) {
     transparent: true, // pet window is transparent/always-on-top — ignores Live2DSettings.bgKind
     zoom,
   });
+
+  useEffect(() => {
+    if (error) onFailure();
+  }, [error, onFailure]);
 
   const lastReactionIdRef = useRef<number | null>(null);
   useEffect(() => {
@@ -81,20 +85,6 @@ export function Live2DStage({ snapshot, reaction }: PetRendererProps) {
         if (event.shiftKey) { event.stopPropagation(); patchLive2DSettings({ offset: [0, 0] }); }
       }}
       style={{ width: '100%', height: '100%', overflow: 'hidden', background: 'transparent', position: 'relative' }}
-    >
-      {error && (
-        <div
-          style={{
-            position: 'absolute', inset: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: 'rgba(255,255,255,0.55)', fontSize: 12,
-            fontFamily: '"Microsoft YaHei", sans-serif',
-            textAlign: 'center', padding: 20, pointerEvents: 'none',
-          }}
-        >
-          {error}
-        </div>
-      )}
-    </div>
+    />
   );
 }

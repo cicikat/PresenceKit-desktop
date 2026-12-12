@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{atomic::{AtomicBool, Ordering}, Mutex};
 
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
@@ -8,6 +8,7 @@ pub const PRESENCE_NAG_WINDOW_LABEL: &str = "presence-nag";
 #[derive(Default)]
 pub struct WindowLifecycleState {
     pub pet_creation: Mutex<()>,
+    main_destroyed: AtomicBool,
     pub presence_nag_creation: Mutex<()>,
 }
 
@@ -65,9 +66,26 @@ pub async fn ensure_pet_window(
         .pet_creation
         .lock()
         .map_err(|_| "pet window creation lock poisoned".to_string())?;
-    pet_window(&app)
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+    if state.main_destroyed.load(Ordering::Acquire) {
+        return Err("main window closed".into());
+    }
+    let pet = pet_window(&app).map_err(|error| error.to_string())?;
+    if state.main_destroyed.load(Ordering::Acquire) {
+        let _ = pet.destroy();
+        return Err("main window closed".into());
+    }
+    Ok(())
+}
+
+pub fn on_main_destroyed(app: &AppHandle) {
+    // Never wait on pet_creation from the UI thread: a WebView build can
+    // already hold that lock while waiting for this very thread.
+    app.state::<WindowLifecycleState>().main_destroyed.store(true, Ordering::Release);
+    if let Some(pet) = app.get_webview_window(PET_WINDOW_LABEL) {
+        if let Err(error) = pet.destroy() {
+            eprintln!("[window-lifecycle] pet cleanup failed: {error}");
+        }
+    }
 }
 
 #[tauri::command]

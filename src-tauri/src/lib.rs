@@ -106,6 +106,9 @@ pub fn run() {
             if let Some(main_window) = app.get_webview_window(design_satellite::MAIN_WINDOW_LABEL) {
                 let app_handle = app.handle().clone();
                 main_window.on_window_event(move |event| {
+                    if matches!(event, tauri::WindowEvent::Destroyed) {
+                        window_lifecycle::on_main_destroyed(&app_handle);
+                    }
                     design_satellite::sync_from_main_event(&app_handle, event);
                     if matches!(event, tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed) {
                         app_handle.state::<computer_use::Executor>().stop();

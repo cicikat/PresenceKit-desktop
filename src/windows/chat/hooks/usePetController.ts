@@ -30,18 +30,28 @@ export function usePetController(engine: StateEngine) {
 
   useEffect(() => {
     let active = true;
+    let probing = false;
     const sync = async () => {
+      if (probing || petOperationRef.current) return;
+      const generation = petGenerationRef.current;
+      probing = true;
       try {
         const status = await getPetWindowState();
-        if (active) setPetVisible(status.visible);
+        if (!active || generation !== petGenerationRef.current) return;
+        setPetVisible(status.visible);
+        if (status.visible === petVisible) return;
+        setPetError(null);
+        engine.setMode(status.visible ? 'companion' : 'chat-only');
       } catch {
-        if (active) setPetVisible(false);
+        // A failed probe does not mean an always-on-top window is gone.
+      } finally {
+        probing = false;
       }
     };
     void sync();
     const timer = window.setInterval(() => void sync(), 2_000);
     return () => { active = false; window.clearInterval(timer); };
-  }, []);
+  }, [engine, petVisible]);
 
   useEffect(() => {
     const publishEngineSnapshot = () => {
@@ -94,7 +104,6 @@ export function usePetController(engine: StateEngine) {
         engine.setMode(status.visible ? 'companion' : 'chat-only');
       } catch (error) {
         if (generation !== petGenerationRef.current) return;
-        setPetVisible(false);
         setPetError(error instanceof Error ? error.message : String(error));
       } finally {
         if (generation === petGenerationRef.current) setPetBusy(false);
@@ -106,7 +115,7 @@ export function usePetController(engine: StateEngine) {
   }, [engine]);
 
   const togglePet = useCallback(() => setPetVisibility(!petVisible), [petVisible, setPetVisibility]);
-  const retryPet = useCallback(() => setPetVisibility(true), [setPetVisibility]);
+  const retryPet = togglePet;
 
   const updatePetMouseSettings = useCallback((patch: Partial<PetMouseSettings>) => {
     setPetMouseSettings(savePetMouseSettings(patch));
