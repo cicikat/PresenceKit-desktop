@@ -64,7 +64,8 @@ pub async fn get_studio_space(
     char_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
     studio_send(app, |cfg, client| {
-        with_char_id(client.get(studio_url(cfg, &format!("/spaces/{space_id}"))), char_id)
+        with_char_id(client.get(studio_url(cfg, &format!("/spaces/{space_id}")))
+            .query(&[("include_view_project", "true")]), char_id)
     })
     .await
 }
