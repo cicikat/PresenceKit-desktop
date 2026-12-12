@@ -268,7 +268,7 @@ pub fn run() {
             commands::chat::send_chat,
             commands::chat::load_turn_reasoning,
             commands::chat::download_chat_artifact,
-            commands::chat::preview_chat_artifact, commands::chat::read_chat_artifact_source,
+            commands::chat::preview_chat_artifact, commands::artifact_source::read_chat_artifact_source,
             commands::chat::preview_chat_image,
             commands::session::load_garden_state,
             commands::session::coplay_state,
