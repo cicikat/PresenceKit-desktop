@@ -21,13 +21,13 @@ import * as T from 'three';
 import {tell} from './模块.js';
 const bar=document.querySelector('#bar');
 bar.style.background=tell(T.REVISION);
-const canvas=document.createElement('canvas');
-const context=canvas.getContext('webgl2',{preserveDrawingBuffer:true});
-if (!context) {
+const probe=document.createElement('canvas').getContext('webgl2');
+if (!probe) {
   bar.style.background='#eecc10';
   document.querySelector('button').onclick=()=>{bar.style.background='#d42ce0';};
 } else {
-  const r = new T.WebGLRenderer({canvas,context}); r.setSize(320,170,false);
+  probe.getExtension('WEBGL_lose_context')?.loseContext();
+  const r = new T.WebGLRenderer({preserveDrawingBuffer:true}); r.setSize(320,170,false);
   const scene = new T.Scene(); scene.background = new T.Color(0x192638);
   const cam = new T.PerspectiveCamera(35,320 / 170,.1,30); cam.position.z=4;
   const mesh = new T.Mesh(new T.BoxGeometry(1.4,.8,.6),new T.MeshBasicMaterial({color:0xe07752}));
