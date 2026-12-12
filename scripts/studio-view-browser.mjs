@@ -43,11 +43,11 @@ try {
     const placement = (item_id, preview, span=1) => ({item_id,preview,span});
     const detail = {
       id:'studio', name:'Studio work', revision:4, layout:'grid',
-      items:[note('letter','Closed envelope','First line.\n\n' + 'Intervening text. '.repeat(55) + '\n\nLAST LINE [outside](https://outside.invalid/) ![alt](https://outside.invalid/img)'), note('excerpt','Excerpt card','SHORT PREVIEW ' + 'a'.repeat(180) + ' EXCERPT TAIL'), note('full','Original card','FULL CARD MARKER'), note('omitted','Omitted','OMITTED CONTENT'), file],
+      items:[note('letter','Closed envelope','First line.\n\n' + 'Intervening text. '.repeat(55) + '\n\nLAST LINE [outside](https://outside.invalid/) ![alt](https://outside.invalid/img)'), note('excerpt','Excerpt card','SHORT PREVIEW ' + 'a'.repeat(180) + ' EXCERPT TAIL'), note('full','Original card','FULL CARD MARKER'), note('omitted','Omitted','OMITTED CONTENT'), note('untitled',null,'UNTITLED PRIVATE FIRST LINE'), {id:'widget', type:'widget', data:{kind:'html_artifact',artifact_id:'PRIVATE WIDGET REFERENCE'}}, file],
       view_v1:{version:1,revision:3,title:'Letters after rain',theme:'night',columns:3,
         accent:'#FACADA',background:'#151522',foreground:'#FFF1DF',sections:[
           {title:'Correspondence',items:[placement('letter','title',2),placement('excerpt','excerpt')]},
-          {title:'Native cards',items:[placement('full','full'),placement('file','full')]},
+          {title:'Native cards',items:[placement('full','full'),placement('file','full'),placement('untitled','title'),placement('widget','title')]},
         ]},
     };
     const respond = (endpoint,args) => {
@@ -101,6 +101,14 @@ try {
   assert.equal(await design.getByText(/SHORT PREVIEW/).isVisible(), true);
   assert.equal(await design.getByText('FULL CARD MARKER').isVisible(), true);
   assert.equal(await design.getByText('OMITTED CONTENT').count(), 0);
+  assert.equal(await design.getByText('UNTITLED PRIVATE FIRST LINE').count(), 0);
+  assert.equal(await design.getByText('PRIVATE WIDGET REFERENCE').count(), 0);
+  const unnamed = design.locator('summary').filter({hasText:'Open item'});
+  assert.equal(await unnamed.count(), 2);
+  await unnamed.first().click();
+  await design.locator('article').filter({hasText:'UNTITLED PRIVATE FIRST LINE'}).waitFor();
+  await unnamed.first().click();
+  await design.getByText('UNTITLED PRIVATE FIRST LINE').first().waitFor({state:'detached'});
   assert.equal(await page.getByText('LIST MUST NOT CONTROL VIEW').count(), 0);
   assert.equal(await page.evaluate(() => window.calls.some(([cmd]) => cmd === 'read_studio_space_file')), false);
 

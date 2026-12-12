@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { StudioItem } from '../../../shared/api/studio';
 import type { StudioViewPreview, StudioViewV1 } from '../../../shared/api/studioView';
 import { useI18n } from '../../../shared/i18n';
-import { itemFallbackTitle, noteText, widgetKind } from '../studioModel';
+import { noteText, widgetKind } from '../studioModel';
 import './designedStudioView.css';
 
 function excerpt(item: StudioItem): string {
@@ -22,7 +22,7 @@ function Placement({ item, preview, children }: { item: StudioItem; preview: Stu
       <details className="studio-designed-envelope" onToggle={e => setOpen(e.currentTarget.open)}>
         <summary>
           <span aria-hidden="true">{preview === 'title' ? '✉' : '≡'}</span>
-          <strong>{itemFallbackTitle(item) || t('v5.studio.view.openItem')}</strong>
+          <strong>{item.title?.trim() || t('v5.studio.view.openItem')}</strong>
           <span aria-hidden="true" className="studio-designed-chevron">›</span>
         </summary>
         {open && children}
