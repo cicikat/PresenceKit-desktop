@@ -229,5 +229,5 @@ export function useChatReplyRecovery({ chatRequests, bindHttpReply, retireStoppe
     }
   }, [bindHttpReply, updateDelivery]);
 
-  return { queueHttpReply, reconcileHistory };
+  return { queueHttpReply, reconcileHistory, checkProgress: (id: string) => reconcileChat(id, () => true) };
 }

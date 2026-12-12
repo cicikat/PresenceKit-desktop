@@ -104,3 +104,9 @@ it('stopped and deleted receipts settle without authorizing replay; stop_request
     expect(recoveredReply(id,{request_id:id,status}).result).toBeUndefined();
   }
 });
+
+it('never creates a second execution for an unknown result', () => {
+  expect(canResendChat('unknown')).toBe(false);
+  expect(canResendChat('interrupted_unknown')).toBe(false);
+  expect(canResendChat('not_executed')).toBe(true);
+});

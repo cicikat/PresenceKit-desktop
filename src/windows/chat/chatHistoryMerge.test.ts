@@ -242,3 +242,18 @@ describe('mergeHistoryMessages (absorption)', () => {
     expect(merged.map(m => m.renderKey)).toEqual(['dc-req-1', 'm-live-0', 'm-live-1']);
   });
 });
+
+it('keeps the orphan request, tool chains and second user separate after a reconnect', () => {
+  const base = asst('prior', {historyDate:'2026-12-13'});
+  const pending = user('req-A',{delivery:'unknown',requestId:'req-A'});
+  const a: Msg = {id:'tool:A',role:'system',toolActivities:Array.from({length:5}, (_,i)=>tool('A','success',{event_id:'a'+i}))};
+  const b: Msg = {id:'tool:B',role:'system',toolActivities:[tool('B','success')]};
+  const second = user('req-B',{requestId:'req-B',historyDate:'2026-12-13'});
+  const history = [base,a,second,b,asst('result')];
+  let previous=[base,pending,a,b];
+  for (let i=0;i<3;i++) {
+    previous=mergeHistoryMessages({history,previous});
+    expect(previous.filter(m=>m.toolActivities).map(m=>[m.id,m.toolActivities!.length])).toEqual([['tool:A',5],['tool:B',1]]);
+    expect(previous.filter(m=>m.role==='user').map(m=>m.id)).toEqual(['req-A','req-B']);
+  }
+});

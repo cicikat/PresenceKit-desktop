@@ -200,6 +200,8 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
 
   const adoptedAssistantCursor = new Map<string, number>();
 
+  // Do not splice while the history indexes still refer to the original array.
+  const insertions: [T, number][] = [];
   previous.forEach((pending, previousIndex) => {
     const existingIndex = historyIndexById.get(pending.id);
     if (existingIndex !== undefined) {
@@ -240,7 +242,7 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
         && typeof pending.time === 'number' && pending.time > 0
         && latestHistoryTime > 0 && pending.time < latestHistoryTime;
       if (stale) return; // Superseded chain from an earlier turn: dropping beats tail-jumping.
-      insertInCausalOrder(pending, previousIndex);
+      insertions.push([pending, previousIndex]);
       return;
     }
 
@@ -256,7 +258,7 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
         return;
       }
       if (pending.delivery && PENDING_DELIVERIES.has(pending.delivery)) {
-        insertInCausalOrder(pending, previousIndex);
+        insertions.push([pending, previousIndex]);
       }
       return;
     }
@@ -279,10 +281,11 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
         if (targetIndex !== undefined) placedAlias.set(pending.id, result[targetIndex].id);
         return;
       }
-      insertInCausalOrder(pending, previousIndex);
+      insertions.push([pending, previousIndex]);
     }
     // Anything else (dividers, markers, settled bubbles) is history's job.
   });
+  for (const [item, index] of insertions) insertInCausalOrder(item, index);
 
   return result;
 }

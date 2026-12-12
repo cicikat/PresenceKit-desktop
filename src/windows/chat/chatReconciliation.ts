@@ -7,7 +7,7 @@ export type ReplyIdentity = Pick<DesktopChatReceipt, 'msg_id' | 'turn_id'>;
 
 // A new attempt is sent only after an explicit user click, never by receipt polling.
 export function canResendChat(delivery?: ChatDelivery): boolean {
-  return delivery === 'failed' || delivery === 'not_executed' || delivery === 'unknown' || delivery === 'interrupted_unknown';
+  return delivery === 'failed' || delivery === 'not_executed';
 }
 
 export interface ChatRecoveryState {

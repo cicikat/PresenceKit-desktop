@@ -12,7 +12,7 @@ import { TypingDots } from '../../../shared/ui/TypingDots';
 import { canResendChat } from '../chatReconciliation';
 
 export const ChatMessageList = memo(function ChatMessageList(props: any) {
-  const { artifactNotice, avatars, chatOpacity, chatRequests, currentHue, engine, fontSizes, herDataUrl, hidden, historyRetryCountdown, historyStatus, init, isHud, isLoadingMore, loadMore, loadMoreError, loading, messages, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, youDataUrl, youVisible } = props;
+  const { artifactNotice, avatars, chatOpacity, chatRequests, currentHue, engine, fontSizes, herDataUrl, hidden, historyRetryCountdown, historyStatus, init, isHud, isLoadingMore, loadMore, loadMoreError, loading, messages, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, checkProgress, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, youDataUrl, youVisible } = props;
   return (
 <ReplyRevealProvider><div
         ref={scrollRef}
@@ -100,13 +100,19 @@ export const ChatMessageList = memo(function ChatMessageList(props: any) {
               onDownloadArtifact={onDownloadArtifact}
               onPreviewArtifact={onPreviewArtifact}
             />}
+            {(m.delivery === 'unknown' || m.delivery === 'interrupted_unknown') && (
+              <div style={{ textAlign:'right', marginBottom:8 }}>
+                <button type="button" style={{color:'var(--ink-3)',background:'none',border:0,cursor:'pointer'}}
+                  onClick={() => void checkProgress(m.id)}>{t('chat.send.checkProgress')}</button>
+              </div>
+            )}
             {canResendChat(m.delivery) && m.retryDraft && <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -5, marginBottom: 8 }}>
               <button type="button"
-                aria-label={t(m.quotaExhausted ? 'chat.send.quotaRetry' : m.delivery === 'unknown' || m.delivery === 'interrupted_unknown' ? 'chat.send.noReplyRetry' : 'chat.send.failedRetry')}
-                title={t(m.quotaExhausted ? 'chat.send.quotaRetry' : m.delivery === 'unknown' || m.delivery === 'interrupted_unknown' ? 'chat.send.noReplyRetry' : 'chat.send.failedRetry')}
+                aria-label={t(m.quotaExhausted ? 'chat.send.quotaRetry' : m.delivery === 'not_executed' ? 'chat.send.notExecuted' : 'chat.send.failedRetry')}
+                title={t(m.quotaExhausted ? 'chat.send.quotaRetry' : m.delivery === 'not_executed' ? 'chat.send.notExecuted' : 'chat.send.failedRetry')}
                 disabled={preparing || chatRequests.has(m.id)} onClick={() => void send(m)}
                 style={{ width: 24, height: 24, padding: 0, border: 'none', borderRadius: '50%', background: 'transparent', color: '#dc4444', fontSize: 18, fontWeight: 700, cursor: 'pointer' }}>
-                <span aria-hidden="true">❗</span>
+                <span aria-hidden="true">{m.delivery === 'failed' ? '❗' : '↻'}</span>
               </button>
             </div>}
           </div>
