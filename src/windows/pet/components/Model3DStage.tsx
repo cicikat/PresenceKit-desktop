@@ -17,7 +17,7 @@ const FRUSTUM_HH = 0.70; // half-height at zoom=1
 // Fraction from the top of the viewport where the head should stay anchored while zooming.
 const HEAD_TOP_MARGIN = 0.14;
 
-export function Model3DStage({ snapshot }: PetRendererProps) {
+export function Model3DStage({ snapshot, onFailure }: PetRendererProps & { onFailure: () => void }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [settings, setSettings] = useState(() => loadRoomSettings());
   const [zoom, setZoom] = useState(() => getUIPref<number>(PET_MODEL3D_ZOOM_KEY, 1));
@@ -149,20 +149,25 @@ export function Model3DStage({ snapshot }: PetRendererProps) {
     resizeObs.observe(mount);
 
     function tick() {
+      if (disposed) return;
+      if (!document.hidden) {
+        try {
+          const now = performance.now();
+          animate(clock.getElapsedTime(), now, moodRef.current, getActiveDirective(now), thinkingRef.current);
+          renderer.render(scene, camera);
+        } catch (error) {
+          console.warn('[pet] render failed', error);
+          onFailure();
+          return;
+        }
+      }
       rafId = requestAnimationFrame(tick);
-      if (document.hidden) return;
-
-      const t   = clock.getElapsedTime();
-      const now = performance.now();
-      animate(t, now, moodRef.current, getActiveDirective(now), thinkingRef.current);
-      renderer.render(scene, camera);
     }
     clock.getDelta();
     tick();
 
     return () => {
       disposed = true;
-      void disposed;
       cancelAnimationFrame(rafId);
       resizeObs.disconnect();
       cameraRef.current = null;

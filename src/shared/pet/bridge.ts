@@ -3,7 +3,6 @@ import { invoke } from '@tauri-apps/api/core';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { DEFAULT_PET_SNAPSHOT, type PetSnapshot } from './types';
 import type { ChatArtifactPayload, NarrativeSegment, StickerPayload } from '../api/types';
-import { createWindowCoordinator } from '../windowCoordinator';
 
 export const PET_WINDOW_LABEL = 'pet';
 const PET_SNAPSHOT_EVENT = 'pet://snapshot';
@@ -34,19 +33,19 @@ export type PetTurnEvent =
 
 let currentSnapshot: PetSnapshot = DEFAULT_PET_SNAPSHOT;
 
-const petWindowCoordinator = createWindowCoordinator({
-  open: async () => { await invoke('ensure_pet_window'); },
-  show: async label => {
-    const window = await WebviewWindow.getByLabel(label);
-    if (!window) throw new Error('pet window open failed');
-    await window.show();
-  },
-  hide: async label => {
-    const window = await WebviewWindow.getByLabel(label);
-    if (window) await window.hide();
-  },
-  destroy: async () => { await invoke('destroy_pet_window'); },
-});
+async function bounded<T>(operation: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Pet window timeout')), 8000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function sendCurrentSnapshot() {
   return emitTo(PET_WINDOW_LABEL, PET_SNAPSHOT_EVENT, currentSnapshot)
@@ -79,25 +78,31 @@ export async function listenPetSnapshots(
   return unlisten;
 }
 
-export async function setPetWindowVisible(visible: boolean) {
-  if (visible) {
-    await petWindowCoordinator.open(PET_WINDOW_LABEL);
-    await petWindowCoordinator.show(PET_WINDOW_LABEL);
-    await sendCurrentSnapshot();
-  } else {
-    const current = await getPetWindowState();
-    if (current.exists) {
-      await petWindowCoordinator.open(PET_WINDOW_LABEL);
-      await petWindowCoordinator.destroy(PET_WINDOW_LABEL);
-    }
+export async function setPetWindowVisible(visible: boolean): Promise<PetWindowState> {
+  if (!visible) {
+    await bounded(invoke('destroy_pet_window'));
+    return { exists: false, visible: false };
   }
-  return getPetWindowState();
+
+  // A pet may have closed itself, or outlived a reloaded main WebView.
+  // Only the native window registry knows whether it still exists.
+  try {
+    await bounded(invoke('ensure_pet_window'));
+    const pet = await bounded(WebviewWindow.getByLabel(PET_WINDOW_LABEL));
+    if (!pet) throw new Error('Pet window not found');
+    await bounded(pet.show());
+  } catch (error) {
+    void invoke('destroy_pet_window').catch(() => {});
+    throw error;
+  }
+  void sendCurrentSnapshot();
+  return { exists: true, visible: true };
 }
 
 export async function getPetWindowState(): Promise<PetWindowState> {
-  const window = await WebviewWindow.getByLabel(PET_WINDOW_LABEL);
-  if (!window) return { exists: false, visible: false };
-  return { exists: true, visible: await window.isVisible().catch(() => false) };
+  const pet = await bounded(WebviewWindow.getByLabel(PET_WINDOW_LABEL));
+  if (!pet) return { exists: false, visible: false };
+  return { exists: true, visible: await bounded(pet.isVisible()) };
 }
 
 export function emitPetPrefs(patch: PetPrefsPatch) {

@@ -12,9 +12,10 @@ interface Live2DCallStageProps {
   talking: boolean;
   grade?: GradeCfg;
   editable?: boolean;
+  onFailure: () => void;
 }
 
-export function Live2DCallStage({ mood, talking, grade, editable = false }: Live2DCallStageProps) {
+export function Live2DCallStage({ mood, talking, grade, editable = false, onFailure }: Live2DCallStageProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const moodRef = useRef(mood);
   const talkingRef = useRef(talking);
@@ -79,19 +80,9 @@ export function Live2DCallStage({ mood, talking, grade, editable = false }: Live
     layout,
   });
 
-  return (
-    <div ref={mountRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
-      {error && (
-        <div style={{
-          position: 'absolute', inset: 0,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          padding: 28, textAlign: 'center',
-          color: 'oklch(0.70 0.05 240)', fontSize: 12.5, lineHeight: 1.8,
-          fontFamily: 'var(--font-mono, monospace)', pointerEvents: 'none',
-        }}>
-          {error}
-        </div>
-      )}
-    </div>
-  );
+  useEffect(() => {
+    if (error) onFailure();
+  }, [error, onFailure]);
+
+  return <div ref={mountRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />;
 }

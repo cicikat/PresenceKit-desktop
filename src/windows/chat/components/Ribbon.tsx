@@ -202,7 +202,7 @@ export function Ribbon({
       <div className="chat-ribbon__footer">
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-        <RailBtn label={petError ? t('pet.retry') : t('v5.nav.pet')} active={petVisible} onClick={petError ? onPetRetry : onPetToggle}>
+        <RailBtn label={petError ? t(petVisible ? 'pet.retryClose' : 'pet.retry') : t('v5.nav.pet')} active={petVisible} onClick={petError ? onPetRetry : onPetToggle}>
           {petBusy ? <span aria-hidden="true">...</span> : <Icon name="pet" size={18} strokeWidth={1.6} />}
         </RailBtn>
         <RailBtn label={t('v5.nav.settings')} active={false} onClick={onOpenPrefs} onIntent={onPrefsIntent}>

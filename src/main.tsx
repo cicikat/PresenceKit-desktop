@@ -3,7 +3,9 @@ import React, { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from
 import ReactDOM from "react-dom/client";
 import { MainWindowFrame } from "./shared/window/MainWindowFrame";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
 import "./shared/theme/globals.css";
+import "./shared/theme/pet-window.css";
 import { initUIPrefs } from "./shared/uiPreferences";
 import { initI18n, t } from "./shared/i18n";
 import { LoadingSurface } from "./shared/window/LoadingSurface";
@@ -71,6 +73,10 @@ class RoleLoadBoundary extends Component<{ children: ReactNode }, { error: Error
   }
 
   closeWindow = () => {
+    if (windowView === "pet") {
+      void invoke("destroy_pet_window").catch(error => console.warn("[pet] close failed", error));
+      return;
+    }
     void getCurrentWindow()
       .close()
       .catch(() => {});

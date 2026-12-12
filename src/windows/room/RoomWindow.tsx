@@ -8,6 +8,8 @@ import './RoomWindow.css';
 import { ThreeCallStage } from './ThreeCallStage';
 import type { ThreeCallStageHandle } from './ThreeCallStage';
 import { Live2DCallStage } from './Live2DCallStage';
+import { ModelStageBoundary } from '../../shared/ui/ModelStageBoundary';
+import { CallStageFallback } from './CallStageFallback';
 import { Live2DEditorPanel } from './Live2DEditorPanel';
 import { useVnPresenter } from '../../shared/vn/useVnPresenter';
 import { loadRoomSettings, subscribeRoomSettings } from '../../shared/room/roomSettings';
@@ -58,6 +60,7 @@ export function RoomWindow({ onClose }: { onClose: () => void }) {
   const [roomSettings, setRoomSettings] = useState<RoomSettings>(loadRoomSettings);
   const elapsed = useTick();
   const renderMode = roomSettings.renderMode ?? 'model3d';
+  const [stageFailed, setStageFailed] = useState(false);
 
   const threeStageRef = useRef<ThreeCallStageHandle>(null);
   const [freeLook, setFreeLook] = useState(false);
@@ -309,20 +312,24 @@ export function RoomWindow({ onClose }: { onClose: () => void }) {
 
       {/* Character stage container — 3D (Three.js) or Live2D, picked by roomSettings.renderMode */}
       <div className="call-room__stage" style={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' }}>
-        {renderMode === 'live2d' ? (
-          <Live2DCallStage mood={mood} talking={ttsAutoPlay ? audioTalking : presenter.talking} grade={roomSettings.grade} editable={live2dEdit} />
-        ) : (
-          <ThreeCallStage
-            ref={threeStageRef}
-            mood={mood}
-            talking={ttsAutoPlay ? audioTalking : presenter.talking}
-            settings={roomSettings}
-            onSceneStateChange={handleSceneStateChange}
-            onCameraPresetsChange={handleCameraPresetsChange}
-          />
-        )}
+        <ModelStageBoundary key={renderMode} onFailedChange={setStageFailed}
+          fallback={retry => <CallStageFallback retry={retry} />}>
+          {fail => renderMode === 'live2d' ? (
+            <Live2DCallStage mood={mood} talking={ttsAutoPlay ? audioTalking : presenter.talking}
+              grade={roomSettings.grade} editable={live2dEdit} onFailure={fail} />
+          ) : (
+            <ThreeCallStage
+              ref={threeStageRef}
+              mood={mood}
+              talking={ttsAutoPlay ? audioTalking : presenter.talking}
+              settings={roomSettings}
+              onSceneStateChange={handleSceneStateChange}
+              onCameraPresetsChange={handleCameraPresetsChange}
+            />
+          )}
+        </ModelStageBoundary>
 
-        {renderMode === 'live2d' && live2dEdit && <Live2DEditorPanel settings={roomSettings} />}
+        {!stageFailed && renderMode === 'live2d' && live2dEdit && <Live2DEditorPanel settings={roomSettings} />}
 
         <div className="call-room__ambience" aria-hidden="true"><i /><i /><i /></div>
         <div className="call-room__camera-preview" style={{ display: camera.on ? 'block' : 'none' }}>
@@ -465,7 +472,7 @@ export function RoomWindow({ onClose }: { onClose: () => void }) {
         </button>
 
         {/* Live2D has no placement/free-look, but it can still be color-graded */}
-        {renderMode === 'live2d' && (
+        {!stageFailed && renderMode === 'live2d' && (
           <button
             title={t('room.editor.title')}
             aria-pressed={editMode}
@@ -483,7 +490,7 @@ export function RoomWindow({ onClose }: { onClose: () => void }) {
         )}
 
         {/* placement mode / free look / save view — 3D-only */}
-        {renderMode === 'model3d' && (
+        {!stageFailed && renderMode === 'model3d' && (
           <>
             <button
               title={t(placementMode ? 'room.call.placement.exit' : 'room.call.placement.enter')}
@@ -548,7 +555,7 @@ export function RoomWindow({ onClose }: { onClose: () => void }) {
           <Icon name="phone-off" size={22} />
         </button>
       </div>
-      {renderMode === 'model3d' && (
+      {!stageFailed && renderMode === 'model3d' && (
         <div className="call-room__camera-menu">
           {presetMenuOpen && <div className="call-room__camera-presets" role="group" aria-label={t('room.call.sceneCameras.menu')}>
               <div className="call-room__camera-presets-title">{t('room.call.sceneCameras.title')}</div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
+import { t } from '../../shared/i18n';
 import { listenPetSnapshots, listenPetTurn } from '../../shared/pet/bridge';
 import { DEFAULT_PET_SNAPSHOT, type PetSnapshot } from '../../shared/pet/types';
 import { sendChat } from '../../shared/api/backend';
@@ -174,12 +175,7 @@ export function PetWindow() {
   }, [chatInput, handleSend]);
 
   return (
-    <>
-      <style>{`
-        html, body { background: transparent !important; }
-        body::before { display: none !important; }
-      `}</style>
-      <main
+      <main className="pet-window"
         onPointerDownCapture={event => {
           if (event.shiftKey || (event.target as HTMLElement).closest('section, input, button, select, textarea')) return;
           void startDrag(event);
@@ -200,6 +196,13 @@ export function PetWindow() {
           </PetTextPresentation.Provider>
         </div>
 
+        <button
+          className="pet-close"
+          type="button"
+          aria-label={t('pet.close')}
+          title={t('pet.close')}
+          onClick={() => void invoke('destroy_pet_window').catch(error => console.warn('[pet] close failed', error))}
+        >×</button>
         <PetComputerUse />
 
         {(voice.isRecording || pinned) && (
@@ -321,16 +324,5 @@ export function PetWindow() {
           />
         </section>
       </main>
-      <style>{`
-        @keyframes petBubbleIn {
-          from { opacity: 0; transform: translateY(3px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes petActivityIn {
-          from { opacity: 0; transform: translateY(-2px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
-    </>
   );
 }
