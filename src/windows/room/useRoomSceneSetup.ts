@@ -31,7 +31,7 @@ import { RoomToonValidation, supportsRoomToon } from "./roomToonValidation";
 import { resolveCel, resolveBackdropLighting } from "../../shared/room/celConfig";
 import { attachBackdropLighting } from "./backdropLighting";
 import { createRoomSceneLighting, createShadowApplicator } from "./roomSceneLighting";
-import { createPlaceholderNote, createRoomCamera, createRoomGroups } from "./roomSceneObjects";
+import { createLoadingNote, createRoomCamera, createRoomGroups } from "./roomSceneObjects";
 import { extraLightKey, extraLightId, isExtraLightKey } from "./sceneOutline";
 export function useRoomSceneSetup(ctx: any) {
   // ── main scene setup (once) ───────────────────────────────────────────────
@@ -303,22 +303,7 @@ export function useRoomSceneSetup(ctx: any) {
     );
     ctx.applyShadowsRef.current();
 
-    let placeholderNote: HTMLDivElement | null = null;
-    let roomLoaded = false;
-    let charLoaded = false;
-
-    function maybeRemovePlaceholder() {
-      if (roomLoaded && charLoaded && placeholderNote) {
-        placeholderNote.remove();
-        placeholderNote = null;
-      }
-    }
-
-    function showPlaceholderNote() {
-      if (placeholderNote) return;
-      placeholderNote = createPlaceholderNote(mount);
-    }
-
+    const loadingNote = createLoadingNote(mount);
     const loader = new GLTFLoader();
 
     // ── load room ──
@@ -335,8 +320,7 @@ export function useRoomSceneSetup(ctx: any) {
         ctx.applyShadowsRef.current?.();
         ctx.glbSceneLightsRef.current = collectGlbLights(gltf.scene, ctx.settingsRef.current.lights.useSceneLights);
         ctx.registerSceneCameras(gltf.scene, refs);
-        roomLoaded = true;
-        maybeRemovePlaceholder();
+        loadingNote.roomReady();
         const sceneFile = initSettings.sceneFile;
         void loadSceneMaterials(sceneFile).then(async (cfg) => {
           if (!cfg || ctx.disposedRef.current) return;
@@ -351,9 +335,8 @@ export function useRoomSceneSetup(ctx: any) {
       undefined,
       () => {
         addRoomFallback(roomGroup);
-        roomLoaded = true;
-        showPlaceholderNote();
-        maybeRemovePlaceholder();
+        loadingNote.showPlaceholderNote();
+        loadingNote.roomReady();
       },
     );
 
@@ -365,8 +348,7 @@ export function useRoomSceneSetup(ctx: any) {
       (gltf) => {
         if (ctx.disposedRef.current) return;
         if (ctx.settingsRef.current.characterFile !== initSettings.characterFile) {
-          charLoaded = true;
-          maybeRemovePlaceholder();
+          loadingNote.characterReady();
           return;
         }
         const activeSettings = ctx.settingsRef.current;
@@ -413,16 +395,14 @@ export function useRoomSceneSetup(ctx: any) {
         ctx.mixerRef.current = setup.mixer;
         ctx.animatedBoneNamesRef.current = setup.animatedBoneNames;
         applyView(refs, activeSettings);
-        charLoaded = true;
-        maybeRemovePlaceholder();
+        loadingNote.characterReady();
       },
       undefined,
       () => {
         if (ctx.disposedRef.current) return;
         addCharFallback(charGroup);
-        charLoaded = true;
-        showPlaceholderNote();
-        maybeRemovePlaceholder();
+        loadingNote.showPlaceholderNote();
+        loadingNote.characterReady();
       },
     );
 
@@ -590,7 +570,7 @@ export function useRoomSceneSetup(ctx: any) {
         refs.renderer.forceContextLoss();
       } catch {}
       refs.renderer.domElement.remove();
-      if (placeholderNote) placeholderNote.remove();
+      loadingNote.dispose();
       ctx.refsRef.current = null;
       ctx.charGroupRef.current = null;
       ctx.roomGroupRef.current = null;

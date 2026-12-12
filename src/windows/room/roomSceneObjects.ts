@@ -37,3 +37,27 @@ export function createPlaceholderNote(mount: HTMLElement): HTMLDivElement {
   mount.appendChild(note);
   return note;
 }
+
+export function createLoadingNote(mount: HTMLElement) {
+  let placeholderNote: HTMLDivElement | null = null;
+  let roomLoaded = false;
+  let charLoaded = false;
+
+  function maybeRemovePlaceholder() {
+    if (roomLoaded && charLoaded && placeholderNote) {
+      placeholderNote.remove();
+      placeholderNote = null;
+    }
+  }
+
+  function showPlaceholderNote() {
+    if (placeholderNote) return;
+    placeholderNote = createPlaceholderNote(mount);
+  }
+  return {
+    showPlaceholderNote,
+    roomReady() { roomLoaded = true; maybeRemovePlaceholder(); },
+    characterReady() { charLoaded = true; maybeRemovePlaceholder(); },
+    dispose() { placeholderNote?.remove(); },
+  };
+}
