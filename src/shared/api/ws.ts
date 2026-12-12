@@ -256,6 +256,11 @@ class WSClient {
     if (typeof code === 'number') this.diagnostics.recordClose(code);
     this._clearTimers();
     this.connectionId = null;
+    if (code === 1008 || code === 4401 || code === 4403 || code === 4429) {
+      this.authFailed = true;
+      this._setState('auth-failed');
+      return;
+    }
     if (replacedByNewConnection) {
       this.url = '';
       this._setState('idle');

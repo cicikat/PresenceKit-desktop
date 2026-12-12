@@ -83,7 +83,7 @@ fn build_authorized_request(
 fn connection_error(error: tokio_tungstenite::tungstenite::Error) -> String {
     match error {
         tokio_tungstenite::tungstenite::Error::Http(response)
-            if matches!(response.status().as_u16(), 401 | 403) =>
+            if matches!(response.status().as_u16(), 401 | 403 | 429) =>
         {
             AUTH_ERROR.to_string()
         }

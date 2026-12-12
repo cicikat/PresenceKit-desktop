@@ -29,6 +29,7 @@ impl Collector {
         if self.last_poll.elapsed() < Duration::from_secs(10) { return; }
         self.last_poll = Instant::now();
         let connection = crate::client_config::load_client_config(&cfg.app);
+        if connection.backend_base != cfg.backend_base_url || connection.admin_token != cfg.admin_token { return; }
         let consent = cfg.runtime.config();
         let revision = cfg.runtime.revision();
         let metadata = connection.sensor_config.enabled && has_unlocked_desktop();
@@ -38,10 +39,11 @@ impl Collector {
             .bearer_auth(&connection.admin_token)
             .json(&json!({"client_id": self.client_id, "metadata_available": metadata,
                           "frame_available": frame_available})).send().await else { return; };
+        crate::background_auth::observe(&cfg.allowed, response.status());
         if !response.status().is_success() { return; }
         let Ok(lease) = response.json::<Value>().await else { return; };
         if lease["enabled"] != true || lease["protocol_version"] != 1 { return; }
-        if stop.load(Ordering::SeqCst) || !metadata || !has_unlocked_desktop()
+        if !cfg.allowed.load(Ordering::Acquire) || stop.load(Ordering::SeqCst) || !metadata || !has_unlocked_desktop()
             || !crate::client_config::load_client_config(&cfg.app).sensor_config.enabled
             || revision != cfg.runtime.revision() { return; }
         let started = Instant::now();
@@ -83,12 +85,12 @@ impl Collector {
             Err(_) => status = "failed",
         }
         let now = crate::client_config::load_client_config(&cfg.app);
-        if stop.load(Ordering::SeqCst) || started.elapsed().as_secs_f64() >= ttl
+        if !cfg.allowed.load(Ordering::Acquire) || stop.load(Ordering::SeqCst) || started.elapsed().as_secs_f64() >= ttl
             || now.backend_base != connection.backend_base || now.admin_token != connection.admin_token
             || !now.sensor_config.enabled || !has_unlocked_desktop()
             || revision != cfg.runtime.revision() { return; }
         if !cfg.runtime.config().on_demand_enabled { image.clear(); }
-        let _ = client.post(format!("{base}/coplay/device/result"))
+        let sent = client.post(format!("{base}/coplay/device/result"))
             .bearer_auth(&connection.admin_token)
             .json(&json!({"client_id": self.client_id, "lease_id": lease["lease_id"],
                 "char_id": lease["char_id"], "revision": lease["revision"],
@@ -96,6 +98,7 @@ impl Collector {
                 "status": status, "game_id": game_id, "game_name": game_name,
                 "foreground": foreground, "save_changed": save_changed, "image_base64": image}))
             .send().await;
+        if let Ok(r) = sent { crate::background_auth::observe(&cfg.allowed, r.status()); }
     }
 }
 

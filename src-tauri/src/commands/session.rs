@@ -42,6 +42,7 @@ pub async fn open_reality_session(app: tauri::AppHandle, char_id: String) -> Res
     let discovery = authorized_request(&cfg, client.get(backend_url(&cfg, "/auth/whoami")))
         .send().await.map_err(|_| "CHAT_CONNECT_FAILED")?;
     let discovery: serde_json::Value = require_success(discovery).await?.json().await.map_err(|_| "CHAT_RESPONSE_UNREADABLE")?;
+    crate::background_auth::verified(&app, &cfg);
     if discovery["capabilities"]["session_scope"] != "v1" { return Err("session_scope_unsupported".into()); }
     let response = authorized_request(&cfg, client.post(backend_url(&cfg, "/v1/sessions")))
         .json(&serde_json::json!({"char_id": char_id, "domain": "reality"}))

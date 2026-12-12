@@ -405,12 +405,14 @@ pub async fn verify_saved_token(app: tauri::AppHandle) -> Result<WhoamiResult, S
     if is_placeholder_token(&cfg.admin_token) {
         return Err("HTTP 401: token 未配置".to_string());
     }
-    probe_backend_auth(
+    let verified = probe_backend_auth(
         &cfg.backend_base,
         &cfg.admin_token,
         std::time::Duration::from_secs(5),
     )
-    .await
+    .await?;
+    crate::background_auth::verified(&app, &cfg);
+    Ok(verified)
 }
 
 fn merge_client_config_json(
@@ -495,6 +497,7 @@ pub fn save_client_config(
     let tmp_path = PathBuf::from(tmp_os);
     std::fs::write(&tmp_path, &serialized).map_err(|e| format!("写入失败: {e}"))?;
     std::fs::rename(&tmp_path, &path).map_err(|e| format!("写入失败: {e}"))?;
+    crate::background_auth::changed(&app);
     app.emit("client-config-changed", ()).map_err(|e| e.to_string())?;
     Ok(())
 }

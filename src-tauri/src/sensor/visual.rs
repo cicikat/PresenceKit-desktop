@@ -162,6 +162,7 @@ impl VisualRuntime {
 
 pub struct VisualRunnerConfig {
     pub app: tauri::AppHandle,
+    pub allowed: Arc<AtomicBool>,
     pub backend_base_url: String,
     pub admin_token: String,
     pub runtime: Arc<VisualRuntime>,
@@ -219,7 +220,9 @@ pub fn spawn_visual_runner(cfg: VisualRunnerConfig) -> Result<VisualRunnerHandle
         let mut coplay = super::coplay::Collector::new();
         while tick_rx.recv().await.is_some() {
             if stop_for_task.load(Ordering::SeqCst) { break; }
+            if !cfg.allowed.load(Ordering::Acquire) { stop_for_task.store(true, Ordering::Release); break; }
             poll_screen_request(&cfg, &client, &stop_for_task).await;
+            if !cfg.allowed.load(Ordering::Acquire) || stop_for_task.load(Ordering::Acquire) { stop_for_task.store(true, Ordering::Release); break; }
             if let Some(collector) = coplay.as_mut() {
                 collector.tick(&cfg, &client, &stop_for_task).await;
             }
@@ -239,11 +242,12 @@ async fn poll_screen_request(cfg: &VisualRunnerConfig, client: &reqwest::Client,
         .json(&serde_json::json!({"device": "desktop", "available": available, "idle_seconds": screen_idle_seconds()}))
         .send().await;
     let Ok(response) = response else { return };
+    crate::background_auth::observe(&cfg.allowed, response.status());
     if !response.status().is_success() { return; }
     let Ok(body) = response.json::<serde_json::Value>().await else { return };
     if body["enabled"] != true { return; }
     let Some(id) = body["request"]["request_id"].as_str() else { return };
-    if stop.load(Ordering::SeqCst) || revision != cfg.runtime.consent_revision.load(Ordering::SeqCst) { return; }
+    if !cfg.allowed.load(Ordering::Acquire) || stop.load(Ordering::SeqCst) || revision != cfg.runtime.consent_revision.load(Ordering::SeqCst) { return; }
     let ttl = body["request"]["ttl_seconds"].as_f64().unwrap_or(0.0);
     let started = std::time::Instant::now();
     let mut status = "disabled";
@@ -264,11 +268,12 @@ async fn poll_screen_request(cfg: &VisualRunnerConfig, client: &reqwest::Client,
         image.clear();
         status = "disabled";
     }
-    if started.elapsed().as_secs_f64() >= ttl || stop.load(Ordering::SeqCst) || revision != cfg.runtime.consent_revision.load(Ordering::SeqCst) { return; }
+    if started.elapsed().as_secs_f64() >= ttl || !cfg.allowed.load(Ordering::Acquire) || stop.load(Ordering::SeqCst) || revision != cfg.runtime.consent_revision.load(Ordering::SeqCst) { return; }
     let sent = client.post(format!("{base}/perception/screen/result"))
         .bearer_auth(&cfg.admin_token)
         .json(&serde_json::json!({"device": "desktop", "request_id": id, "status": status, "image_base64": image}))
         .send().await;
+    if let Ok(r) = &sent { crate::background_auth::observe(&cfg.allowed, r.status()); }
     let pushed = status == "ok" && sent.is_ok_and(|r| r.status().is_success());
     cfg.runtime.record(if pushed { "pushed" } else { "failed" }, true, pushed);
 }

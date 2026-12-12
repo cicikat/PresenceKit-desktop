@@ -61,7 +61,7 @@ export function DreamWindow({
 }: DreamWindowProps) {
   const { t } = useI18n();
   const groupMode = mode === "group" && !!groupId;
-  const { dreamState, stateError, refresh: refreshState } = useDreamState(mode, groupId);
+  const { dreamState, stateError, refresh: refreshState, beginWrite, endWrite, entered, resumed, alive } = useDreamState(mode, groupId);
   const [sideOpen, setSideOpen] = useState(false);
   const [sideTab, setSideTab] = useState<DreamSideTab>("flow");
   const [openModal, setOpenModal] = useState<DreamModal>(null);
@@ -94,6 +94,9 @@ export function DreamWindow({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const operation = useRef(false);
+  const exitQueued = useRef(false);
+  const [exitPending, setExitPending] = useState(false);
+  const queueExit = () => { exitQueued.current = true; setExitPending(true); };
   const [archiveFailed, setArchiveFailed] = useState(false);
   const onMissing = useCallback(() => {
     setPresentationMode('text');
@@ -102,9 +105,10 @@ export function DreamWindow({
   const runOnce = async (perform: () => Promise<void>) => {
     if (operation.current) return;
     operation.current = true;
+    beginWrite();
     setBusy(true);
     setNotice(null);
-    try { await perform(); } finally { operation.current = false; setBusy(false); }
+    try { await perform(); } finally { endWrite(); operation.current = false; setBusy(false); }
   };
 
   const switchPresentationMode = useCallback((next: DreamPresentationMode) => {
@@ -169,7 +173,6 @@ export function DreamWindow({
     dreamState,
     retentionText,
     addSystemMsg,
-    refreshState,
     onClose,
     pauseClose: busy || archiveFailed,
     onPendingWake,
@@ -239,6 +242,8 @@ export function DreamWindow({
       setPhaseError("剧本模式需要填写剧本 ID。");
       return;
     }
+    exitQueued.current = false;
+    setExitPending(false);
     setPhase("entering");
     setPhaseError(null);
     try {
@@ -248,21 +253,23 @@ export function DreamWindow({
             dream_mode: entryMode,
             script_id: entryMode === "scenario" || entryMode === "rpg" ? scriptId : undefined,
           });
-      console.debug("[Dream] dreamEnter response:", resp);
+      if (!alive.current) return;
       if (!resp.ok) {
         console.debug("[Dream] dreamEnter rejected:", resp.error);
         setPhaseError(t('v5.dream.ui.failed'));
         setPhase("ready");
         return;
       }
-      await refreshState();
+      entered(resp);
       addSystemMsg(groupMode ? t("groupDream.system.entered") : "— 坠入梦中 —");
-      setPhase("active");
+      setPhase(resp.dream_id ? "active" : "loading");
+      if (exitQueued.current && resp.dream_id && !groupMode) {
+        await handleWake(resp.dream_id);
+      }
     } catch (e) {
       console.debug("[Dream] dreamEnter error:", e);
       const classified = classifyHttpError(e);
       if (classified.status === 409) {
-        await refreshState();
         if (!groupMode) {
           setPhaseError(t('v5.dream.ui.failed'));
           setPhase("ready");
@@ -289,9 +296,8 @@ export function DreamWindow({
   const reportDreamTransitionFailure = useCallback(
     async (message: string) => {
       setNotice(message);
-      await refreshState();
     },
-    [refreshState],
+    [],
   );
 
   // Hard exit helper — close the window only after the backend confirms the
@@ -336,7 +342,7 @@ export function DreamWindow({
   // WAKE button handler — routes through soft retention gate first.
   // If backend retains: show retention text + stay/leave choice.
   // If backend exits (gate not met / LLM fail / second tap): close window.
-  const handleWake = useCallback(async () => {
+  const handleWake = useCallback(async (enteredId?: string) => {
     if (groupMode && groupId) {
       await handleForceExit();
       return;
@@ -348,7 +354,12 @@ export function DreamWindow({
       return;
     }
     try {
-      const result = await dreamWake(dreamState?.dream_id);
+      const id = enteredId || dreamState?.dream_id;
+      if (!id) {
+        await reportDreamTransitionFailure(t("dream.wake.sessionUnavailable"));
+        return;
+      }
+      const result = await dreamWake(id);
       if (result.retained) {
         // Show retention text as a character message; present stay/leave choice
         setRetentionDreamId(result.dream_id);
@@ -386,14 +397,14 @@ export function DreamWindow({
         setRetentionText(null);
         setRetentionDreamId(null);
         setPhaseError(null);
-        await refreshState();
+        resumed(dreamId);
         return;
       }
       await reportDreamTransitionFailure(t("dream.wake.resumeUnconfirmed"));
     } catch {
       await reportDreamTransitionFailure(t("dream.wake.requestFailed"));
     }
-  }, [dreamState?.dream_id, refreshState, reportDreamTransitionFailure, retentionDreamId, setPhaseError, t]);
+  }, [dreamState?.dream_id, resumed, reportDreamTransitionFailure, retentionDreamId, setPhaseError, t]);
 
   const handleRetentionLeave = useCallback(async () => {
     await handleConfirmWake();
@@ -411,11 +422,22 @@ export function DreamWindow({
         closeReplay();
         return;
       }
-      if (phase === "ready" && !busy) onDismiss();
+      if (phase === "entering" && !groupMode) queueExit();
+      if ((phase === "ready" || phase === "loading") && !busy) onDismiss();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closeReplay, openModal, replayActive, sideOpen, phase, busy, onDismiss]);
+  }, [closeReplay, openModal, replayActive, sideOpen, phase, busy, groupMode, onDismiss]);
+
+  useEffect(() => {
+    const requestReturn = () => {
+      if (phase === "entering" && !groupMode) queueExit();
+      else if (!busy && (phase === "ready" || phase === "loading" || archiveFailed)) onDismiss();
+      else if (!busy && phase === "active" && retentionText === null) void runOnce(handleWake);
+    };
+    window.addEventListener("request-dream-return", requestReturn);
+    return () => window.removeEventListener("request-dream-return", requestReturn);
+  });
 
   const inputDisabled =
     busy || archiveFailed || phase !== "active" || chatLoading || retentionText !== null || dreamState?.status === "DREAM_EXIT_REQUESTED";
@@ -472,7 +494,9 @@ export function DreamWindow({
               {active || closing ? <button type="button" className="dream-bookbar__scene" aria-pressed={sideOpen}
                 onClick={() => { setSideTab("flow"); setSideOpen(!sideOpen); }}>
                 {dreamState?.scene_label || t('v5.dream.title')} ﹀
-              </button> : <button type="button" disabled={phase === 'entering' || busy} onClick={onDismiss}>‹ {t('v5.dream.ui.return')}</button>}
+              </button> : phase === 'entering' && !groupMode ?
+                <button type="button" disabled={exitPending} onClick={queueExit}>‹ {t('v5.dream.ui.return')}</button>
+                : <button type="button" disabled={busy} onClick={onDismiss}>‹ {t('v5.dream.ui.return')}</button>}
               <span className="dream-bookbar__actions">
                 {active && !isRpgDream && <button type="button" onClick={() => switchPresentationMode(presentationMode === 'live2d' ? 'text' : 'live2d')}>
                   {presentationMode === 'live2d' ? t('v5.dream.ui.read') : t('v5.dream.ui.live')}
@@ -535,7 +559,7 @@ export function DreamWindow({
           {!replayActive && phase === 'entering' && (
             <div className="dream-theme__stage">
               <span className="mono" style={{ fontSize: 'calc(11px * var(--dream-theme-font-scale, 1))', color: 'var(--dt-ink-3)', letterSpacing: 1.5 }}>
-                坠入中…
+                {exitPending ? t('dream.wake.queued') : '坠入中…'}
               </span>
             </div>
           )}

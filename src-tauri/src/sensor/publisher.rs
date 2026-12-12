@@ -13,6 +13,7 @@ use super::aggregator::AggregatedWindow;
 pub struct PublisherConfig {
     pub backend_base_url: String,
     pub admin_token: String,
+    pub allowed: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 pub struct Publisher {
@@ -41,6 +42,9 @@ impl Publisher {
     ///   "focus": { app, title_hint, switch_count }
     /// }
     pub async fn publish(&self, window: AggregatedWindow) -> Result<(), String> {
+        if !self.cfg.allowed.load(std::sync::atomic::Ordering::Acquire) {
+            return Err("background_auth_paused".into());
+        }
         let url = format!("{}/sensor/realtime", self.cfg.backend_base_url);
         let ts = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -74,9 +78,9 @@ impl Publisher {
             .map_err(|e| format!("POST 失败: {e}"))?;
 
         let status = resp.status();
+        crate::background_auth::observe(&self.cfg.allowed, status);
         if !status.is_success() {
-            let text = resp.text().await.unwrap_or_default();
-            return Err(format!("后端返回 {}: {}", status, text));
+            return Err(format!("后端返回 {status}"));
         }
 
         Ok(())

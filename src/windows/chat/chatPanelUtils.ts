@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n';
 import type { ReplyQuote } from './replyFocus';
 // Pure conversions, message types and small helpers extracted from
 // ChatPanel.tsx (Phase 2). No React / no side effects beyond newId().
@@ -202,27 +203,14 @@ export function classifyHistoryError(err: unknown): { category: 'network' | 'una
   return { category: 'network', statusCode, detail: msg };
 }
 
-// 409（对方正在做梦、guard 拒绝聊天）时消费 GET /dream/state 的结构化字段，取代旧的一律
-// "正在做梦中，请先退出梦境再聊天"文案（cc-tasks/34 §3，接后端 Brief 94 §2 已落地字段）。
-// 旧后端没有这些字段、或二次请求也失败时，降级回原文案，不崩。
-export async function describeDreamBlockedChat(): Promise<string> {
+export async function describeDreamBlockedChat(): Promise<string | null> {
   try {
     const state = await dreamGetState();
-    if (state.stuck) {
-      return '（梦境状态异常，可尝试重启后端）';
-    }
-    if (state.dream_state === 'dreaming') {
-      if (typeof state.since === 'number') {
-        return `（对方正在做梦，自 ${format(new Date(state.since * 1000), 'HH:mm')} 开始，请稍后再聊）`;
-      }
-      return '（正在做梦中，请先退出梦境再聊天）';
-    }
-    if (state.dream_state === 'cooldown' && typeof state.expected_end === 'number') {
-      return `（对方刚从梦中醒来，预计 ${format(new Date(state.expected_end * 1000), 'HH:mm')} 恢复聊天）`;
-    }
-    return '（正在做梦中，请先退出梦境再聊天）';
+    if (state.blocks_chat === false) return null;
+    const active = ['DREAM_ACTIVE', 'DREAM_EXIT_REQUESTED', 'DREAM_CLOSING'].includes(state.status);
+    return active || (!state.status && state.dream_state === 'dreaming') ? t('chat.send.dreamActive') : null;
   } catch {
-    return '（正在做梦中，请先退出梦境再聊天）';
+    return null;
   }
 }
 

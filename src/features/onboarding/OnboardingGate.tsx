@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { getTokenStatus, verifySavedToken } from '../../shared/api/connectionSettings';
 import { onAuthInvalidChange, setAuthInvalid } from '../../shared/api/authGate';
+import { authHold, startupProbe } from '../../shared/api/authRecovery';
 import { wsClient } from '../../shared/api/ws';
 import { useI18n } from '../../shared/i18n';
 import { StartupSurface } from '../../shared/window/StartupSurface';
@@ -17,7 +18,7 @@ export function prepareOnboarding(): void {
   if (startupCheck) return;
   startupCheck = resolveStartupTokenGate(
     () => checkTokenStatus(getTokenStatus),
-    verifySavedToken,
+    () => startupProbe(verifySavedToken),
   ).then(result => {
     startupResult = result;
     return result;
@@ -48,15 +49,15 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         ? await startupCheck
         : skipRemoteVerify
           ? ((await checkTokenStatus(getTokenStatus, undefined, signal)).configured ? { kind: 'ok', reason: null } : { kind: 'blocked', reason: null })
-          : await resolveStartupTokenGate(() => checkTokenStatus(getTokenStatus, undefined, signal), verifySavedToken);
+          : await resolveStartupTokenGate(() => checkTokenStatus(getTokenStatus, undefined, signal), () => startupProbe(verifySavedToken));
       if (signal?.aborted) return;
-      if (result.kind === 'ok') {
+      if (result.kind === 'ok' && authHold() === null) {
         setAuthInvalid(false);
         setAuthReason(null);
         setState('ok');
       } else {
         setAuthInvalid(true);
-        setAuthReason(result.reason);
+        setAuthReason(authHold() !== null ? null : result.reason);
         setState('blocked');
       }
     } catch (nextError) {
@@ -111,7 +112,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           <div style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.6 }}>
             {t('onboarding.description')}
           </div>
-          <TokenSetupForm onSuccess={() => void recheck(undefined, false, true)} initialError={authReason} />
+          <TokenSetupForm onSuccess={() => void recheck(undefined, false, true)} initialError={authHold() !== null ? null : authReason} />
         </div>
       </div>
     );

@@ -16,7 +16,18 @@ export async function conversationRequest<T>(action: string, identifier = '', bo
   return result;
 }
 export const operationId = () => crypto.randomUUID();
-export const getConversationState = () => conversationRequest<ConversationState>('state');
+export async function getConversationState() {
+  const state = await conversationRequest<ConversationState>('state');
+  if (!Number.isFinite(state?.revision)
+      || !Array.isArray(state.executions) || !state.executions.every(row => row && typeof row.state === 'string')
+      || !Array.isArray(state.visibility) || !state.visibility.every(row => row && typeof row.turn_id === 'string')
+      || (state.withdrawn_requests != null && !Array.isArray(state.withdrawn_requests))
+      || (state.recent_terminal != null && (!Array.isArray(state.recent_terminal)
+        || !state.recent_terminal.every(row => row && typeof row.request_id === 'string')))) {
+    throw new Error('conversation_snapshot_invalid');
+  }
+  return state;
+}
 export const getConversationMutations = (after: number) => conversationRequest<ConversationMutations>('mutations', '', { after });
 export function visibleConversationMessages<T extends {turnId?: string; id: string; wsMsgId?: string}>(messages: T[], hidden: Set<string>, retired: Set<string>): T[] {
   const visible = messages.filter(item => !(item.turnId && hidden.has(item.turnId)) && !retired.has(item.id) && !(item.wsMsgId && retired.has(item.wsMsgId)));

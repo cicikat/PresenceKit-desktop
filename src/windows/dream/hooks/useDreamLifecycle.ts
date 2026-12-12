@@ -9,7 +9,6 @@ export function useDreamLifecycle({
   dreamState,
   retentionText,
   addSystemMsg,
-  refreshState,
   onClose,
   pauseClose,
   onPendingWake,
@@ -17,7 +16,6 @@ export function useDreamLifecycle({
   dreamState: DreamState | null;
   retentionText: string | null;
   addSystemMsg: (message: string) => void;
-  refreshState: () => void;
   onClose: () => void;
   pauseClose: boolean;
   onPendingWake: (dreamId: string) => void;
@@ -30,15 +28,14 @@ export function useDreamLifecycle({
   const closeWindowOnce = useCallback(() => {
     if (closeIssuedRef.current) return;
     closeIssuedRef.current = true;
-    void refreshState();
     setPhase("ended");
     // Commit the final Dream message before the parent unmounts this window.
     window.setTimeout(onClose, 0);
-  }, [onClose, refreshState]);
+  }, [onClose]);
 
   useEffect(() => {
     let cancelled = false;
-    if (!dreamState || phase === "entering") return;
+    if (!dreamState || phase === "entering" || closeIssuedRef.current || pauseClose) return;
     const { status } = dreamState;
     if (status === "DREAM_ACTIVE" || status === "DREAM_EXIT_REQUESTED") {
       const dreamId = String(dreamState.dream_id || "").trim();
@@ -54,7 +51,6 @@ export function useDreamLifecycle({
       // An archive can still fail here. Preserve the transcript, not the send affordance.
       if (phase !== "closing") setPhase("closing");
     } else if (status === "REALITY_AFTERGLOW" || status === "REALITY_CHAT") {
-      if (pauseClose) return;
       const observed = observedDreamRef.current;
       if (shouldAutoCloseDream(observed, { status, dreamId: dreamState.dream_id })) {
         observedDreamRef.current = null;

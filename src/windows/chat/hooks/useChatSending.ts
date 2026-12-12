@@ -135,7 +135,7 @@ export function useChatSending({ setInput, engine, state, receiptScope, mountedR
       } else if (err === 'CHAT_NOT_EXECUTED') {
         updateDelivery(userId, 'not_executed');
         const text = await describeDreamBlockedChat();
-        setMessages(prev => [...prev, { id: newId(), role: 'system', text, time: Date.now() }]);
+        if (mountedRef.current && text) setMessages(prev => [...prev, { id: newId(), role: 'system', text, time: Date.now() }]);
       } else {
         updateDelivery(userId, 'unknown');
         receiptPolling.current?.observe(userId);

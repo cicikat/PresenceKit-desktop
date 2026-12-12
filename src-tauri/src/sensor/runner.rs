@@ -26,6 +26,7 @@ use super::title_sanitizer::sanitize;
 pub struct SensorRunnerConfig {
     pub backend_base_url: String,
     pub admin_token: String,
+    pub allowed: Arc<AtomicBool>,
     pub window_seconds: u32,
     pub tick_seconds: u32,
     pub sensor_version: String,
@@ -68,6 +69,7 @@ pub fn spawn_sensor_runner(cfg: SensorRunnerConfig) -> Result<SensorRunnerHandle
     let publisher = Publisher::new(PublisherConfig {
         backend_base_url: cfg.backend_base_url.clone(),
         admin_token: cfg.admin_token.clone(),
+        allowed: cfg.allowed.clone(),
     })?;
 
     let mut input = create_input_sampler();
@@ -127,7 +129,8 @@ pub fn spawn_sensor_runner(cfg: SensorRunnerConfig) -> Result<SensorRunnerHandle
         );
 
         while let Some(()) = tick_rx.recv().await {
-            if stop_flag_for_async.load(Ordering::SeqCst) {
+            if stop_flag_for_async.load(Ordering::SeqCst) || !cfg.allowed.load(Ordering::Acquire) {
+                stop_flag_for_async.store(true, Ordering::Release);
                 break;
             }
 

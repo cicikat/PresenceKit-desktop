@@ -306,7 +306,11 @@ export const ChatPanel = memo(function ChatPanel({ archiveRequest = 0, hidden = 
 
   // Dream 打开期间屏蔽 channel_message
   const dreamActiveRef = useRef(dreamActive);
-  useEffect(() => { dreamActiveRef.current = dreamActive; }, [dreamActive]);
+  useEffect(() => {
+    if (dreamActiveRef.current && !dreamActive && historyStatusRef.current.kind === 'error'
+        && historyStatusRef.current.category !== 'unauthorized') refreshHistory.current();
+    dreamActiveRef.current = dreamActive;
+  }, [dreamActive]);
 
   const parkPendingSegments = useCallback((msgId: string, pendingSegments: PendingRealitySegments) => {
     const pending = pendingSegmentsByMsgIdRef.current;

@@ -15,6 +15,7 @@ mod actions;
 mod computer_use;
 mod device_file_agent;
 mod client_config;
+mod background_auth;
 mod design_satellite;
 mod ui_prefs;
 mod ws_bridge;
@@ -48,14 +49,14 @@ struct VoiceHotkeyState {
 
 struct VisualRunnerState {
     runtime: Arc<VisualRuntime>,
-    handle: Mutex<Option<VisualRunnerHandle>>,
+    workers: Mutex<background_auth::Workers>,
 }
 
 impl Default for VisualRunnerState {
     fn default() -> Self {
         Self {
             runtime: Arc::new(VisualRuntime::new(&VisualPerceptionConfig::default())),
-            handle: Mutex::new(None),
+            workers: Mutex::new(background_auth::Workers::default()),
         }
     }
 }
@@ -116,56 +117,7 @@ pub fn run() {
             }
             ws_bridge::register(app);
             let cfg = load_client_config(app.handle());
-            let visual_state = app.state::<VisualRunnerState>();
-            visual_state.runtime.apply(&cfg.visual_perception_config);
-            match spawn_visual_runner(VisualRunnerConfig {
-                app: app.handle().clone(),
-                backend_base_url: cfg.backend_base.clone(),
-                admin_token: cfg.admin_token.clone(),
-                runtime: Arc::clone(&visual_state.runtime),
-            }) {
-                Ok(handle) => {
-                    if let Ok(mut slot) = visual_state.handle.lock() {
-                        *slot = Some(handle);
-                    }
-                    eprintln!("[lib] visual on-demand runner 已启动");
-                }
-                Err(error) => eprintln!("[lib] visual on-demand runner 启动失败: {error}"),
-            }
-
-            // Phase 3: 启动后激活 desktop 通道（fire-and-forget，失败只 warning）
-            let activate_url = backend_url(&cfg, "/desktop/activate");
-            let activate_cfg = cfg.clone();
-            tauri::async_runtime::spawn(async move {
-                if let Ok(client) = http_client() {
-                    match authorized_request(&activate_cfg, client.post(&activate_url)).json(&serde_json::json!({})).send().await {
-                        Ok(response) if response.status().is_success() => eprintln!("[lib] desktop_activate ok"),
-                        Ok(response) => eprintln!("[lib] desktop_activate warning: {}", safe_http_error(response).await),
-                        Err(_) => eprintln!("[lib] desktop_activate warning: request failed"),
-                    }
-                }
-            });
-
-            if cfg.sensor_config.enabled {
-                match spawn_sensor_runner(SensorRunnerConfig {
-                    backend_base_url: cfg.backend_base,
-                    admin_token: cfg.admin_token,
-                    window_seconds: cfg.sensor_config.window_seconds,
-                    tick_seconds: cfg.sensor_config.tick_seconds,
-                    sensor_version: cfg.sensor_config.sensor_version,
-                }) {
-                    Ok(handle) => {
-                        app.manage(Mutex::<Option<SensorRunnerHandle>>::new(Some(handle)));
-                        eprintln!("[lib] sensor runner 已启动");
-                    }
-                    Err(e) => {
-                        eprintln!("[lib] sensor runner 启动失败: {e}");
-                    }
-                }
-            } else {
-                eprintln!("[lib] sensor runner 已被 config 禁用");
-            }
-
+            app.state::<VisualRunnerState>().runtime.apply(&cfg.visual_perception_config);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

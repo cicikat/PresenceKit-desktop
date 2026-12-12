@@ -2,6 +2,9 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { getClientConfig, invalidateClientConfig } from '../../../shared/api/config';
 import { getTokenStatus, testBackendAuth, saveClientConfig } from '../../../shared/api/connectionSettings';
 import type { TokenStatus } from '../../../shared/api/connectionSettings';
+import { retrySeconds, rememberAuthFailure } from '../../../shared/api/authRecovery';
+import { classifyHttpError } from '../../../shared/api/httpError';
+import { setAuthInvalid } from '../../../shared/api/authGate';
 import { wsClient } from '../../../shared/api/ws';
 import { followBackendWebsocket } from '../../../shared/api/connectionUrls';
 import { useI18n } from '../../../shared/i18n';
@@ -98,6 +101,19 @@ export function ConnectionSettingsPage() {
     return () => { mounted = false; };
   }, []);
 
+  async function validate(token: string) {
+    try {
+      if (retrySeconds()) throw new Error('HTTP 429');
+      return await testBackendAuth(backendBase.trim(), token);
+    } catch (error) {
+      if (classifyHttpError(error).kind === 'rateLimited') {
+        if (!retrySeconds()) rememberAuthFailure(error);
+        setAuthInvalid(true);
+      }
+      throw new Error(t('onboarding.invalid'));
+    }
+  }
+
   async function handleTest() {
     if (testing) return;
     if (!tokenInput.trim()) {
@@ -107,7 +123,7 @@ export function ConnectionSettingsPage() {
     setTesting(true);
     setTestResult(null);
     try {
-      const result = await testBackendAuth(backendBase.trim(), tokenInput.trim());
+      const result = await validate(tokenInput.trim());
       setTestResult({ ok: true, msg: `✓ 已认证：${result.label}（scopes: ${result.scopes.join(', ') || '无'}）` });
     } catch (e) {
       setTestResult({ ok: false, msg: String(e) });
@@ -122,6 +138,8 @@ export function ConnectionSettingsPage() {
     setSaveResult(null);
     try {
       const token = tokenInput.trim() || undefined;
+      if (token) await validate(token);
+      else if (backendBase.trim() !== (await getClientConfig()).backendBase) throw new Error(t('connection.settings.needToken'));
       await saveClientConfig(backendBase.trim(), websocketBase.trim(), token);
       invalidateClientConfig();
       const cfg = await getClientConfig();
@@ -176,6 +194,7 @@ export function ConnectionSettingsPage() {
 
       <Row label="后端地址" hint="Rust 侧 HTTP 请求 base URL，不含末尾 /">
         <input
+          disabled={saving}
           style={inputStyle}
           value={backendBase}
           onChange={e => {
@@ -188,6 +207,7 @@ export function ConnectionSettingsPage() {
 
       <Row label={t('connection.settings.websocketLabel')}>
         <input
+          disabled={saving}
           style={inputStyle}
           value={websocketBase}
           onChange={e => setWebsocketBase(e.target.value)}
@@ -199,6 +219,7 @@ export function ConnectionSettingsPage() {
         <div style={{ display: 'flex', gap: 6 }}>
           <input
             type={tokenVisible ? 'text' : 'password'}
+            disabled={saving}
             style={{ ...inputStyle, fontFamily: 'var(--font-mono, monospace)' }}
             value={tokenInput}
             onChange={e => setTokenInput(e.target.value)}
@@ -216,10 +237,10 @@ export function ConnectionSettingsPage() {
       )}
 
       <div style={{ display: 'flex', gap: 8 }}>
-        <button style={ghostBtn} disabled={testing} onClick={() => void handleTest()}>
+        <button style={ghostBtn} disabled={testing || saving} onClick={() => void handleTest()}>
           {testing ? '测试中…' : '测试连接'}
         </button>
-        <button style={primaryBtn} disabled={saving} onClick={handleSaveClick}>
+        <button style={primaryBtn} disabled={saving || testing} onClick={handleSaveClick}>
           {saving ? '保存中…' : '保存'}
         </button>
       </div>

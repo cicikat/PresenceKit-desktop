@@ -308,7 +308,7 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
               onActivityIntent={warmActivity}
               onDreamIntent={warmDream}
               dreamWindowOpen={navigation.dreamWindowOpen}
-              onDreamToggle={navigation.toggleDreamWindow}
+              onDreamToggle={navigation.dreamWindowOpen ? () => window.dispatchEvent(new Event("request-dream-return")) : navigation.toggleDreamWindow}
               activityActive={activityOpen}
               onActivityOpen={() => { setMainView('chat'); navigation.setGroupView(null); setActivityOpen(value => !value); }}
             /></DesignAwareRegion>,
@@ -372,7 +372,7 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
 
       {navigation.dreamWindowOpen && (
         <Suspense fallback={<div style={{ position: 'absolute', inset: 0, zIndex: 100 }}><LoadingSurface /></div>}>
-        <DreamWindow
+        <DreamWindow key={navigation.dreamContext.groupId ?? "solo"}
           mode={navigation.dreamContext.mode}
           groupId={navigation.dreamContext.groupId}
           groupRoster={navigation.dreamContext.roster}

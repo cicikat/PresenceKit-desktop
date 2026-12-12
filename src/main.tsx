@@ -82,6 +82,9 @@ class RoleLoadBoundary extends Component<{ children: ReactNode }, { error: Error
       <main style={{ padding: 24, color: "var(--ink)" }}>
         <h1>{t("common.loadFailed")}</h1>
         <p>{t("common.windowLoadFailed")}</p>
+        {isMainWindow && <button type="button" onClick={() => window.location.reload()}>
+          {t("common.retry")}
+        </button>}
         <button type="button" onClick={this.closeWindow}>
           {t("common.close")}
         </button>

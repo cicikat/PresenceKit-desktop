@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { getClientConfig, invalidateClientConfig } from '../../shared/api/config';
 import { followBackendWebsocket } from '../../shared/api/connectionUrls';
-import { testBackendAuth, saveClientConfig } from '../../shared/api/connectionSettings';
+import { testBackendAuth, saveClientConfig, verifySavedToken } from '../../shared/api/connectionSettings';
+import { authHold, retrySeconds, clearAuthHold, rememberAuthFailure } from '../../shared/api/authRecovery';
 import { setAuthInvalid } from '../../shared/api/authGate';
 import { classifyHttpError } from '../../shared/api/httpError';
 import { useI18n } from '../../shared/i18n';
@@ -31,6 +32,16 @@ export function TokenSetupForm({ onSuccess, initialError = null }: TokenSetupFor
   const [websocketBase, setWebsocketBase] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
+  const [seconds, setSeconds] = useState(retrySeconds);
+  const [pending, setPending] = useState(false);
+  const [savedBase, setSavedBase] = useState('');
+  const busy = useRef(false);
+  const edit = useRef(0);
+  useEffect(() => {
+    if (!seconds) return;
+    const id = window.setTimeout(() => setSeconds(retrySeconds()), 1000);
+    return () => clearTimeout(id);
+  }, [seconds]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
 
@@ -42,6 +53,7 @@ export function TokenSetupForm({ onSuccess, initialError = null }: TokenSetupFor
     let mounted = true;
     getClientConfig().then(cfg => {
       if (!mounted) return;
+      setSavedBase(cfg.backendBase);
       setBackendBase(cfg.backendBase);
       setWebsocketBase(cfg.websocketBase);
       setLoaded(true);
@@ -49,29 +61,55 @@ export function TokenSetupForm({ onSuccess, initialError = null }: TokenSetupFor
     return () => { mounted = false; };
   }, []);
 
-  async function handleSubmit() {
-    if (submitting) return;
+  async function handleSubmit(saved = false) {
+    if (busy.current || !loaded) return;
     const token = tokenInput.trim();
-    if (!token) {
+    const base = backendBase.trim();
+    if (!saved && !token) {
       setError(t('onboarding.errorEmpty'));
       return;
     }
+    const localOnly = seconds > 0 || retrySeconds() > 0;
+    if (saved && (localOnly || base !== savedBase || token)) return;
+    const revision = edit.current;
+    busy.current = true;
     setSubmitting(true);
     setError(null);
     try {
-      await testBackendAuth(backendBase.trim(), token);
-      await saveClientConfig(backendBase.trim(), websocketBase.trim(), token);
+      if (saved) await verifySavedToken();
+      else if (!localOnly) await testBackendAuth(base, token);
+      if (revision !== edit.current) return;
+      if (!saved) {
+        await saveClientConfig(base, websocketBase.trim(), token);
+        setSavedBase(base);
+      }
       invalidateClientConfig();
-      setAuthInvalid(false);
+      if (revision !== edit.current) return;
       setTokenInput('');
+      if (localOnly) {
+        setPending(true);
+        return;
+      }
+      clearAuthHold();
+      setAuthInvalid(false);
       onSuccess();
     } catch (err) {
-      const classified = classifyHttpError(err);
-      setError(classified.message);
+      rememberAuthFailure(err);
+      setSeconds(retrySeconds());
+      if (revision === edit.current && classifyHttpError(err).kind !== 'rateLimited') {
+        setError(t('onboarding.invalid'));
+      }
     } finally {
+      busy.current = false;
       setSubmitting(false);
     }
   }
+
+  const edited = () => {
+    edit.current++;
+    setPending(false);
+    setError(null);
+  };
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -88,6 +126,7 @@ export function TokenSetupForm({ onSuccess, initialError = null }: TokenSetupFor
               style={inputStyle}
               value={backendBase}
               onChange={e => {
+                edited();
                 setWebsocketBase(followBackendWebsocket(backendBase, websocketBase, e.target.value));
                 setBackendBase(e.target.value);
               }}
@@ -103,10 +142,10 @@ export function TokenSetupForm({ onSuccess, initialError = null }: TokenSetupFor
           type="password"
           style={{ ...inputStyle, fontFamily: 'var(--font-mono, monospace)' }}
           value={tokenInput}
-          onChange={e => setTokenInput(e.target.value)}
+          onChange={e => { edited(); setTokenInput(e.target.value); }}
           placeholder={t('onboarding.tokenInputPlaceholder')}
           autoComplete="off"
-          onKeyDown={e => { if (e.key === 'Enter') void handleSubmit(); }}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing) void handleSubmit(); }}
         />
       </div>
 
@@ -116,9 +155,13 @@ export function TokenSetupForm({ onSuccess, initialError = null }: TokenSetupFor
         </div>
       )}
 
-      <button style={primaryBtn} disabled={submitting} onClick={() => void handleSubmit()}>
-        {submitting ? t('onboarding.submitting') : t('onboarding.submit')}
+      {pending && <div role="status">{t('onboarding.pending')}</div>}
+      {seconds > 0 && <div role="status">{t('onboarding.limited').replace('{n}', String(seconds))}</div>}
+      <button style={primaryBtn} disabled={!loaded || submitting || !tokenInput.trim()} onClick={() => void handleSubmit()}>
+        {seconds > 0 ? t('onboarding.localSave') : submitting ? t('onboarding.submitting') : t('onboarding.submit')}
       </button>
+      {!seconds && authHold() !== null && !tokenInput.trim() && backendBase.trim() === savedBase &&
+        <button disabled={!loaded || submitting} onClick={() => void handleSubmit(true)}>{t('onboarding.verifySaved')}</button>}
     </div>
   );
 }

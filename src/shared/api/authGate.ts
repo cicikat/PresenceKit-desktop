@@ -3,6 +3,7 @@ import { getActiveCharacterInfo, subscribeActiveCharacter } from '../activeChara
 import { onClientConfigChange } from './config';
 import { t } from '../i18n';
 import { invoke } from '@tauri-apps/api/core';
+import { rememberAuthFailure } from './authRecovery';
 import { classifyHttpError } from './httpError';
 import { runtimeDiagnostics } from '../runtimeDiagnostics';
 
@@ -12,7 +13,17 @@ import { runtimeDiagnostics } from '../runtimeDiagnostics';
 const realitySessions = new RealitySessions();
 realitySessions.selectCharacter(getActiveCharacterInfo().id);
 subscribeActiveCharacter(info => realitySessions.selectCharacter(info.id));
-onClientConfigChange(() => realitySessions.invalidateConnection());
+let connectionRevision = 0;
+onClientConfigChange(() => { connectionRevision++; realitySessions.invalidateConnection(); });
+
+function rejectCredential(revision: number, error: unknown, probe = false) {
+  if (revision !== connectionRevision) return;
+  const failure = classifyHttpError(error);
+  if (failure.kind === 'unauthorized' || (probe && failure.kind === 'rateLimited')) {
+    rememberAuthFailure(error);
+    setAuthInvalid(true);
+  }
+}
 let authInvalid = false;
 const listeners = new Set<(invalid: boolean) => void>();
 
@@ -35,6 +46,7 @@ export function onAuthInvalidChange(listener: (invalid: boolean) => void): () =>
 // invoke()（cc-tasks/35 §2 "不许各调用点自己写"）。401 在这里统一置位全局门禁信号；不在这里
 // 做重试 —— 一次性动作（发消息等）交给调用方展示错误，轮询交给 backoffPoll.ts 的调度器处理。
 export async function captureRealitySession(): Promise<RealitySessionSnapshot> {
+  const revision = connectionRevision;
   try {
     if (authInvalid) throw new Error('auth_invalid');
     const charId = getActiveCharacterInfo().id;
@@ -59,12 +71,13 @@ export async function captureRealitySession(): Promise<RealitySessionSnapshot> {
     if (!realitySessions.owns(grant) || getActiveCharacterInfo().id !== charId) throw new Error('session_scope_stale');
     return Object.freeze({ grant, generation: realitySessions.generation });
   } catch (error) {
-    if (classifyHttpError(error).kind === 'unauthorized') setAuthInvalid(true);
+    rejectCredential(revision, error, true);
     throw preparationError(error);
   }
 }
 
 export async function isRealitySessionCurrent(scope: RealitySessionSnapshot): Promise<boolean> {
+  const revision = connectionRevision;
   const current = () => !authInvalid && scope.generation === realitySessions.generation &&
     scope.grant.char_id === getActiveCharacterInfo().id && scope.grant.expires_at > Date.now() / 1000;
   if (!current()) return false;
@@ -72,7 +85,7 @@ export async function isRealitySessionCurrent(scope: RealitySessionSnapshot): Pr
     const connection = await invoke<string>('reality_connection_key');
     return current() && scope.grant.connection_key === connection;
   } catch (error) {
-    if (classifyHttpError(error).kind === 'unauthorized') setAuthInvalid(true);
+    rejectCredential(revision, error);
     return false;
   }
 }
@@ -91,6 +104,7 @@ function preparationError(error: unknown): SessionPreparationError {
 }
 
 export async function invokeGated<T>(cmd: string, args?: Record<string, unknown>, frozen?: RealitySessionSnapshot): Promise<T> {
+  const revision = connectionRevision;
   let scope: RealitySessionSnapshot | undefined;
   try {
     if (authInvalid) throw new Error('auth_invalid');
@@ -100,7 +114,7 @@ export async function invokeGated<T>(cmd: string, args?: Record<string, unknown>
         if (!await isRealitySessionCurrent(scope)) throw new Error('session_scope_stale');
         args = { ...args, sessionId: scope.grant.session_id, connectionKey: scope.grant.connection_key };
       } catch (error) {
-        if (classifyHttpError(error).kind === 'unauthorized') setAuthInvalid(true);
+        rejectCredential(revision, error);
         throw preparationError(error);
       }
     }
@@ -108,7 +122,7 @@ export async function invokeGated<T>(cmd: string, args?: Record<string, unknown>
     return result;
   } catch (err) {
     const classified = classifyHttpError(err);
-    if (classified.kind === 'unauthorized') setAuthInvalid(true);
+    rejectCredential(revision, err);
     const raw = err instanceof Error ? err.message : String(err);
     // Only the exact admission code can invalidate; never replay the failed operation.
     if (scope && raw === 'HTTP 404: session_not_found') {
