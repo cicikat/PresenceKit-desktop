@@ -104,6 +104,16 @@ describe('prompt asset mutation cache boundary', () => {
 });
 
 describe('chat transport compatibility', () => {
+  it('adds the call marker only while the in-call camera authorization is live', async () => {
+    invokeGated.mockReset(); invokeGated.mockResolvedValue({ reply: 'ok' });
+    for (const active of [true, false]) {
+      await sendChat('check', undefined, undefined, undefined, undefined, {active: () => active, observationId: 'ready'});
+      expect(invokeGated).toHaveBeenLastCalledWith('send_chat', active ?
+        {message: 'check', videoCallCameraContext: true, videoObservationId: 'ready'} : {message: 'check'}, scope);
+    }
+    await sendChat('no ID yet', undefined, undefined, undefined, undefined, {active: () => true});
+    expect(invokeGated).toHaveBeenLastCalledWith('send_chat', {message:'no ID yet',videoCallCameraContext:true}, scope);
+  });
   it('keeps original single-path upload and forwards buffered media in one command', async () => {
     invokeGated.mockReset(); invokeGated.mockResolvedValue({ reply: 'ok' });
     await uploadDocument('photo.png', 'caption');

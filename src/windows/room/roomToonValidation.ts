@@ -27,7 +27,6 @@ export class RoomToonValidation {
   private bloom: UnrealBloomPass;
   private combine: ShaderPass;
   private cache = new Map<THREE.Material, THREE.Material>();
-  private backdropCache = new Map<THREE.Material, THREE.Material>();
   private black = new THREE.MeshBasicMaterial({ color: 0 });
   private ramp = new THREE.DataTexture(new Uint8Array([135, 135, 135, 255, 220, 220, 220, 255, 255, 255, 255, 255]), 3, 1);
   private background: THREE.DataTexture;
@@ -102,28 +101,17 @@ export class RoomToonValidation {
     this.celOutline.setWidths(cfg.outlinePx, cfg.structurePx, this.renderer.getPixelRatio());
   }
 
-  private material(source: Source, character: boolean): THREE.Material {
-    const cache = character ? this.cache : this.backdropCache;
+  private material(source: Source): THREE.Material {
+    const cache = this.cache;
     let material = cache.get(source);
     if (!material) {
       const common = { name: source.name, map: source.map ?? null, alphaMap: source.alphaMap ?? null,
         color: source.color?.clone() ?? new THREE.Color('white'), side: source.side,
         transparent: source.transparent, opacity: source.opacity, alphaTest: source.alphaTest,
         depthWrite: source.depthWrite, depthTest: source.depthTest };
-      if (!character || source.name === 'TV_Screen_Expressions_Screen') {
+      if (source.name === 'TV_Screen_Expressions_Screen') {
         const basic = new THREE.MeshBasicMaterial(common);
-        if (!character) {
-          basic.color.lerp(new THREE.Color('#b5bdde'), 0.25);
-          basic.customProgramCacheKey = () => 'room-tv-stage-v1';
-          basic.onBeforeCompile = shader => {
-            shader.vertexShader = 'varying float tvStageHeight;\n' + shader.vertexShader.replace(
-              '#include <project_vertex>', 'tvStageHeight=(modelMatrix*vec4(transformed,1.0)).y;\n#include <project_vertex>');
-            shader.fragmentShader = 'varying float tvStageHeight;\n' + shader.fragmentShader.replace(
-              '#include <opaque_fragment>',
-              'outgoingLight *= mix(vec3(0.55,0.65,0.83),vec3(0.18,0.14,0.29),smoothstep(0.0,3.2,tvStageHeight));\n#include <opaque_fragment>');
-          };
-        }
-        else basic.color.multiplyScalar(1.65);
+        basic.color.multiplyScalar(1.65);
         material = basic;
       } else {
         const toon = new THREE.MeshToonMaterial({ ...common, gradientMap: this.ramp });
@@ -153,12 +141,11 @@ export class RoomToonValidation {
     return material;
   }
 
-  render(character: THREE.Object3D, room: THREE.Object3D): void {
+  render(character: THREE.Object3D): void {
     if (this.disposed) return;
     const meshes: { mesh: THREE.Mesh; original: THREE.Material | THREE.Material[]; cast: boolean; receive: boolean; char: boolean }[] = [];
     const lights: { light: THREE.Light; visible: boolean }[] = [];
     const charSet = new Set<THREE.Object3D>(); character.traverse(o => charSet.add(o));
-    const roomSet = new Set<THREE.Object3D>(); room.traverse(o => roomSet.add(o));
     const live = new Set<THREE.Material>();
     const background = this.scene.background, fog = this.scene.fog;
     const tone = this.renderer.toneMapping, exposure = this.renderer.toneMappingExposure;
@@ -173,8 +160,8 @@ export class RoomToonValidation {
         const char = charSet.has(mesh);
         meshes.push({ mesh, original: mesh.material, cast: mesh.castShadow, receive: mesh.receiveShadow, char });
         mesh.castShadow = mesh.receiveShadow = false;
-        if (char || roomSet.has(mesh)) {
-          const swap = (m: THREE.Material) => { live.add(m); return this.material(m, char); };
+        if (char) {
+          const swap = (m: THREE.Material) => { live.add(m); return this.material(m); };
           mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
         }
       });
@@ -207,8 +194,8 @@ export class RoomToonValidation {
       this.scene.background = background; this.scene.fog = fog;
       this.renderer.shadowMap.enabled = shadows;
       this.renderer.toneMapping = tone; this.renderer.toneMappingExposure = exposure;
-      for (const cache of [this.cache, this.backdropCache]) for (const [source, mat] of cache) {
-        if (!live.has(source)) { mat.dispose(); cache.delete(source); }
+      for (const [source, mat] of this.cache) {
+        if (!live.has(source)) { mat.dispose(); this.cache.delete(source); }
       }
     }
   }
@@ -216,7 +203,7 @@ export class RoomToonValidation {
   dispose(): void {
     if (this.disposed) return; this.disposed = true;
     for (const c of [this.base, this.glow]) { c.passes.forEach(p => p.dispose()); c.dispose(); }
-    for (const cache of [this.cache, this.backdropCache]) { cache.forEach(m => m.dispose()); cache.clear(); }
+    this.cache.forEach(m => m.dispose()); this.cache.clear();
     this.celOutline.dispose();
     this.black.dispose(); this.ramp.dispose(); this.background.dispose(); this.contactMap.dispose();
     this.contact.geometry.dispose(); (this.contact.material as THREE.Material).dispose();

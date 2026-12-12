@@ -143,3 +143,12 @@ export function collectGlbLights(root: THREE.Object3D, visible: boolean): THREE.
 }
 
 export const VRAM_LARGE_SCENE_BYTES = 120 * 1024 * 1024;
+
+/** Separate world, performer and prop branches are shared by initial loads and editor swaps. */
+export function createRoomGroups(scene: THREE.Scene) {
+  const roomGroup = new THREE.Group();
+  const charGroup = new THREE.Group();
+  const propsGroup = new THREE.Group();
+  scene.add(roomGroup, charGroup, propsGroup);
+  return { roomGroup, charGroup, propsGroup };
+}

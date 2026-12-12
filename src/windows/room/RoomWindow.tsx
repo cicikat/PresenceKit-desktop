@@ -216,7 +216,9 @@ export function RoomWindow({ onClose }: { onClose: () => void }) {
     );
 
     try {
-      const result = await sendChat(trimmed, undefined, camera.takeLatestObservation(), audioSource);
+      const cameraContext = camera.chatContext();
+      const result = await sendChat(trimmed, undefined, undefined, audioSource, undefined, cameraContext);
+      cameraContext?.acknowledge();
       if (audioSource && !result.audio_perception_applied) setAudioStatus(t('room.call.voice.textOnly'));
       sendingRef.current = false;
       setSending(false);
@@ -225,7 +227,7 @@ export function RoomWindow({ onClose }: { onClose: () => void }) {
       sendingRef.current = false;
       setSending(false);
     }
-  }, [camera.takeLatestObservation]);
+  }, [camera.chatContext]);
 
   useEffect(() => {
     if (sending || !speechDraft) return;

@@ -45,8 +45,8 @@ describe('Room toon isolation', () => {
     const light = new THREE.DirectionalLight(); scene.add(light);
     const look = new RoomToonValidation(renderer, scene, new THREE.PerspectiveCamera(), 320, 560);
     if (cel) look.apply(DEFAULT_CEL);
-    if (fail) expect(() => look.render(character, room)).toThrow('GPU failure');
-    else look.render(character, room);
+    if (fail) expect(() => look.render(character)).toThrow('GPU failure');
+    else look.render(character);
     expect(mesh.material).toBe(source); expect(source.map).toBe(texture);
     expect(mesh.matrix.toArray()).toEqual(matrix);
     expect(mesh.castShadow && mesh.receiveShadow).toBe(true);

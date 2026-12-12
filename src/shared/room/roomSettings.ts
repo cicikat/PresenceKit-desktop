@@ -104,6 +104,8 @@ export interface RoomSettings {
   /** Screen-level color grade (work order 4). Absent means the neutral default. */
   grade?: GradeCfg;
   toon?: CelConfig;
+  /** Background lighting, independent of the avatar-specific TV material preset. */
+  backdropLighting?: 'original' | 'cel';
   toonPresets?: Record<string, CelPreset>;
   props: RoomProp[];
   // Legacy global fields — migrated into `perCharacter[characterFile]` on load (see `validate`).
@@ -387,6 +389,7 @@ function validate(raw: unknown): RoomSettings {
     lights: validateLights(r.lights),
     grade: validateGrade(r.grade),
     toon: validateCel(r.toon),
+    backdropLighting: r.backdropLighting === 'cel' || r.backdropLighting === 'original' ? r.backdropLighting : undefined,
     toonPresets: validateCelPresets(r.toonPresets),
     props: Array.isArray(r.props)
       ? (r.props as unknown[]).map(validateProp).filter((p): p is RoomProp => p !== null)

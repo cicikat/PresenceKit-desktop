@@ -51,6 +51,9 @@ export function validateCel(raw: unknown): CelConfig | undefined {
 export function resolveCel(saved: CelConfig | undefined, requested: boolean): CelConfig {
   return saved ?? { ...DEFAULT_CEL, mode: requested ? 'cel' : 'original' };
 }
+export function resolveBackdropLighting(settings: { backdropLighting?: 'original' | 'cel'; toon?: CelConfig }): 'original' | 'cel' {
+  return settings.backdropLighting ?? (settings.toon?.mode === 'original' ? 'original' : 'cel');
+}
 export interface CelPreset { name: string; config: CelConfig }
 export const BUILTIN_CEL: Record<string, CelConfig> = {
   blueGray: DEFAULT_CEL,

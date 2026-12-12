@@ -1,6 +1,7 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import * as THREE from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadLocalRoomGlb } from './largeRoomGlb';
 import { parseMaterialsConfig, type MaterialsConfig } from '../character/materialsConfig';
 import { parseExpressionsConfig, type ExpressionsConfig } from '../character/expressionsConfig';
 import { parseMotionsConfig, type MotionsConfig } from '../character/motionConfig';
@@ -36,7 +37,8 @@ export function loadRoomModel(
   onError?: Parameters<GLTFLoader['load']>[3],
 ): void {
   void roomModelUrl(kind, fileName)
-    .then(url => loader.load(url, onLoad, onProgress, onError))
+    .then(url => loadLocalRoomGlb(loader, url, onProgress))
+    .then(onLoad)
     .catch(error => onError?.(error));
 }
 

@@ -24,7 +24,7 @@ function sameVoiceScope(a: RealitySessionSnapshot, b: RealitySessionSnapshot): b
     a.grant.char_id === b.grant.char_id && a.grant.domain === b.grant.domain;
 }
 
-export async function sendChat(message: string, replyTo?: ReplyToPayload, videoObservationId?: string, audioSource?: VoiceSource | VoiceSource[], requestId?: string): Promise<ChatResponse> {
+export async function sendChat(message: string, replyTo?: ReplyToPayload, videoObservationId?: string, audioSource?: VoiceSource | VoiceSource[], requestId?: string, camera?: { active: () => boolean; observationId?: string }): Promise<ChatResponse> {
   const scope = await captureRealitySession();
   const voice = pendingVoice;
   const audioSources = Array.isArray(audioSource) ? audioSource : audioSource ? [audioSource] : [];
@@ -42,6 +42,7 @@ export async function sendChat(message: string, replyTo?: ReplyToPayload, videoO
       // 多段回执（工单 A3）：后端逐个校验并取最差置信度；旧后端忽略此字段，仍按上面的单个回执处理。
       ...(audioSources.length > 1 ? { voiceReceiptIds: audioSources.map(s => s.id), voiceReceiptTexts: audioSources.map(s => s.text) } : {}),
       ...(videoObservationId ? { videoObservationId } : {}),
+      ...(camera?.active() ? { videoCallCameraContext: true, ...(camera.observationId ? { videoObservationId: camera.observationId } : {}) } : {}),
       ...(requestId ? { requestId } : {}),
     }, scope);
     const at = Date.now();

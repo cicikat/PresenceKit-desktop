@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomToonValidation } from '../src/windows/room/roomToonValidation';
-import { DEFAULT_CEL } from '../src/shared/room/celConfig';
+import { DEFAULT_CEL, resolveBackdropLighting } from '../src/shared/room/celConfig';
+import { attachBackdropLighting } from '../src/windows/room/backdropLighting';
 import { createElement, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MaterialSection } from '../src/windows/room/MaterialSection';
@@ -19,6 +20,7 @@ if (new URLSearchParams(location.search).get('frame') === 'full') {
   camera.position.set(0, 1.15, 2.8); camera.lookAt(0, 0.8, 0);
 }
 const room = new THREE.Group(); scene.add(room);
+const backdrop = attachBackdropLighting(room);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshLambertMaterial({ color: '#b6ae94' }));
 floor.rotation.x = -Math.PI / 2; room.add(floor);
 const wall = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 0.15), new THREE.MeshLambertMaterial({ color: '#d9cbbc' }));
@@ -39,13 +41,14 @@ model.traverse(o => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
 });
 const mode = new URLSearchParams(location.search).get('look') ?? 'before';
 let effectiveMode = mode;
+backdrop.enabled.value = mode !== 'before' && mode !== 'original';
 function snapshot() {
   const nodes: { object: THREE.Object3D; material?: THREE.Material | THREE.Material[]; matrix: number[]; visible: boolean; cast: boolean; receive: boolean }[] = [];
   scene.traverse(object => nodes.push({ object, material: (object as THREE.Mesh).material,
     matrix: object.matrix.toArray(), visible: object.visible, cast: object.castShadow, receive: object.receiveShadow }));
   return nodes;
 }
-function render() { if (effectiveMode === 'toon' || effectiveMode === 'soft' || effectiveMode === 'cel') toon.render(model, room); else renderer.render(scene, camera); }
+function render() { if (effectiveMode === 'toon' || effectiveMode === 'soft' || effectiveMode === 'cel') toon.render(model); else renderer.render(scene, camera); }
 scene.updateMatrixWorld(true);
 const initial = snapshot(); const initialBackground = scene.background;
 const toon = new RoomToonValidation(renderer, scene, camera, innerWidth, innerHeight);
@@ -69,7 +72,7 @@ if (new URLSearchParams(location.search).get('editor') === '1') {
     useEffect(() => {
       const update = (next: typeof settings) => {
         setSettings(next); const cfg = next.toon ?? { ...DEFAULT_CEL, mode: 'original' as const };
-        effectiveMode = cfg.mode; toon.apply(cfg); render(); document.body.dataset.mode = cfg.mode;
+        effectiveMode = cfg.mode; backdrop.enabled.value = resolveBackdropLighting(next) === 'cel'; toon.apply(cfg); render(); document.body.dataset.mode = cfg.mode;
       };
       update(settings); return subscribeRoomSettings(update);
     }, []);

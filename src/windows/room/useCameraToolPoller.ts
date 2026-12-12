@@ -1,3 +1,4 @@
+import { withCameraPoll } from './cameraSampling';
 import { useEffect, useRef, useState } from 'react';
 import { pollVideoCallCamera, submitVideoCallCameraFrame } from '../../shared/api/backend';
 import { getVisualPerceptionSettings } from '../../shared/api/visual-perception';
@@ -39,42 +40,33 @@ async function captureOneFrame(): Promise<string | undefined> {
 
 export function useCameraToolPoller(suspended = false) {
   const [capturing, setCapturing] = useState(false);
-  const enabledRef = useRef(false);
   const busyRef = useRef(false);
   const suspendedRef = useRef(suspended);
   suspendedRef.current = suspended;
 
   useEffect(() => {
     let stopped = false;
-    const refreshSettings = () => {
-      getVisualPerceptionSettings()
-        .then(settings => { enabledRef.current = !!settings.cameraOnDemandEnabled; })
-        .catch(() => { enabledRef.current = false; });
-    };
-    refreshSettings();
-    const settingsTimer = setInterval(refreshSettings, 30_000);
+    let enabled = false;
+    const refresh = () => getVisualPerceptionSettings()
+      .then(value => { enabled = value.cameraOnDemandEnabled; }).catch(() => { enabled = false; });
+    void refresh();
+    const settingsTimer = setInterval(refresh, 30_000);
+    const allowed = async () => !stopped && !suspendedRef.current &&
+      (await getVisualPerceptionSettings()).cameraOnDemandEnabled && !stopped && !suspendedRef.current;
     const pollTimer = setInterval(() => {
-      if (stopped || busyRef.current || !enabledRef.current || suspendedRef.current) return;
+      if (stopped || busyRef.current || !enabled || suspendedRef.current) return;
       busyRef.current = true;
-      void (async () => {
-        try {
-          const { request } = await pollVideoCallCamera();
-          if (!request || stopped) return;
-          setCapturing(true);
-          let frame: string | undefined;
-          try {
-            frame = await captureOneFrame();
-          } catch {
-            frame = undefined;
-          }
-          if (!stopped) await submitVideoCallCameraFrame(request.request_id, frame);
-        } catch {
-          // 请求会按 TTL 过期；失败不打扰用户，下一轮工具调用重新发起。
-        } finally {
-          setCapturing(false);
-          busyRef.current = false;
-        }
-      })();
+      void withCameraPoll(async () => {
+        const { request } = await pollVideoCallCamera();
+        if (!request || !await allowed()) return;
+        setCapturing(true);
+        let frame: string | undefined;
+        try { frame = await captureOneFrame(); } catch { frame = undefined; }
+        if (await allowed()) await submitVideoCallCameraFrame(request.request_id, frame);
+      }).catch(() => { /* a failed claim expires server-side */ }).finally(() => {
+        if (!stopped) setCapturing(false);
+        busyRef.current = false;
+      });
     }, 1_000);
     return () => {
       stopped = true;

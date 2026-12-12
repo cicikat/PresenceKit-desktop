@@ -43,6 +43,7 @@ pub async fn send_chat(session_id: String, connection_key: String,
     voice_receipt_ids: Option<Vec<String>>,
     voice_receipt_texts: Option<Vec<String>>,
     video_observation_id: Option<String>,
+    video_call_camera_context: Option<bool>,
     request_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
@@ -61,6 +62,9 @@ pub async fn send_chat(session_id: String, connection_key: String,
         if let Some(texts) = voice_receipt_texts.filter(|v| v.len() <= 16 && v.iter().all(|t| t.len() <= 12_000)) {
             body["voice_receipt_texts"] = serde_json::json!(texts);
         }
+    }
+    if video_call_camera_context == Some(true) {
+        body["video_call_camera_context"] = serde_json::json!(true);
     }
     if let Some(id) = video_observation_id.filter(|value| value.len() <= 128) {
         body["video_observation_id"] = serde_json::json!(id);

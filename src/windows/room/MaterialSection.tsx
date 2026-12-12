@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../shared/i18n';
 import { saveRoomSettings, type RoomSettings } from '../../shared/room/roomSettings';
-import { BUILTIN_CEL, CEL_CATEGORIES, DEFAULT_CEL, resolveCel, type CelConfig, type CelPalette } from '../../shared/room/celConfig';
+import { BUILTIN_CEL, CEL_CATEGORIES, DEFAULT_CEL, resolveBackdropLighting, resolveCel, type CelConfig, type CelPalette } from '../../shared/room/celConfig';
 import { supportsRoomToon } from './roomToonValidation';
 import { Row, SliderNum } from '../../shared/room/EditorControls';
 
@@ -36,6 +36,12 @@ export function MaterialSection({ settings }: { settings: RoomSettings }) {
   return <div className="room-editor-panel__group">
     <div className="room-editor-panel__group-title">{t('room.material.title')}</div>
     <div className="room-editor-panel__params room-editor-panel__params--flat">
+      <Row stacked label={t('room.material.backgroundLighting')}>
+        <select aria-label={t('room.material.backgroundLighting')} value={resolveBackdropLighting(settings)}
+          onChange={e => saveRoomSettings({ ...settings, backdropLighting: e.target.value === 'original' ? 'original' : 'cel' })}>
+          {(['cel', 'original'] as const).map(mode => <option key={mode} value={mode}>{t(mode === 'cel' ? 'room.material.bandedLighting' : 'room.material.smoothLighting')}</option>)}
+        </select>
+      </Row>
       <Row stacked label={t('room.material.mode')}>
         <select aria-label={t('room.material.mode')} value={cfg.mode} disabled={!supported} onChange={e => patch({ mode: e.target.value as CelConfig['mode'] })}>
           {(['original', 'soft', 'cel'] as const).map(mode => <option key={mode} value={mode}>{t(`room.material.${mode}`)}</option>)}

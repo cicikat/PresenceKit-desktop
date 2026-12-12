@@ -28,7 +28,8 @@ import { applyView, lockControls, DEFAULT_FOV } from "./useRoomCamera";
 import { DEFAULT_GRADE } from "../../shared/room/gradeConfig";
 import { GradeRenderer } from "./gradePass";
 import { RoomToonValidation, supportsRoomToon } from "./roomToonValidation";
-import { resolveCel } from "../../shared/room/celConfig";
+import { resolveCel, resolveBackdropLighting } from "../../shared/room/celConfig";
+import { attachBackdropLighting } from "./backdropLighting";
 import { createRoomSceneLighting, createShadowApplicator } from "./roomSceneLighting";
 import { createPlaceholderNote, createRoomCamera, createRoomGroups } from "./roomSceneObjects";
 import { extraLightKey, extraLightId, isExtraLightKey } from "./sceneOutline";
@@ -283,6 +284,7 @@ export function useRoomSceneSetup(ctx: any) {
 
     // ── groups ──
     const { roomGroup, charGroup, propsGroup } = createRoomGroups(scene);
+    const backdrop = attachBackdropLighting(roomGroup);
     ctx.roomGroupRef.current = roomGroup;
     ctx.charGroupRef.current = charGroup;
     ctx.propsGroupRef.current = propsGroup;
@@ -501,6 +503,7 @@ export function useRoomSceneSetup(ctx: any) {
         refs.keyLight.intensity += (refs.targetLightIntensity - refs.keyLight.intensity) * lerpSpeed;
       }
 
+      backdrop.enabled.value = resolveBackdropLighting(ctx.settingsRef.current) === "cel";
       controls.update();
       if (ctx.placementModeRef.current) helpers.update();
       const cel = resolveCel(ctx.settingsRef.current.toon, ctx.toonRequested.current);
@@ -512,7 +515,7 @@ export function useRoomSceneSetup(ctx: any) {
         if (!ctx.toonRef.current)
           ctx.toonRef.current = new RoomToonValidation(renderer, scene, camera, mount.clientWidth, mount.clientHeight);
         ctx.toonRef.current.apply(cel);
-        ctx.toonRef.current.render(charGroup, roomGroup);
+        ctx.toonRef.current.render(charGroup);
       } else
         (
           ctx.gradeRef.current ?? {
@@ -526,6 +529,7 @@ export function useRoomSceneSetup(ctx: any) {
 
     return () => {
       ctx.disposedRef.current = true;
+      backdrop.detach();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       ctx.screenRef.current?.dispose();
       ctx.screenRef.current = null;
