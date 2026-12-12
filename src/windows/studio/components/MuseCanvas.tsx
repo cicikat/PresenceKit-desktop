@@ -14,6 +14,7 @@ import {fileKind,textMode,pageCursor,type TextMode} from '../../../shared/filePr
 import {FileDocument} from '../../../shared/chat/FileDocument';
 import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import { useI18n } from '../../../shared/i18n';
+import { DesignedStudioView } from './DesignedStudioView';
 import { asChecklist, asTable, fileExtension, fileMetadata, formatFileSize, itemFallbackTitle, noteText, widgetArtifactId, widgetKind } from '../studioModel';
 
 export interface MuseCanvasProps {
@@ -50,8 +51,9 @@ type PreviewState =
   | { kind: 'file'; content: string; truncated: boolean; loadingMore: boolean; next:number; revision?:number; readFailed?:boolean; renderHtml: boolean; rawSource: boolean }
   | { kind: 'error' };
 
-function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFile, onToggleChecklist, onViewSelfItem, onOpenDiary }: {
+function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFile, onToggleChecklist, onViewSelfItem, onOpenDiary, designed }: {
   spaceId: string;
+  designed?: boolean;
   item: StudioItem;
   artifact: StudioLibraryArtifact | undefined;
   onRemoveItem: (item: StudioItem) => Promise<void>;
@@ -106,7 +108,7 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
       try {
         const res = await readStudioSpaceFile(spaceId, item.id, 0);
         if(seq!==request.current) return;
-        setPreview({ kind: 'file', next:res.truncated?pageCursor(0,res.content,res.next_offset):0, revision:res.item?.revision, content: res.content, truncated: res.truncated, loadingMore: false, renderHtml: isHtmlFile, rawSource: !isProseFile });
+        setPreview({ kind: 'file', next:res.truncated?pageCursor(0,res.content,res.next_offset):0, revision:res.item?.revision, content: res.content, truncated: res.truncated, loadingMore: false, renderHtml: isHtmlFile && !designed, rawSource: !isProseFile });
       } catch {
         if (seq===request.current) setPreview({ kind: 'error' });
       }
@@ -172,7 +174,7 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
       {item.type === 'note' && !editing && (
         <>
           <div style={{ fontSize: 13, lineHeight: 1.85, color: 'var(--ink-2)' }}>
-            <AssistantMarkdown variant="document" text={noteText(item)} />
+            <AssistantMarkdown variant="document" disableLinks={designed} text={noteText(item)} />
           </div>
           <div>
             <button type="button" style={smallBtn} onClick={() => { setDraft(noteText(item)); setEditing(true); }}>{t('v5.studio.note.edit')}</button>
@@ -198,7 +200,7 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
             <label key={index} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--paper-edge)', fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>
               <input type="checkbox" checked={entry.done} onChange={() => void onToggleChecklist(item, index)} style={{ accentColor: 'var(--forest)', width: 15, height: 15 }} />
               <span style={entry.done ? { textDecoration: 'line-through', color: 'var(--ink-3)' } : undefined}>
-                <AssistantMarkdown inline allowTags={false} text={entry.text} />
+                <AssistantMarkdown inline allowTags={false} disableLinks={designed} text={entry.text} />
               </span>
             </label>
           ))}
@@ -212,7 +214,7 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
             </thead>
             <tbody>
               {table.rows.map((row, ri) => (
-                <tr key={ri}>{row.map((cell, ci) => <td key={ci} style={{ padding: '7px 8px', borderBottom: '1px solid var(--paper-edge)', color: 'var(--ink)' }}><AssistantMarkdown inline allowTags={false} text={cell} /></td>)}</tr>
+                <tr key={ri}>{row.map((cell, ci) => <td key={ci} style={{ padding: '7px 8px', borderBottom: '1px solid var(--paper-edge)', color: 'var(--ink)' }}><AssistantMarkdown inline allowTags={false} disableLinks={designed} text={cell} /></td>)}</tr>
               ))}
             </tbody>
           </table>
@@ -221,7 +223,7 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
       {item.type === 'widget' && kind === 'structured' && !checklist && !table && (
         typeof item.data?.value === 'string' ? (
           <div style={{ fontSize: 12.5, lineHeight: 1.75, color: 'var(--ink-2)', maxHeight: 280, overflow: 'auto' }}>
-            <AssistantMarkdown variant="document" text={item.data.value} />
+            <AssistantMarkdown variant="document" disableLinks={designed} text={item.data.value} />
           </div>
         ) : (
           <pre style={{ margin: 0, fontSize: 11.5, lineHeight: 1.7, color: 'var(--ink-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflow: 'auto' }}>
@@ -254,7 +256,7 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
             {textMode(mode) ? <button type="button" style={smallBtn} onClick={() => void togglePreview()}>
               {preview.kind === 'none' ? t('v5.studio.widget.openPreview') : t('v5.studio.widget.closePreview')}
             </button> : <span>{t('filePreview.unavailable')}</span>}
-            {preview.kind === 'file' && isHtmlFile && !editing && (
+            {preview.kind === 'file' && isHtmlFile && !editing && !designed && (
               <button type="button" style={smallBtn} onClick={() => setPreview(prev => prev.kind === 'file' ? { ...prev, renderHtml: !prev.renderHtml } : prev)}>
                 {preview.renderHtml ? t('v5.studio.file.viewSource') : t('v5.studio.file.renderHtml')}
               </button>
@@ -317,7 +319,7 @@ function ItemCard({ spaceId, item, artifact, onRemoveItem, onSaveNote, onSaveFil
           </button>
         </div>}
       </>}
-      {preview.kind==='document' && <FileDocument filename={artifactName || title} kind={preview.mode} content={preview.content} showSource/>}
+      {preview.kind==='document' && <FileDocument filename={artifactName || title} kind={preview.mode} content={preview.content} forceSource={designed && preview.mode === 'html'} showSource={!designed}/>}
       {preview.kind==='image' && <img src={preview.src} alt={title} style={{width:'100%',borderRadius:9}}/>}
     </article>
   );
@@ -327,16 +329,30 @@ export function MuseCanvas(props: MuseCanvasProps) {
   const { t } = useI18n();
   const { space } = props;
   const [noteDraft, setNoteDraft] = useState('');
+  const [display, setDisplay] = useState<'designed' | 'all' | 'original'>('designed');
   const items = space.items ?? [];
-  const gridStyle: CSSProperties = space.layout === 'list'
+  const view = space.view_v1;
+  const showDesign = Boolean(view && display === 'designed');
+  const renderItem = (item: StudioItem) => (
+    <ItemCard key={item.id} spaceId={space.id} item={item} designed={showDesign}
+      artifact={item.ref ? props.artifactById.get(item.ref) : undefined}
+      onRemoveItem={props.onRemoveItem} onSaveNote={props.onSaveNote} onSaveFile={props.onSaveFile}
+      onToggleChecklist={props.onToggleChecklist} onViewSelfItem={props.onViewSelfItem} onOpenDiary={props.onOpenDiary} />
+  );
+  const gridStyle: CSSProperties = space.layout === 'list' || (view && display === 'all')
     ? { display: 'grid', gap: 14, maxWidth: 780, margin: '0 auto' }
-    : { display: 'grid', gap: 16, maxWidth: 1180, margin: '0 auto', alignItems: 'start', gridTemplateColumns: `repeat(auto-fill, minmax(${space.layout === 'grid' ? 250 : 330}px, 1fr))` };
+    : { display: 'grid', gap: 16, maxWidth: 1180, margin: '0 auto', alignItems: 'start', gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${space.layout === 'grid' ? 250 : 330}px), 1fr))` };
 
   return (
-    <div style={{
-      flex: 1, minHeight: 0, overflowY: 'auto', padding: '22px 26px 32px',
-      background: 'radial-gradient(circle at 1px 1px, var(--paper-edge) 1px, transparent 0) 0 0/22px 22px, var(--paper-2)',
+    <div className="studio-designed-host" data-theme={showDesign ? view?.theme : undefined} style={{
+      flex: 1, minHeight: 0, minWidth: 0, overflowY: 'auto', padding: '22px 26px 32px',
+      ...(showDesign && view?.background ? { background: view.background } : {}),
     }}>
+      {view && <nav className="studio-view-tools" aria-label={t('v5.studio.view.label')}>
+        <button type="button" aria-pressed={showDesign} onClick={() => setDisplay('designed')}>{t('v5.studio.view.designed')}</button>
+        <button type="button" aria-pressed={display === 'all'} onClick={() => setDisplay('all')}>{t('v5.studio.view.all')}</button>
+        <button type="button" aria-pressed={display === 'original'} onClick={() => setDisplay('original')}>{t('v5.studio.view.original')}</button>
+      </nav>}
       {props.noteOpen && (
         <div style={{ maxWidth: 1180, margin: '0 auto 16px', background: 'var(--copper-soft)', border: '1px solid var(--paper-edge)', borderRadius: 12, padding: 14 }}>
           <textarea value={noteDraft} onChange={e => setNoteDraft(e.target.value)} rows={3} autoFocus placeholder={t('v5.studio.note.placeholder')} style={{
@@ -356,26 +372,15 @@ export function MuseCanvas(props: MuseCanvasProps) {
         </div>
       )}
 
-      {items.length === 0 ? (
+      {view && showDesign ? (
+        <DesignedStudioView view={view} items={items} renderCard={renderItem} />
+      ) : items.length === 0 ? (
         <div className="serif" style={{ maxWidth: 1180, margin: '0 auto', fontSize: 14, color: 'var(--ink-3)', fontStyle: 'italic', padding: '26px 4px' }}>
           {t('v5.studio.emptyItems')}
         </div>
       ) : (
         <div style={gridStyle}>
-          {items.map(item => (
-            <ItemCard
-              key={item.id}
-              spaceId={space.id}
-              item={item}
-              artifact={item.ref ? props.artifactById.get(item.ref) : undefined}
-              onRemoveItem={props.onRemoveItem}
-              onSaveNote={props.onSaveNote}
-              onSaveFile={props.onSaveFile}
-              onToggleChecklist={props.onToggleChecklist}
-              onViewSelfItem={props.onViewSelfItem}
-              onOpenDiary={props.onOpenDiary}
-            />
-          ))}
+          {items.map(renderItem)}
         </div>
       )}
     </div>

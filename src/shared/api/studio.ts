@@ -1,3 +1,4 @@
+import { readStudioView, type StudioViewV1 } from './studioView';
 import {readDescriptor} from '../filePreview';
 import { invokeGated } from './authGate';
 import { getActiveCharacterInfo } from '../activeCharacter';
@@ -19,6 +20,7 @@ export interface StudioSpace {
   updated_at: string;
   item_count: number;
   items?: StudioItem[];
+  view_v1?: StudioViewV1;
 }
 
 export interface StudioItem {
@@ -84,7 +86,7 @@ function normalizeTimestamp(raw: unknown): string {
   return '';
 }
 
-function normalizeSpace(raw: unknown): StudioSpace | null {
+function normalizeSpace(raw: unknown, isDetail = false): StudioSpace | null {
   const rec = asRecord(raw);
   const id = typeof rec.id === 'string' ? rec.id : '';
   if (!id) return null;
@@ -92,6 +94,8 @@ function normalizeSpace(raw: unknown): StudioSpace | null {
   const items = Array.isArray(rec.items)
     ? rec.items.map(normalizeItem).filter((item): item is StudioItem => item !== null)
     : undefined;
+  const view = isDetail && items && typeof rec.revision === 'number'
+    ? readStudioView(rec.view_v1, rec.revision, items.map(item => item.id)) : null;
   return {
     id,
     name: typeof rec.name === 'string' ? rec.name : '',
@@ -101,6 +105,7 @@ function normalizeSpace(raw: unknown): StudioSpace | null {
     updated_at: normalizeTimestamp(rec.updated_at),
     item_count: Number(rec.item_count) || (items ? items.length : 0),
     ...(items ? { items } : {}),
+    ...(view ? { view_v1: view } : {}),
   };
 }
 
@@ -126,12 +131,13 @@ function normalizeItem(raw: unknown): StudioItem | null {
 export async function listStudioSpaces(): Promise<StudioSpace[]> {
   const raw = asRecord(await invokeGated<unknown>('list_studio_spaces', charArgs()));
   const list = Array.isArray(raw.spaces) ? raw.spaces : [];
-  return list.map(normalizeSpace).filter((space): space is StudioSpace => space !== null);
+  return list.map(entry => normalizeSpace(entry)).filter((space): space is StudioSpace => space !== null);
 }
 
 export async function getStudioSpace(spaceId: string): Promise<StudioSpace | null> {
   const raw = await invokeGated<unknown>('get_studio_space', { spaceId, ...charArgs() });
-  return normalizeSpace(asRecord(raw).space ?? raw);
+  const space = normalizeSpace(asRecord(raw).space ?? raw, true);
+  return space?.id === spaceId ? space : null;
 }
 
 export async function deleteStudioSpace(spaceId: string): Promise<void> {

@@ -63,6 +63,7 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
   const detailReaders = useRef(new Map<string, ReadCache<StudioSpace | null>>());
   const selectedRef = useRef(selectedId); selectedRef.current = selectedId;
   const [detail, setDetail] = useState<StudioSpace | null>(null);
+  const [detailFailed, setDetailFailed] = useState<string | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -100,8 +101,12 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
     const reader = detailReader(spaceId);
     reader.invalidate(); // Mutation results supersede any older in-flight projection.
     await reader.read(() => getStudioSpace(spaceId), 60_000, true);
-    if (reader.get().error) throw new Error('studio detail unavailable');
-    if (mounted.current && selectedRef.current === spaceId) setDetail(reader.get().data);
+    const { data, error } = reader.get();
+    if (mounted.current && selectedRef.current === spaceId) {
+      setDetail(error ? null : data);
+      setDetailFailed(error || !data ? spaceId : null);
+    }
+    if (error || !data) throw new Error('studio detail unavailable');
   }, [detailReader]);
 
   const loadSpaces = useCallback(async (keepSelection: boolean) => {
@@ -144,17 +149,19 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
     if (!active) return;
     if (viewState !== 'ready' || !selectedId) { setDetail(null); return; }
     const reader = detailReader(selectedId);
-    const summary = spaces.find(space => space.id === selectedId);
-    const cached = reader.get().data;
-    setDetail(cached);
+    const cached = reader.get();
+    setDetail(cached.error ? null : cached.data);
+    setDetailFailed(null);
     let disposed = false;
-    void reader.read(() => getStudioSpace(selectedId), 60_000, Boolean(cached && cached.revision !== summary?.revision)).then(() => {
+    // An externally removed artifact can invalidate a published design without changing the space revision.
+    void reader.read(() => getStudioSpace(selectedId), 60_000, true).then(() => {
       if (disposed) return;
-      if (reader.get().data) setDetail(reader.get().data);
-      if (reader.get().error) flashNotice(t('v5.studio.error.generic'));
+      const { data, error } = reader.get();
+      setDetail(error ? null : data);
+      setDetailFailed(error || !data ? selectedId : null);
     });
     return () => { disposed = true; };
-  }, [active, viewState, selectedId, spaces, flashNotice, t, detailReader]);
+  }, [active, viewState, selectedId, spaces, detailReader]);
 
   const ensureLibrary = useCallback((force = false): Promise<void> => {
     if (libraryInFlight.current) return libraryInFlight.current;
@@ -171,7 +178,8 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
   const selectSpace = (spaceId: string) => {
-    setDetail(detailReaders.current.get(spaceId)?.get().data ?? null);
+    const cached = detailReaders.current.get(spaceId)?.get();
+    setDetail(cached?.error ? null : cached?.data ?? null);
     setSelectedId(spaceId);
     setUIPref('studio.selectedSpaceId', spaceId);
     setView('space');
@@ -408,8 +416,9 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
         {viewState === 'ready' && view === 'space' && !currentSpace && (
           <div className="serif" style={{ padding: '30px 26px', fontSize: 14, color: 'var(--ink-3)', fontStyle: 'italic' }}>{t('v5.studio.emptySpaces')}</div>
         )}
-        {viewState === 'ready' && view === 'space' && currentSpace && detail && (
+        {viewState === 'ready' && view === 'space' && currentSpace && detail?.id === selectedId && (
           <MuseCanvas
+            key={detail.id}
             space={detail}
             artifactById={artifactById}
             noteOpen={noteOpen}
@@ -423,7 +432,13 @@ export const StudioWindow = memo(function StudioWindow({ onAskBuild, navOpen, on
             onOpenDiary={date => void openDiaryDetail(date)}
           />
         )}
-        {viewState === 'ready' && view === 'space' && currentSpace && !detail && (
+        {viewState === 'ready' && view === 'space' && currentSpace && selectedId && detailFailed === selectedId && (
+          <div style={{ padding: '30px 26px', display: 'flex', gap: 12, alignItems: 'center' }}>
+            <span role="status">{t('v5.studio.error.generic')}</span>
+            <button type="button" style={headBtn} onClick={() => void loadDetail(selectedId).catch(() => {})}>{t('v5.studio.retry')}</button>
+          </div>
+        )}
+        {viewState === 'ready' && view === 'space' && currentSpace && detail?.id !== selectedId && detailFailed !== selectedId && (
           <div style={{ padding: '30px 26px', fontSize: 13, color: 'var(--ink-3)' }}>{t('common.loading')}…</div>
         )}
       </div>
