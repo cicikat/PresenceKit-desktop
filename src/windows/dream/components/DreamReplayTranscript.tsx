@@ -62,7 +62,7 @@ export function DreamReplayTranscript({ detail, herDataUrl, characterName, onExi
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="dream-theme__title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {item.summary_title || `${t('dreamReplay.session')} · ${detail.dream_id}`}
+            {item.summary_title || (item.world_name && item.world_name !== 'unknown' ? item.world_name : t('dreamReplay.session'))}
           </div>
           <div className="dream-theme__status">
             <span className="dream-theme__status-dot" />

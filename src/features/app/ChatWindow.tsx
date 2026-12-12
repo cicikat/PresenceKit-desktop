@@ -378,6 +378,7 @@ export function ChatWindow({ onRoomOpen, isCovered = false }: { onRoomOpen?: () 
           groupRoster={navigation.dreamContext.roster}
           characterAvatarDataUrl={characterAvatarDataUrl}
           onClose={navigation.closeDream}
+          onDismiss={navigation.toggleDreamWindow}
         />
         </Suspense>
       )}

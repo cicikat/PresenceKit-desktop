@@ -20,7 +20,7 @@ diary-detail、design-satellite。主窗口中 Room 覆盖 Chat；Activity/群�
 | 子系统 | 当前责任与入口 | 详细文档 |
 | --- | --- | --- |
 | ChatWindow / ChatPanel | LayoutHost、Ribbon、Sidebar、消息/附件/引用/重试、HTTP/WS 对账、历史与思考入口 | [前端结构](docs/frontend-structure.md)、[对账](docs/contracts/chat-correlation.md) |
-| Dream | 单人/群梦、HUD、潜意识只读展示、回放；不写现实 StateEngine | [Dream HUD](docs/modules/dream/dream-hud.md)、[记忆](docs/modules/companion/memory.md) |
+| Dream | 扉页选本、单人/群梦、阅读/立绘、HUD、挽留与收尾、只读梦册；不写现实 StateEngine | [Dream HUD](docs/modules/dream/dream-hud.md)、[记忆](docs/modules/companion/memory.md) |
 | Activity | 阅读、棋类、梦种等活动；API 集中在 shared/api/activity-api.ts | [前端结构](docs/frontend-structure.md) |
 | Pet / Room | 粒子、3D、Live2D 与交互；Pet 消费主窗口转发，不自建 WS | [桌宠](docs/modules/pet/pet-window-reference.md) |
 | Diary | 私密空间（src/windows/private/）只读角色日记与独立详情窗 | [后端接入](docs/backend-integration.md) |

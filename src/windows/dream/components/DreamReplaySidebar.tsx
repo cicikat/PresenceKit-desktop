@@ -196,7 +196,7 @@ export function DreamReplaySidebar({ selectedDreamId, onSelect, onClose }: Dream
               }}
             >
               <div className="serif" style={{ color: 'var(--dt-ink)', fontSize: 'calc(15px * var(--dream-theme-font-scale, 1))', fontWeight: 600, marginBottom: 6 }}>
-                {item.summary_title || `${t('dreamReplay.session')} · ${item.dream_id}`}
+                {item.summary_title || (item.world_name && item.world_name !== 'unknown' ? item.world_name : t('dreamReplay.session'))}
               </div>
               <ReplayMeta item={item} language={language} t={translate} />
               <div style={{ color: 'var(--dt-ink-2)', fontSize: 'calc(12px * var(--dream-theme-font-scale, 1))', lineHeight: 1.55, marginTop: 7, fontFamily: 'var(--font-serif)' }}>

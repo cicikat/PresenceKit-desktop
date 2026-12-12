@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DreamState } from "../../../shared/api/dream-types";
 import { shouldAutoCloseDream, type ObservedDreamStatus } from "../dreamCloseTransition";
 
-type WindowPhase = "loading" | "ready" | "entering" | "active" | "ended";
+type WindowPhase = "loading" | "ready" | "entering" | "active" | "closing" | "ended";
 
 /** Owns the window's lifecycle phase and one-shot close transition. */
 export function useDreamLifecycle({
@@ -11,6 +11,7 @@ export function useDreamLifecycle({
   addSystemMsg,
   refreshState,
   onClose,
+  pauseClose,
   onPendingWake,
 }: {
   dreamState: DreamState | null;
@@ -18,6 +19,7 @@ export function useDreamLifecycle({
   addSystemMsg: (message: string) => void;
   refreshState: () => void;
   onClose: () => void;
+  pauseClose: boolean;
   onPendingWake: (dreamId: string) => void;
 }) {
   const [phase, setPhase] = useState<WindowPhase>("loading");
@@ -48,13 +50,18 @@ export function useDreamLifecycle({
           if (!cancelled) setPhase("active");
         });
       }
-    } else if (status === "DREAM_CLOSING" || status === "REALITY_AFTERGLOW" || status === "REALITY_CHAT") {
+    } else if (status === "DREAM_CLOSING") {
+      // An archive can still fail here. Preserve the transcript, not the send affordance.
+      if (phase !== "closing") setPhase("closing");
+    } else if (status === "REALITY_AFTERGLOW" || status === "REALITY_CHAT") {
+      if (pauseClose) return;
       const observed = observedDreamRef.current;
       if (shouldAutoCloseDream(observed, { status, dreamId: dreamState.dream_id })) {
         observedDreamRef.current = null;
         closeWindowOnce();
         return;
       }
+      if (phase === "closing") { closeWindowOnce(); return; }
       if (phase === "active" || phase === "ended") {
         if (phase !== "ended") setPhase("ended");
       } else if (phase !== "ready") setPhase("ready");
@@ -64,7 +71,7 @@ export function useDreamLifecycle({
     return () => {
       cancelled = true;
     };
-  }, [dreamState, phase, retentionText, addSystemMsg, closeWindowOnce, onPendingWake]);
+  }, [dreamState, phase, retentionText, addSystemMsg, closeWindowOnce, onPendingWake, pauseClose]);
 
   return { phase, setPhase, phaseError, setPhaseError, closeWindowOnce };
 }

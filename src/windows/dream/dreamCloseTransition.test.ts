@@ -9,7 +9,7 @@ describe('shouldAutoCloseDream', () => {
 
   it('closes only after an observed Dream reaches a closed state', () => {
     const observed = { dreamId: 'dream-1', status: 'DREAM_EXIT_REQUESTED' as const };
-    expect(shouldAutoCloseDream(observed, { status: 'DREAM_CLOSING', dreamId: 'dream-1' })).toBe(true);
+    expect(shouldAutoCloseDream(observed, { status: 'DREAM_CLOSING', dreamId: 'dream-1' })).toBe(false);
     expect(shouldAutoCloseDream(observed, { status: 'REALITY_AFTERGLOW', dreamId: 'dream-1' })).toBe(true);
     expect(shouldAutoCloseDream(observed, { status: 'REALITY_CHAT', dreamId: null })).toBe(true);
   });

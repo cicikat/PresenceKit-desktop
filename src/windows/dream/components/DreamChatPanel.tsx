@@ -13,6 +13,9 @@ interface DreamChatPanelProps {
   /** True once the pseudo-stream typewriter reply has produced a live bubble in `messages` (Brief 84/29). */
   streamingActive?: boolean;
   inputDisabled: boolean;
+  draft?: string;
+  onDraft?: (draft: string) => void;
+  position?: { current: number | null };
   herDataUrl: string | null;
   mode?: 'single' | 'group';
   roster?: Record<string, { label: string; avatarDataUrl: string | null }>;
@@ -189,7 +192,7 @@ export function DreamChatPanel({
   messages,
   loading,
   streamingActive = false,
-  inputDisabled,
+  inputDisabled, draft, onDraft, position,
   herDataUrl,
   mode = 'single',
   roster = {},
@@ -200,15 +203,17 @@ export function DreamChatPanel({
   emptyMessage,
   readOnlyFooter,
 }: DreamChatPanelProps) {
-  const [input, setInput] = useState('');
+  const [local, setLocal] = useState('');
+  const input = draft ?? local;
+  const setInput = onDraft ?? setLocal;
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const lastMessageText = messages.length ? messages[messages.length - 1].text : '';
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      scrollRef.current.scrollTop = position?.current ?? scrollRef.current.scrollHeight;
     }
-  }, [messages.length, lastMessageText, loading]);
+  }, [messages.length, lastMessageText, loading, position]);
 
   const handleSend = () => {
     const t = input.trim();
@@ -219,7 +224,10 @@ export function DreamChatPanel({
 
   return (
     <div className={`dream-chat${messages.length > 80 ? ' dream-chat--dense' : ''}`}>
-      <div ref={scrollRef} className="dream-chat__scroll">
+      <div ref={scrollRef} className="dream-chat__scroll" onScroll={event => {
+        const scroller = event.currentTarget;
+        if (position) position.current = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 48 ? null : scroller.scrollTop;
+      }}>
         {endedMessage && (
           <div className="dream-chat__afterglow">
             <span className="dream-afterglow__dot" />
@@ -256,7 +264,7 @@ export function DreamChatPanel({
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 handleSend();
               }
@@ -268,16 +276,12 @@ export function DreamChatPanel({
           <button
             className="dream-chat__send-btn"
             onClick={handleSend}
-            disabled={inputDisabled}
+            disabled={inputDisabled || !input.trim()}
           >
             寄出
           </button>
         </div>
-        <div className="dream-chat__hints">
-          <span className="mono" style={{ fontSize: 9.5, color: 'var(--dt-ink-4)', letterSpacing: 1.2 }}>
-            ENTER 发送 · SHIFT+ENTER 换行
-          </span>
-        </div>
+
       </div>}
     </div>
   );

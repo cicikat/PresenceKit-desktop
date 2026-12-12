@@ -10,7 +10,7 @@
  * 所以气泡文本直接取最新一条她的消息，而不是硬套 presenter。
  * ============================================================ */
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useEffect } from 'react';
 import type { DreamMessage, DreamState } from '../../../shared/api/dream-types';
 import { useLive2DStage } from '../../../shared/live2d/useLive2DStage';
 import { backendMoodToFrontend } from '../../../shared/state/mood-mapping';
@@ -18,7 +18,7 @@ import type { Mood } from '../../../shared/state/store';
 import { VnBubble } from '../../../shared/vn/VnBubble';
 import { useI18n } from '../../../shared/i18n';
 
-export function DreamLive2DStage({ dreamState, backgroundUrl, messages, streamingActive, speakerName, inputDisabled, onSend }: {
+export function DreamLive2DStage({ dreamState, backgroundUrl, messages, streamingActive, speakerName, inputDisabled, onSend, input, setInput, onMissing }: {
   dreamState: DreamState | null;
   backgroundUrl: string | null;
   messages: DreamMessage[];
@@ -26,10 +26,13 @@ export function DreamLive2DStage({ dreamState, backgroundUrl, messages, streamin
   speakerName: string;
   inputDisabled: boolean;
   onSend: (text: string) => void;
+  input: string;
+  setInput: (text: string) => void;
+  onMissing: () => void;
 }) {
   const { t } = useI18n();
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [input, setInput] = useState('');
+
 
   const moodRef = useRef<Mood>(backendMoodToFrontend(''));
   const emotionLabel = dreamState?.emotion_label ?? null;
@@ -43,6 +46,8 @@ export function DreamLive2DStage({ dreamState, backgroundUrl, messages, streamin
     transparent: true,
   });
 
+  useEffect(() => { if (error) onMissing(); }, [error, onMissing]);
+  const latest = messages[messages.length - 1];
   const latestHer = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       if (messages[i].role === 'her') return messages[i];
@@ -73,21 +78,22 @@ export function DreamLive2DStage({ dreamState, backgroundUrl, messages, streamin
         padding: '0 22px 18px', pointerEvents: 'none',
       }}>
         <div style={{ width: '100%', maxWidth: 860, pointerEvents: 'auto' }}>
+          {latest?.role === 'system' && <p className="dream-stage-line" role="status">{latest.text}</p>}
           <VnBubble
             nameAlign="left"
             name={speakerName}
             text={bubbleText}
-            visible={!!bubbleText}
+            visible={!!bubbleText && latest?.role !== 'system'}
             streaming={streamingActive}
             canAdvance={false}
           />
         </div>
-        <div style={{ display: 'flex', gap: 8, width: '100%', maxWidth: 860, pointerEvents: 'auto' }}>
+        <div className="dream-portrait-input" style={{ display: 'flex', gap: 8, width: '100%', maxWidth: 860, pointerEvents: 'auto' }}>
           <input
             value={input}
             disabled={inputDisabled}
             onChange={e => setInput(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') handleSend(); }}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleSend(); }}
             placeholder={t('v5.dream.stage.inputPlaceholder')}
             style={{
               flex: 1, padding: '10px 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.25)',

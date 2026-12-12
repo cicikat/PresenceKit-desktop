@@ -39,7 +39,7 @@ export function useDreamChat(onExited: () => void) {
 
   const send = useCallback(async (text: string) => {
     const trimmed = normalizeDreamText(text.trim());
-    if (!trimmed) return;
+    if (!trimmed || loadingRef.current) return;
 
     setMessages(prev => appendCapped(prev, { id: newId(), role: 'user', text: trimmed }));
     setLoadingState(true);
@@ -71,7 +71,7 @@ export function useDreamChat(onExited: () => void) {
           const id: string = streamId;
           setMessages(prev => prev.filter(m => m.id !== id));
         }
-        setMessages(prev => [...prev, { id: newId(), role: 'system', text: `（${resp.error}）` }]);
+        setMessages(prev => [...prev, { id: newId(), role: 'system', text: '这句话没能送达。' }]);
       } else {
         if (resp.reply) {
           const finalMessage = mapCanonicalDreamMessage({
@@ -110,7 +110,7 @@ export function useDreamChat(onExited: () => void) {
       let errText: string;
       if (status === 409) errText = '（状态错误：当前不在梦境中）';
       else if (status === 503) errText = '（服务暂不可用）';
-      else errText = `（发送失败：${msg}）`;
+      else errText = '这句话没能送达。';
       setMessages(prev => [...prev, { id: newId(), role: 'system', text: errText }]);
     } finally {
       setLoadingState(false);

@@ -127,7 +127,7 @@ src/windows/chat/
 
 ```
 src/windows/dream/
-├── DreamWindow.tsx          状态机编排（loading → ready → entering → active → ended）
+├── DreamWindow.tsx          状态机编排（loading → ready → entering → active → closing/ended）
 ├── components/
 │   ├── DreamChatPanel.tsx   消息区 + 输入框（append-only；支持回放只读模式）
 │   ├── DreamSidebar.tsx     status / emotional_tension / scene_state / symbolic_anchors / dream flow 摘要
@@ -153,8 +153,8 @@ src/windows/dream/
 - 群梦的轮次输入锁以 `group_round_end` 为主；若 WS 重连或漏帧，连接恢复时立即 GET `/group/{id}/dream/state` 校准，且在后端整轮 90 秒上限加 30 秒缓冲后再次校准。仅 `round_status=idle|failed|timed_out` 才释放输入；显式空轮显示「（无人接话）」。现实群聊没有轮状态接口，使用相同 120 秒阈值做可见的超时恢复。
 - `/dream/chat` 返回 `exit_accepted` 或 `force_exited` 时，禁用输入框，刷新状态，进入 ended 阶段。
 - 409 / 503 做可见错误提示，不 crash。
-- WAKE 按钮 / ESC：调用 `/dream/exit`，然后关闭窗口并触发 `DreamAfterglowBanner`（位于 `components/DreamAfterglowBanner.tsx`）。
-- Dream Ribbon 顶部聊天图标是固定选中的装饰入口，以短分隔线与功能区隔开；动向 / 状态 / 潜意识 / 梦境回放打开左侧副栏，其中潜意识挂载只读 hidden state 面板；偏好 / 帮助打开居中 modal，交互层级与 Chat 的偏好 / 帮助窗口一致。
+- 入口 DreamBookCover 直接选可用单人玩法与剧本，群梦不展示单人玩法。返回扉页外不发醒来或触发余韵；Esc 优先收起最上层。
+- 入梦后可切换阅读或立绘，草稿和阅读位置由窗口托管。点场景展开动向、状态和潜意识，单人梦册也可从入口直接打开。挽留/收尾层独立于角色气泡，单人走带会话 ID 的 /dream/wake 和 /dream/resume，群梦沿用群梦退出；DREAM_CLOSING 不等于归档成功。
 - 梦境回放的归档列表留在 Dream Sidebar；选中场次后由 DreamWindow 将主聊天区切换为只读 DreamChatPanel，隐藏 WAKE、续留和输入，返回后恢复当前 Dream 内容。详情不进入 Dream WS、Reality Chat、StateEngine、TTS 或 pipeline；旧详情响应不会覆盖后续选择。
 - Dream 动向 Sidebar 的「梦境流动」区域读取 `/dream/state` 的 `flow_entries: {ts, kind, summary}[]`（后端规则驱动生成，零额外 LLM 调用，见 backend Brief 25 §2）；最多展示 5 条、最新在上，带 `formatAgo` 风格相对时间。旧后端未提供或本轮梦境刚开始（`flow_entries` 为空）时从当前 dream state 派生 3 条短文案兜底，不读取或展示 chat transcript。
 - Dream 状态 Sidebar 读取 `/dream/state` 的 Dream HUD v1.1 字段，以状态 pill 和 0-100 进度条展示；情绪 pill 按边界 / 亲密 / 执念方向做轻量视觉区分，未知标签保持原样显示。缺失数字显示 `—` 且条宽为 0。Dream 未激活时显示空态。`physiological_arousal` 默认隐藏，仅当 `/dream/settings` 返回 `display.physiological_arousal === true` 时展示。

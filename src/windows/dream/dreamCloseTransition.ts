@@ -6,7 +6,6 @@ export interface ObservedDreamStatus {
 }
 
 const CLOSED_STATUSES: ReadonlySet<DreamStatus> = new Set([
-  'DREAM_CLOSING',
   'REALITY_AFTERGLOW',
   'REALITY_CHAT',
 ]);
