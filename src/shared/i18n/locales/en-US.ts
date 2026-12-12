@@ -144,6 +144,7 @@ export const enUS: Record<MessageKey, string> = {
 "room.call.freeLook.enter": "Adjust view (free look)",
 "room.call.saveView": "Save current view",
 "room.call.hangup": "Hang up",
+"room.call.retryStage": "Model unavailable. Try again",
 "room.call.freeLook.hint": "Drag to orbit · wheel to zoom · right-drag to pan",
 "room.editor.title": "Edit mode",
 "room.editor.group.character": "Character",

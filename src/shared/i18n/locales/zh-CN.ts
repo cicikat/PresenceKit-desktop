@@ -140,6 +140,7 @@ export const zhCN = {
 "room.call.freeLook.enter": "调整视角（自由视角）",
 "room.call.saveView": "保存当前视角",
 "room.call.hangup": "挂断",
+"room.call.retryStage": "模型暂不可用，点击重试",
 "room.call.freeLook.hint": "拖拽旋转 · 滚轮缩放 · 右键平移",
 "room.editor.title": "编辑模式",
 "room.editor.group.character": "人物",
