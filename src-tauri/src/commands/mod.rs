@@ -7,6 +7,7 @@ pub mod assets;
 pub mod avatar;
 pub mod artifact_source;
 pub mod chat;
+pub mod chat_delivery;
 pub mod chat_settings;
 pub mod dream;
 pub mod group;
