@@ -33,7 +33,7 @@ export function useChatDraftState({ t, messages }: Context) {
   const [preparing, setPreparing] = useState(false);
   const preparingRef = useRef(false);
   const [replyTarget, setReplyTarget] = useState<ReplyQuote | null>(null);
-  const [artifactPreview, setArtifactPreview] = useState<TextPreview | null>(null);
+  const [artifactPreview, setArtifactPreview] = useState<(TextPreview & { artifact: ChatArtifactPayload }) | null>(null);
   const seq=useRef(0), role=getActiveCharacterInfo().id;
   useEffect(()=>{++seq.current;setArtifactPreview(null);return ()=>{++seq.current;};},[role]);
   const [artifactNotice, setArtifactNotice] = useState<string | null>(null);
@@ -49,13 +49,6 @@ export function useChatDraftState({ t, messages }: Context) {
       window.removeEventListener('keydown', onKey);
     };
   }, [ctxMenu]);
-
-  useEffect(() => {
-    if (!artifactPreview) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setArtifactPreview(null); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [artifactPreview]);
 
   const onBubbleContextMenu = useCallback((msg: ChatMsg, x: number, y: number) => {
     setCtxMenu({ msg, x, y, quote: replyFromBubble(msg, messages) });
@@ -92,7 +85,7 @@ export function useChatDraftState({ t, messages }: Context) {
       if (!textMode(kind)) return;
       const content = await readChatArtifactSource(item.id);
       if (n!==seq.current || owner!==getActiveCharacterInfo().id) return;
-      setArtifactPreview({filename:item.filename,kind,content,themeFontSize:loadChatAppearance().themeFontSize});
+      setArtifactPreview({artifact:item,filename:item.filename,kind,content,themeFontSize:loadChatAppearance().themeFontSize});
     } catch {
       if (n===seq.current && owner===getActiveCharacterInfo().id) setArtifactNotice(t('chat.artifacts.previewFailed'));
     }

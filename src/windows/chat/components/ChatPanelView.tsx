@@ -1,5 +1,6 @@
 import type {TextPreview} from '../../../shared/filePreview';
 import {FileDocument} from '../../../shared/chat/FileDocument';
+import {PreviewDialog} from '../../../shared/chat/PreviewDialog';
 import type { ChatInputState } from '../chatInputState';
 import { useMemo } from 'react';
 import type { ReplyQuote } from '../replyFocus';
@@ -77,8 +78,8 @@ interface Context {
   ttsEnabled: boolean;
   typing: boolean;
   wakeLoading: boolean;
-  artifactPreview: TextPreview | null;
-  setArtifactPreview: Dispatch<SetStateAction<TextPreview | null>>;
+  artifactPreview: (TextPreview & { artifact: ChatArtifactPayload }) | null;
+  setArtifactPreview: (value: null) => void;
   ctxMenu: { msg: ChatMsg; x: number; y: number; } | null;
   onReplyToMsg: (msg: ChatMsg) => void;
   setDeleteTurn: Dispatch<SetStateAction<string | undefined>>;
@@ -151,36 +152,13 @@ export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFont
       {/* MESSAGES */}
       {designRegion('chat.transcript', <ChatMessageList {...{ artifactNotice, avatars, chatOpacity, chatRequests, currentHue, engine, fontSizes, herDataUrl, historyRetryCountdown, historyStatus, init, isHud, isLoadingMore, loadMore, loadMoreError, loading, messages, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, youDataUrl, youVisible }} />)}
 
-      {artifactPreview && createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={artifactPreview.filename}
-          onClick={() => setArtifactPreview(null)}
-          style={{
-            position: 'fixed', inset: 0, zIndex: 80,
-            background: 'oklch(0.20 0.02 60 / 0.45)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: 24,
-          }}
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            style={{
-              width: 'min(92vw, 1100px)', height: 'min(86vh, 900px)',
-              background: 'var(--paper)', border: '1px solid var(--paper-edge)',
-              borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column',
-              boxShadow: '0 18px 48px oklch(0.30 0.04 60 / 0.28)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderBottom: '1px solid var(--paper-edge)' }}>
-              <span className="mono" style={{ flex: 1, fontSize: chatThemeFontSize(11), color: 'var(--ink-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artifactPreview.filename}</span>
-              <button type="button" onClick={() => setArtifactPreview(null)} style={{ background: 'transparent', border: '1px solid var(--paper-edge)', borderRadius: 'var(--radius-xs)', cursor: 'pointer', color: 'var(--ink-3)', padding: '2px 8px', fontSize: chatThemeFontSize(11) }}>{t('chat.artifacts.close')}</button>
-            </div>
-            <FileDocument key={artifactPreview.filename} {...artifactPreview} showSource/>
-          </div>
-        </div>,
-        rootRef.current?.closest('.main-window-frame__content') ?? document.body)}
+      {!hidden && artifactPreview && (
+        <PreviewDialog filename={artifactPreview.filename} onClose={() => setArtifactPreview(null)}
+          onDownload={() => void onDownloadArtifact(artifactPreview.artifact)}>
+          <FileDocument {...artifactPreview} />
+          {artifactNotice && <div className="file-preview-status" role="status">{artifactNotice}</div>}
+        </PreviewDialog>
+      )}
 
       {/* 气泡右键菜单：cc-tasks/36，全局单例，onMouseDown stopPropagation 避免点击项时被外部关闭逻辑抢先卸载 */}
       {ctxMenu && (

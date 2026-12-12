@@ -1,4 +1,5 @@
 import {fileKind,textMode} from '../../../shared/filePreview';
+import { PreviewDownload } from '../../../shared/chat/PreviewDialog';
 // Single-message bubble (extracted from ChatPanel.tsx, Phase 2).
 import { GeneratedImage } from './GeneratedImage';
 import { memo, useEffect, useRef } from 'react';
@@ -179,11 +180,12 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
               <div
                 key={item.id}
                 style={{
+                  position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
                   flexWrap: 'wrap',
                   gap: 10,
-                  padding: '8px 10px',
+                  padding: '8px 46px 8px 10px',
                   background: 'var(--paper)',
                   border: '1px solid var(--paper-edge)',
                   borderRadius: 'var(--radius-sm)',
@@ -199,7 +201,7 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
                   <button type="button" className="mono" onClick={() => onPreviewArtifact?.(item)} style={{ fontSize: chatThemeFontSize(10), padding: '3px 8px', borderRadius: 'var(--radius-xs)', cursor: 'pointer', background: 'transparent', border: '1px solid var(--paper-edge)', color: 'var(--ink-3)' }}>{t('chat.artifacts.preview')}</button>
                 )}
                 {!textMode(fileKind(item)) && fileKind(item)!=='image' && <span>{t('filePreview.download')}</span>}
-                <button type="button" className="mono" onClick={() => onDownloadArtifact?.(item)} style={{ fontSize: chatThemeFontSize(10), padding: '3px 8px', borderRadius: 'var(--radius-xs)', cursor: 'pointer', background: 'transparent', border: '1px solid var(--paper-edge)', color: 'var(--ink-3)' }}>{t('chat.artifacts.download')}</button>
+                <span style={{position:'absolute',top:4,right:5}}><PreviewDownload onClick={() => onDownloadArtifact?.(item)} /></span>
               </div>
             ))}
           </div>
@@ -239,4 +241,3 @@ export const Bubble = memo(function Bubble({ msg, currentHue, herDataUrl, youDat
 });
 
 // ── 主组件 ──────────────────────────────────────────────────────────────────
-
