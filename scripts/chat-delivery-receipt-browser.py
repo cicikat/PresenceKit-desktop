@@ -1,6 +1,8 @@
 """Headless Edge acceptance against an isolated 10E backend and production ChatPanel."""
 import argparse
 import json
+import time
+import uuid
 from urllib import error, request
 from urllib.parse import urlsplit
 
@@ -144,7 +146,11 @@ def main():
         page.wait_for_function("window.receiptCalls.length === 1", timeout=20000)
         assert page.evaluate("window.receiptCalls") == [{"isInTranscript": True, "accepted": True}]
         assert not page_errors, page_errors
-        print("PASS: production ChatPanel committed canonical text, then one real scoped receipt")
+        fresh_grant = fixture_fetch(dict(path="/v1/sessions", payload={"char_id": args.role}))
+        lookup = fixture_fetch(dict(path="/desktop/chat", session=fresh_grant["session_id"],
+            payload={"message": "你上次答应了我什么？"}, requestId=f"dc-{int(time.time() * 1000)}-{uuid.uuid4().hex}"))
+        assert expected in lookup["reply"] and "等待条件" in lookup["reply"], "receipt did not admit the promise"
+        print("PASS: accepted final row, one scoped receipt, and commitment visible from a new grant without quoting")
         browser.close()
 
 
