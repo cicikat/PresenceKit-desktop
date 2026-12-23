@@ -12,7 +12,6 @@ export interface ModelRoutingProfile {
 export interface ModelRoutingSettings {
   active_routing: string;
   profiles: ModelRoutingProfile[];
-  is_legacy_synth: boolean;
 }
 
 export interface SynthesizedVoice {
@@ -32,8 +31,9 @@ export function getModelRouting(): Promise<ModelRoutingSettings> {
   return invoke<ModelRoutingSettings>('get_model_routing');
 }
 
-export function setModelRouting(activeRouting: string): Promise<void> {
-  return invoke('set_model_routing', { activeRouting });
+export async function setModelRouting(activeRouting: string): Promise<ModelRoutingSettings> {
+  await invoke('set_model_routing', { activeRouting });
+  return getModelRouting();
 }
 
 export function getDesktopTtsEnabled(): Promise<boolean> {

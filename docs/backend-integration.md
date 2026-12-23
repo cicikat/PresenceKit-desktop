@@ -955,6 +955,8 @@ Dream entry 被后端一次性消费。
 
 ## P0–P2 设置接口（2026-07-13）
 
+常规设置可切换全局模型路由，保存后回读，重新聚焦或手动刷新可同步手机端的选择。角色卡单独绑定优先。
+
 新增 persona 接口：GET/PUT /settings/model-routing、GET/POST /settings/tts-desktop、POST /tts/synthesize；均经 Tauri command 调用。管理端另有 /model-presets/bootstrap 和 /settings/feature-flags。完整权限与降级边界以后端 feature-control 文档为准（见上文 Brief 242 节链接）；原 settings-control-audit.md 已随 2026-12-02 删除审计移出当前树。
 ## 本地文件 Agent IPC（device_file_agent）
 

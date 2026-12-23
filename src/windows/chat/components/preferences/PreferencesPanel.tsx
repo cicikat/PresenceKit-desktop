@@ -18,6 +18,7 @@ import { useI18n, type Language } from '../../../../shared/i18n';
 import { getUIPref, setUIPref } from '../../../../shared/uiPreferences';
 import { emitPetPrefs } from '../../../../shared/pet/bridge';
 import { Icon } from '../../../../shared/ui/UIKit';
+import { ModelRoutingSettings } from './ModelRoutingSettings';
 import { MinuteSelect, PrefRange, PrefRow, PrefSwitch, prefActionButtonStyle, prefSelectStyle } from './PrefAtoms';
 import { CHAT_PREFERENCE_TABS, type ChatPreferenceTab } from './preferencesInfoArchitecture';
 export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, chatHeaderVisible, onChatHeaderToggle, appearance, onAppearanceChange, activeLayout, layoutOptions, onLayoutChange, onCharacterAvatarChange, onCharacterSwitched, petMouseSettings, onPetMouseSettingsChange, petVisualStyle, onPetVisualStyleChange, model3dZoom, onModel3dZoomChange, live2dZoom, onLive2dZoomChange, presenceNagEnabled, onPresenceNagToggle, proactiveGapHours, onProactiveGapChange, petRoamEnabled, onPetRoamToggle, petRippleEnabled, onPetRippleToggle, onYandereOpen, onOtherAction }: any) {
@@ -149,6 +150,8 @@ export function PreferencesPanel({ open, onClose, themeMode, onThemeModeChange, 
                     <option value="en-US">{t('common.english')}</option>
                   </select>
                 </PrefRow>
+                <div style={{ height: 1, background: 'var(--paper-edge)' }} />
+                <ModelRoutingSettings />
                 <div style={{ height: 1, background: 'var(--paper-edge)' }} />
                 <ConnectionSettingsPage />
                 <div style={{ height: 1, background: 'var(--paper-edge)' }} />
