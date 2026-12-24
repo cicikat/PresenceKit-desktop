@@ -159,8 +159,8 @@ pub async fn dream_recall_access(
             "dream_id": dream_id, "char_id": char_id, "enabled": value, "preview": preview
         })),
     };
-    let response = authorized_request(&cfg, request).send().await.map_err(|e| e.to_string())?;
-    require_success(response).await?.json().await.map_err(|e| e.to_string())
+    let response = authorized_request(&cfg, request).send().await.map_err(|e| e.without_url().to_string())?;
+    require_success(response).await?.json().await.map_err(|e| e.without_url().to_string())
 }
 
 #[tauri::command]
@@ -172,8 +172,8 @@ pub async fn dream_cast_world(app: tauri::AppHandle, body: Option<serde_json::Va
         Some(value) => client.post(url).json(&value),
         None => client.get(url),
     };
-    let response = authorized_request(&cfg, request).send().await.map_err(|e| e.to_string())?;
-    require_success(response).await?.json().await.map_err(|e| e.to_string())
+    let response = authorized_request(&cfg, request).send().await.map_err(|e| e.without_url().to_string())?;
+    require_success(response).await?.json().await.map_err(|e| e.without_url().to_string())
 }
 
 #[tauri::command]
@@ -204,7 +204,7 @@ pub async fn dream_enter(
 pub async fn dream_scene_action(app: tauri::AppHandle, fork: bool, body: serde_json::Value) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
     let path = if fork { "/dream/enter" } else { "/dream/chat" };
-    let resp = authorized_request(&cfg, http_client()?.post(backend_url(&cfg, path)))
+    let resp = authorized_request(&cfg, llm_http_client()?.post(backend_url(&cfg, path)))
         .json(&body).send().await.map_err(|e| e.to_string())?;
     require_success(resp).await?.json().await.map_err(|e| e.to_string())
 }
