@@ -141,6 +141,29 @@ pub async fn dream_get_archive(
 }
 
 #[tauri::command]
+pub async fn dream_recall_access(
+    app: tauri::AppHandle,
+    dream_id: String,
+    char_id: String,
+    enabled: Option<bool>,
+    preview: Option<String>,
+) -> Result<serde_json::Value, String> {
+    validate_dream_archive_component(&dream_id, "dream_id")?;
+    validate_dream_archive_component(&char_id, "char_id")?;
+    let cfg = load_client_config(&app);
+    let url = backend_url(&cfg, "/dream/recall-access");
+    let client = http_client()?;
+    let request = match enabled {
+        None => client.get(url).query(&[("dream_id", dream_id), ("char_id", char_id)]),
+        Some(value) => client.post(url).json(&serde_json::json!({
+            "dream_id": dream_id, "char_id": char_id, "enabled": value, "preview": preview
+        })),
+    };
+    let response = authorized_request(&cfg, request).send().await.map_err(|e| e.to_string())?;
+    require_success(response).await?.json().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub async fn dream_enter(
     app: tauri::AppHandle,
     entry_reason: Option<String>,

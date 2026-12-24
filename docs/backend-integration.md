@@ -875,6 +875,8 @@ reply. Backend `/dream/exit` and duplicate `/dream/wake` responses expose
 
 ### HTTP：只读 Dream archive 回放
 
+DreamReplaySidebar 选中单场后，DreamRecallAccess 通过 dream_recall_access 单独预览、确认或撤销旧梦回忆。权限与降级见 PresenceKit 的 docs/contracts/three-repo/dream-recall-access.md。
+
 DreamWindow 的 Dream Sidebar 回放 tab 使用以下只读链路：
 
 ```text

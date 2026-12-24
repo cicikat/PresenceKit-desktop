@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { DreamRecallAccess } from './DreamRecallAccess';
 import { dreamListArchive } from '../../../shared/api/dream';
 import type { DreamArchiveMetadata } from '../../../shared/api/dream-types';
 import { useI18n } from '../../../shared/i18n';
@@ -183,8 +184,8 @@ export function DreamReplaySidebar({ selectedDreamId, onSelect, onClose }: Dream
         ) : items.map(item => {
           const selected = item.dream_id === selectedDreamId;
           return (
+            <div key={`${item.char_id}:${item.dream_id}`}>
             <button
-              key={`${item.char_id}:${item.dream_id}`}
               type="button"
               onClick={() => onSelect(item)}
               aria-current={selected ? 'true' : undefined}
@@ -203,6 +204,8 @@ export function DreamReplaySidebar({ selectedDreamId, onSelect, onClose }: Dream
                 {summaryText(item, t('dreamReplay.noSummary'), t('dreamReplay.legacyArchive'))}
               </div>
             </button>
+            {selected && !loading && item.dream_mode !== 'rpg' && <DreamRecallAccess item={item} />}
+            </div>
           );
         })}
 
