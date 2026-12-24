@@ -9,6 +9,7 @@ import type { PromptAssetOption } from "../../../shared/api/types";
 import { useI18n } from "../../../shared/i18n";
 import { SettingRow, SelectPref, DynamicSelectPref } from "./dreamPrefsShared";
 import { MirrorStateGroup, ScenarioStateGroup } from "./dreamStatusGroups";
+import { DreamResourceInspector } from "./DreamResourceInspector";
 import { JailbreakMultiPicker } from "./JailbreakMultiPicker";
 
 interface DreamWorldAssetsSectionProps {
@@ -97,6 +98,8 @@ export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
           )}
         </div>
       )}
+
+      {mode === "single" && <DreamResourceInspector />}
 
       {mode === "group" && (dreamState?.roster?.length ?? 0) > 0 && (
         <div className="dream-prefs__group">
