@@ -113,7 +113,7 @@ Rust 根据 manifest 和主窗计算 native bounds；公开 updateBounds 兼容�
   HTML 产物只经既有 preview 通道 + `sandbox=""` iframe 渲染，不进主文档。
 - 「一起做事」首页展示 `GET /capabilities/mcp` 的连接状态（`src/shared/api/capabilities.ts`），
   前端只保留展示白名单字段，不复刻任何 MCP 管理面。
-- VN 气泡与呈现器下沉 `src/shared/vn/`，Room 与 Dream 共用，窗口之间仍禁止直引。
+- Room 的 VN 呈现器在 `src/shared/vn/`。Dream 通过 `dreamReader.ts` 只投影本场对话，阅读位置与现实消息独立，窗口之间禁止直引。
 - Dream 全屏沉浸壳：左侧栏改为右侧默认收起抽屉，呈现模式（text / live2d / three / video）
   存 `uiPreferences` 的 `dream.presentationMode`；three / video 为诚实占位。
 - 上述端点统一经新增 Tauri command（`src-tauri/src/commands/studio.rs`）以

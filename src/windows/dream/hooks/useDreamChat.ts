@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useLayoutEffect } from 'react';
 import { dreamChat } from '../../../shared/api/dream';
 import type { DreamMessage } from '../../../shared/api/dream-types';
 import type { NarrativeSegment } from '../../../shared/api/types';
@@ -18,7 +18,7 @@ const appendCapped = <T,>(items: T[], item: T) => [...items, item].slice(-MAX_DR
 // apart from Stage/1v1 traffic on the same connection. Canonical
 // `channel_message`/`message_segments` are still NOT subscribed here — the
 // dream pipeline never pushes those over WS (backend invariant unchanged).
-export function useDreamChat(onExited: () => void) {
+export function useDreamChat(onExited: () => void, session = '') {
   const [messages, setMessages] = useState<DreamMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [streamingActive, setStreamingActive] = useState(false);
@@ -33,6 +33,24 @@ export function useDreamChat(onExited: () => void) {
     setLoading(v);
   }
 
+  const generation = useRef(0);
+  const disarm = useRef<(() => void) | null>(null);
+  const previous = useRef(session);
+  useLayoutEffect(() => {
+    if (previous.current && session && previous.current !== session) setMessages([]);
+    if (session) previous.current = session;
+    setLoadingState(false);
+    setStreamingActive(false);
+    return () => {
+      generation.current++;
+      disarm.current?.();
+      disarm.current = null;
+      if (streamTimer.current) clearTimeout(streamTimer.current);
+      streamTimer.current = null;
+      pendingStream.current = { text: '', id: null };
+    };
+  }, [session]);
+
   const addSystemMsg = useCallback((text: string) => {
     setMessages(prev => appendCapped(prev, { id: newId(), role: 'system', text }));
   }, []);
@@ -44,9 +62,11 @@ export function useDreamChat(onExited: () => void) {
     setMessages(prev => appendCapped(prev, { id: newId(), role: 'user', text: trimmed }));
     setLoadingState(true);
 
+    const request = generation.current;
     let streamId: string | null = null;
     let streamText = '';
     const disarmStream = armHttpPseudoStream(delta => {
+      if (request !== generation.current) return;
       streamText += delta;
       const normalized = normalizeDreamText(streamText);
       // Recompute segments from the full accumulated buffer each delta (cc-tasks/33 §A):
@@ -62,8 +82,14 @@ export function useDreamChat(onExited: () => void) {
       }, 40);
     });
 
+    disarm.current = disarmStream;
     try {
       const resp = await dreamChat(trimmed);
+      if (request !== generation.current) return;
+      if (session && resp.dream_id && session !== resp.dream_id) {
+        setMessages(prev => prev.filter(m => m.id !== streamId));
+        return;
+      }
       if (streamTimer.current) { clearTimeout(streamTimer.current); streamTimer.current = null; const batch = pendingStream.current; if (batch.id) setMessages(prev => prev.map(m => m.id === batch.id ? { ...m, text: batch.text, segments: parseIncremental(batch.text) } : m)); streamId = batch.id; }
       disarmStream();
       if (resp.error) {
@@ -99,6 +125,7 @@ export function useDreamChat(onExited: () => void) {
         }
       }
     } catch (e) {
+      if (request !== generation.current) return;
       disarmStream();
       if (streamId) {
         const id: string = streamId;
@@ -113,10 +140,16 @@ export function useDreamChat(onExited: () => void) {
       else errText = '这句话没能送达。';
       setMessages(prev => [...prev, { id: newId(), role: 'system', text: errText }]);
     } finally {
-      setLoadingState(false);
-      setStreamingActive(false);
+      disarmStream();
+      if (request === generation.current) {
+        if (streamTimer.current) clearTimeout(streamTimer.current);
+        streamTimer.current = null;
+        disarm.current = null;
+        setLoadingState(false);
+        setStreamingActive(false);
+      }
     }
-  }, []);
+  }, [session]);
 
   return { messages, loading, streamingActive, send, addSystemMsg };
 }

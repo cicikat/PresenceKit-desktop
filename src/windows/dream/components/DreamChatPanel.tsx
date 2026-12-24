@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, memo, type CSSProperties, type ReactNode } from 'react';
 import type { DreamMessage } from '../../../shared/api/dream-types';
 import type { NarrativeSegment } from '../../../shared/api/types';
+import { sendKey } from '../dreamReader';
 import { DreamSceneBlock } from './DreamSceneBlock';
 import { DreamGlowBubble } from './DreamGlowBubble';
 import { TypingDots } from '../../../shared/ui/TypingDots';
@@ -264,7 +265,7 @@ export function DreamChatPanel({
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (sendKey(e.nativeEvent)) {
                 e.preventDefault();
                 handleSend();
               }

@@ -817,6 +817,10 @@ scene scheduler over `TransformController`, and DPI-aware page/component edge
   complete Flow/Garden/Diary panels and now attaches all three Status child ids.
   原详见 `docs/brief-63-freeform-primitives.md`（已随 2026-12-02 删除审计移出当前树，git 历史可查）。
 
+## 梦境立绘阅读
+
+`DreamWindow` 共用同一份对话和草稿，`DreamLive2DStage` 按消息和分段推进，缺模型时保留背景与对白。`dreamReader.ts` 只定位本场消息，自动、回看与跳至最新均不发送。退出不等待阅读结束。
+
 ## RPG Dream 双栏
 
 `DreamWindow` 在后端状态的 `dream_mode === "rpg"` 时挂载 `RpgDreamPanel`。面板从 RPG state/transcript 恢复活动场景，将 `character` 与 `kp/shared` 分栏展示，并通过 lane 选择提交回合。RPG capability 不可用时，Dream 偏好中的 RPG 模式不会显示；普通 sandbox/scenario/mirror 路径保持原状。

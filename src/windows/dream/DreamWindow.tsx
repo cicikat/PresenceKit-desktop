@@ -18,6 +18,7 @@ import { DreamReplayTranscript } from "./components/DreamReplayTranscript";
 import { DreamTextStage } from "./components/DreamTextStage";
 import { DreamLive2DStage } from "./components/DreamLive2DStage";
 import { DreamBookCover } from "./components/DreamBookCover";
+import type { Bookmark } from "./dreamReader";
 import { type DreamPresentationMode } from "./dreamPresentation";
 import { isCurrentReplayRequest } from "./replaySelection";
 import { classifyHttpError } from "../../shared/api/httpError";
@@ -98,10 +99,7 @@ export function DreamWindow({
   const [exitPending, setExitPending] = useState(false);
   const queueExit = () => { exitQueued.current = true; setExitPending(true); };
   const [archiveFailed, setArchiveFailed] = useState(false);
-  const onMissing = useCallback(() => {
-    setPresentationMode('text');
-    setNotice(t('v5.dream.ui.noPortrait'));
-  }, [t]);
+  const bookmark = useRef<Bookmark | null>(null);
   const runOnce = async (perform: () => Promise<void>) => {
     if (operation.current) return;
     operation.current = true;
@@ -159,7 +157,13 @@ export function DreamWindow({
 
   const closeHandlerRef = useRef<() => void>(() => undefined);
   const handleExited = useCallback(() => closeHandlerRef.current(), []);
-  const singleChat = useDreamChat(handleExited);
+  const sessionId = groupMode ? groupId : dreamState?.dream_id;
+  const singleChat = useDreamChat(handleExited, sessionId ?? '');
+  useEffect(() => {
+    readingPosition.current = null;
+    bookmark.current = null;
+    setDraft('');
+  }, [sessionId]);
   const groupChat = useGroupDreamChat(groupMode ? groupId : null, !replayActive);
   const { messages, loading: chatLoading, streamingActive, send, addSystemMsg } = groupMode ? groupChat : singleChat;
   const onPendingWake = useCallback(
@@ -505,6 +509,8 @@ export function DreamWindow({
                   setSideTab('replay'); setSideOpen(true);
                 }}>{t('v5.dream.ui.book')}</button>}
                 <button type="button" aria-label={t('v5.dream.settings')} onClick={() => setOpenModal('prefs')}>⚙</button>
+                {active && !groupMode && <button type="button" disabled={busy}
+                  onClick={() => void runOnce(handleForceExit)}>{t('v5.dream.stage.exit')}</button>}
                 {active && retentionText === null && <button type="button" className="dream-bookbar__wake"
                   disabled={busy} onClick={() => void runOnce(handleWake)}>{t('v5.dream.wake')}</button>}
               </span>
@@ -567,7 +573,9 @@ export function DreamWindow({
           {!replayActive && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
               {presentationMode === 'live2d' && !isRpgDream ? (
-                <DreamLive2DStage input={draft} setInput={setDraft} onMissing={onMissing}
+                <DreamLive2DStage key={sessionId} input={draft} setInput={setDraft}
+                  bookmark={bookmark} paused={!!openModal || sideOpen || busy || retentionText !== null}
+                  roster={groupRoster}
                   dreamState={dreamState}
                   backgroundUrl={backgroundDataUrl}
                   messages={messages}

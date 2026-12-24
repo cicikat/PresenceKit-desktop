@@ -7,7 +7,8 @@ const fixture = `
  if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜末班车'}]};
  if(cmd==='dream_get_capabilities')return {supported_modes:['scenario','sandbox','mirror'],rpg:{available:false}};
  if(cmd==='dream_enter'){window.stageStatus='DREAM_ACTIVE';return {ok:true};}
- if(cmd==='dream_chat')return {reply:'雨水沿着车窗淌下来。你想坐靠窗的位置吗？'};
+ if(cmd==='dream_chat')return {reply:'雨水沿着车窗淌下来。你想坐靠窗的位置吗？',segments:[
+   {type:'env',text:'雨水沿着车窗淌下来。'},{type:'say',text:'你想坐靠窗的位置吗？'}]};
  if(cmd==='dream_wake'){
    if(window.stageStatus==='DREAM_CLOSING'){window.stageStatus='REALITY_CHAT';return {retained:false,closed_now:true,archive_ok:true};}
    if(window.stageStatus==='DREAM_EXIT_REQUESTED'){window.stageStatus='DREAM_CLOSING';throw new Error('HTTP 409');}
@@ -46,6 +47,17 @@ try {
  await page.locator('.dream-chat__send-btn').click();
  await page.getByText(/雨水沿着车窗/).first().waitFor();
  await page.locator('.dream-chat__textarea').fill('这句还没有发出去。');
+ await page.locator('.dream-bookbar__actions button').first().click();
+ await page.locator('.dream-portrait-input input').waitFor();
+ const turns=()=>page.evaluate(()=>window.calls.filter(x=>x.cmd==='dream_chat').length);
+ const before=await turns();
+ await page.getByText(/雨水沿着车窗/).waitFor();
+ await page.locator('.dream-reader__next').click();
+ if(!await page.locator('.dream-reader__page[data-role=her]').count()) await page.locator('.dream-reader__next').click();
+ await page.getByText(/你想坐靠窗/).waitFor();
+ await page.getByText('上一句',{exact:true}).click();
+ await page.getByText('最新',{exact:true}).click();
+ check(await turns()===before,'reader submitted a turn');
  await page.locator('.dream-bookbar__actions button').first().click();
  await page.locator('.dream-chat__textarea').waitFor();
  check(await page.locator('.dream-chat__textarea').inputValue()==='这句还没有发出去。','lost draft');
