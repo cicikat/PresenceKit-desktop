@@ -35,7 +35,7 @@ export function useDreamState(mode: 'single' | 'group' = 'single', groupId: stri
   };
   const entered = (ack: DreamEnterResponse) => {
     setDreamState(previous => previous && ack.dream_id ? {
-      ...previous, status: 'DREAM_ACTIVE', dream_id: ack.dream_id, dream_mode: ack.dream_mode,
+      ...previous, scene_card: ack.scene_card, status: 'DREAM_ACTIVE', dream_id: ack.dream_id, dream_mode: ack.dream_mode,
       active: true, dream_state: 'dreaming', blocks_chat: true,
     } : null);
   };

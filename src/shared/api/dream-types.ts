@@ -33,6 +33,7 @@ export interface DreamMirrorCoreState {
 }
 
 export interface DreamState {
+  scene_card?: import('./sceneCard').SceneCard;
   status: DreamStatus;
   active?: boolean;
   dream_id?: string;
@@ -100,6 +101,7 @@ export interface DreamState {
 }
 
 export interface DreamEnterResponse {
+  scene_card?: import('./sceneCard').SceneCard;
   ok: boolean;
   dream_id?: string;
   dream_mode?: DreamEntryMode;
@@ -121,6 +123,7 @@ export interface DreamEnterOptions {
 }
 
 export interface DreamChatResponse {
+  scene_card?: import('./sceneCard').SceneCard;
   reply: string;
   exit_accepted: boolean;
   force_exited: boolean;
@@ -266,6 +269,7 @@ export interface DreamArchiveListResponse {
 }
 
 export interface DreamArchiveMessage {
+  scene_view?: import('./sceneCard').SceneCard;
   role: 'user' | 'assistant';
   content: string;
   ts: number | null;
@@ -278,6 +282,7 @@ export interface DreamArchiveMessage {
 }
 
 export interface DreamArchiveDetailResponse {
+  branchable_turns?: number[];
   dream_id: string;
   char_id: string;
   metadata: DreamArchiveMetadata;

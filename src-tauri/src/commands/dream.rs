@@ -201,6 +201,15 @@ pub async fn dream_enter(
 }
 
 #[tauri::command]
+pub async fn dream_scene_action(app: tauri::AppHandle, fork: bool, body: serde_json::Value) -> Result<serde_json::Value, String> {
+    let cfg = load_client_config(&app);
+    let path = if fork { "/dream/enter" } else { "/dream/chat" };
+    let resp = authorized_request(&cfg, http_client()?.post(backend_url(&cfg, path)))
+        .json(&body).send().await.map_err(|e| e.to_string())?;
+    require_success(resp).await?.json().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub async fn dream_chat(app: tauri::AppHandle, message: String) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
     let client = llm_http_client()?;

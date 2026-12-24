@@ -1,4 +1,7 @@
 import { useState, useCallback, useRef, useLayoutEffect } from 'react';
+import { chooseScene, sceneCard, type SceneCard, type SceneAction } from '../../../shared/api/sceneCard';
+import { sceneMessages } from '../../../shared/i18n/sceneMessages';
+import { getLanguage } from '../../../shared/i18n';
 import { dreamChat } from '../../../shared/api/dream';
 import type { DreamMessage } from '../../../shared/api/dream-types';
 import type { NarrativeSegment } from '../../../shared/api/types';
@@ -19,6 +22,7 @@ const appendCapped = <T,>(items: T[], item: T) => [...items, item].slice(-MAX_DR
 // `channel_message`/`message_segments` are still NOT subscribed here — the
 // dream pipeline never pushes those over WS (backend invariant unchanged).
 export function useDreamChat(onExited: () => void, session = '') {
+  const [latestCard, setCard] = useState<SceneCard>();
   const [messages, setMessages] = useState<DreamMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [streamingActive, setStreamingActive] = useState(false);
@@ -39,6 +43,7 @@ export function useDreamChat(onExited: () => void, session = '') {
   useLayoutEffect(() => {
     if (previous.current && session && previous.current !== session) setMessages([]);
     if (session) previous.current = session;
+    setCard(undefined);
     setLoadingState(false);
     setStreamingActive(false);
     return () => {
@@ -55,11 +60,12 @@ export function useDreamChat(onExited: () => void, session = '') {
     setMessages(prev => appendCapped(prev, { id: newId(), role: 'system', text }));
   }, []);
 
-  const send = useCallback(async (text: string) => {
+  const send = useCallback(async (text: string, action?: SceneAction) => {
     const trimmed = normalizeDreamText(text.trim());
-    if (!trimmed || loadingRef.current) return;
+    if ((!trimmed && !action) || loadingRef.current || (action && action.dream_id !== session)) return;
 
-    setMessages(prev => appendCapped(prev, { id: newId(), role: 'user', text: trimmed }));
+    const userId = newId();
+    if (trimmed) setMessages(prev => appendCapped(prev, { id: userId, role: 'user', text: trimmed }));
     setLoadingState(true);
 
     const request = generation.current;
@@ -84,7 +90,7 @@ export function useDreamChat(onExited: () => void, session = '') {
 
     disarm.current = disarmStream;
     try {
-      const resp = await dreamChat(trimmed);
+      const resp = action ? await chooseScene(action) : await dreamChat(trimmed);
       if (request !== generation.current) return;
       if (session && resp.dream_id && session !== resp.dream_id) {
         setMessages(prev => prev.filter(m => m.id !== streamId));
@@ -92,6 +98,7 @@ export function useDreamChat(onExited: () => void, session = '') {
       }
       if (streamTimer.current) { clearTimeout(streamTimer.current); streamTimer.current = null; const batch = pendingStream.current; if (batch.id) setMessages(prev => prev.map(m => m.id === batch.id ? { ...m, text: batch.text, segments: parseIncremental(batch.text) } : m)); streamId = batch.id; }
       disarmStream();
+      setCard(sceneCard(resp.scene_card,session));
       if (resp.error) {
         if (streamId) {
           const id: string = streamId;
@@ -135,7 +142,12 @@ export function useDreamChat(onExited: () => void, session = '') {
       const m = msg.match(/\bHTTP (\d+)/);
       const status = m ? parseInt(m[1], 10) : null;
       let errText: string;
-      if (status === 409) errText = '（状态错误：当前不在梦境中）';
+      if (action) {
+        setMessages(prev => prev.filter(m => m.id !== userId));
+        setCard(undefined);
+      }
+      if (action && status === 409) errText = sceneMessages[getLanguage()].stale;
+      else if (status === 409) errText = '（状态错误：当前不在梦境中）';
       else if (status === 503) errText = '（服务暂不可用）';
       else errText = '这句话没能送达。';
       setMessages(prev => [...prev, { id: newId(), role: 'system', text: errText }]);
@@ -151,5 +163,5 @@ export function useDreamChat(onExited: () => void, session = '') {
     }
   }, [session]);
 
-  return { messages, loading, streamingActive, send, addSystemMsg };
+  return { messages, loading, streamingActive, send, addSystemMsg, latestCard };
 }

@@ -17,6 +17,8 @@ import { DreamHelpPanel } from "./components/DreamHelpPanel";
 import { DreamReplayTranscript } from "./components/DreamReplayTranscript";
 import { DreamTextStage } from "./components/DreamTextStage";
 import { DreamLive2DStage } from "./components/DreamLive2DStage";
+import { DreamSceneCard } from './components/DreamSceneCard';
+import { forkDream, sceneCard } from '../../shared/api/sceneCard';
 import { DreamBookCover } from "./components/DreamBookCover";
 import type { Bookmark } from "./dreamReader";
 import { type DreamPresentationMode } from "./dreamPresentation";
@@ -160,6 +162,9 @@ export function DreamWindow({
   const handleExited = useCallback(() => closeHandlerRef.current(), []);
   const sessionId = groupMode ? groupId : dreamState?.dream_id;
   const singleChat = useDreamChat(handleExited, sessionId ?? '');
+  const polledCard = sceneCard(dreamState?.scene_card, sessionId || undefined);
+  const currentCard = singleChat.latestCard && singleChat.latestCard.turn >= (polledCard?.turn ?? 0)
+    ? singleChat.latestCard : polledCard;
   useEffect(() => {
     readingPosition.current = null;
     bookmark.current = null;
@@ -540,6 +545,12 @@ export function DreamWindow({
             ) : replayDetail ? (
               <DreamReplayTranscript
                 detail={replayDetail}
+                onFork={phase === 'ready' && !groupMode ? turn => runOnce(async () => {
+                  const response = await forkDream(replayDetail.dream_id, replayDetail.char_id, turn);
+                  if (!response.ok || !response.dream_id) throw new Error('fork_failed');
+                  if (!alive.current) return;
+                  closeReplay(); setSideOpen(false); entered(response); setPhase("active");
+                }) : undefined}
                 herDataUrl={herAvatarDataUrl}
                 characterName={dreamCharacterName}
                 onExit={closeReplay}
@@ -574,6 +585,9 @@ export function DreamWindow({
 
           {!replayActive && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
+              {!groupMode && active && currentCard && (!currentCard.dream_id || currentCard.dream_id === sessionId) &&
+                <DreamSceneCard card={currentCard} disabled={inputDisabled || chatLoading || !!retentionText}
+                  fill={setDraft} act={(s,a) => void singleChat.send(s,a).finally(refreshState)} />}
               {presentationMode === 'live2d' && !isRpgDream ? (
                 <DreamLive2DStage key={sessionId} input={draft} setInput={setDraft}
                   bookmark={bookmark} paused={!!openModal || sideOpen || busy || retentionText !== null}

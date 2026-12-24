@@ -32,14 +32,17 @@ function RpgReplay({ messages }: { messages: DreamArchiveDetailResponse['message
   </div>;
 }
 
+import { DreamSceneCard, ForkMenu } from './DreamSceneCard';
+
 export interface DreamReplayTranscriptProps {
+  onFork?: (turn:number) => Promise<void>;
   detail: DreamArchiveDetailResponse;
   herDataUrl: string | null;
   characterName: string;
   onExit: () => void;
 }
 
-export function DreamReplayTranscript({ detail, herDataUrl, characterName, onExit }: DreamReplayTranscriptProps) {
+export function DreamReplayTranscript({ onFork, detail, herDataUrl, characterName, onExit }: DreamReplayTranscriptProps) {
   const { language, t } = useI18n();
   const [visibleCount, setVisibleCount] = useState(INITIAL_MESSAGE_LIMIT);
   const item = detail.metadata;
@@ -93,6 +96,8 @@ export function DreamReplayTranscript({ detail, herDataUrl, characterName, onExi
         </span>
       </div>
 
+      {detail.branchable_turns && <ForkMenu key={detail.dream_id} turns={detail.branchable_turns} fork={onFork} blocked={!onFork} />}
+      {detail.messages.slice(-1).map((message,i) => message.scene_view && <DreamSceneCard key={i} card={message.scene_view} />)}
       {detail.partial_read && (
         <div style={{ padding: '7px 24px', color: 'var(--dt-ink-3)', fontSize: 'calc(10px * var(--dream-theme-font-scale, 1))', borderBottom: '1px solid var(--dt-border-soft)', flexShrink: 0 }}>
           {t('dreamReplay.partialRead')}

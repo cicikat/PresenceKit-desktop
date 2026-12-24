@@ -54,6 +54,8 @@ function normalizeMetadata(value: unknown): DreamArchiveMetadata | null {
   };
 }
 
+import { sceneCard } from './sceneCard';
+
 export function normalizeDreamArchiveList(value: unknown): DreamArchiveListResponse {
   const raw = record(value);
   const items = Array.isArray(raw.items)
@@ -79,6 +81,8 @@ function normalizeMessage(value: unknown): DreamArchiveMessage | null {
   if (typeof raw.kind === 'string') message.kind = raw.kind;
   if (typeof raw.correlation_id === 'string') message.correlation_id = raw.correlation_id;
   if (raw.role === 'assistant') {
+    const view = sceneCard(raw.scene_view);
+    if (view) message.scene_view = view;
     const hasSegments = raw.segments !== undefined;
     const segments = hasSegments ? normalizeDreamSegments(raw.segments) : null;
     if (segments !== null) {
@@ -111,6 +115,9 @@ export function normalizeDreamArchiveDetail(value: unknown): DreamArchiveDetailR
     dream_id: dreamId,
     char_id: stringValue(raw.char_id, metadata.char_id),
     metadata,
+    ...(Array.isArray(raw.branchable_turns) && !raw.partial_read ? {
+      branchable_turns: raw.branchable_turns.filter((n): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0),
+    } : {}),
     messages,
     partial_read: raw.partial_read === true,
   };
