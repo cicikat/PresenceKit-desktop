@@ -13,6 +13,13 @@ afterEach(() => {
 });
 
 describe('insertLiveMessage', () => {
+  it('places a turn-only late reply before a newer question', () => {
+    const rows = insertLiveMessage<Msg>([
+      { id: 'first', role: 'user', turnId: 't1', text: 'one' },
+      { id: 'second', role: 'user', turnId: 't2', text: 'two' },
+    ], { id: 'reply', role: 'assistant', turnId: 't1', text: 'answer' });
+    expect(msgTexts(rows)).toEqual(['one', 'answer', 'two']);
+  });
   it('keeps multi-segment assistant parts contiguous when another turn arrives mid-drip', () => {
     let list: Msg[] = [
       { id: 'req-1', role: 'user', requestId: 'req-1', text: 'U1' },

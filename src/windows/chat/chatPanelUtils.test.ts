@@ -15,6 +15,13 @@ import {
 } from './chatPanelUtils';
 import type { PendingRealitySegments } from './chatPanelUtils';
 
+it('keeps the user clock separate from reply completion', () => {
+  const rows = entriesToMsgs('2026-12-06', [
+    { user: 'question', assistant: 'answer', user_ts: 100, ts: 180, time: '12:00' },
+  ], false);
+  expect(rows.map(row => row.time)).toEqual([100000, 180000]);
+});
+
 describe('truncateForPreview', () => {
   it('trims and keeps short text intact', () => {
     expect(truncateForPreview('  hello  ')).toBe('hello');

@@ -248,7 +248,7 @@ export function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallb
     }
     const userPart = historyUserPart(entry);
     if (userPart) {
-      msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'user', turnId: entry.turn_id, requestId: entry.request_id }), role: 'user', ...userPart, time: ts, turnId: entry.turn_id, userTurnId: entry.user_turn_id, requestId: entry.request_id, historyDate: dateStr, replyTo: historyReplyTo(entry) });
+      msgs.push({ id: stableHistoryId({ date: dateStr, entryIndex, role: 'user', turnId: entry.turn_id, requestId: entry.request_id }), role: 'user', ...userPart, time: typeof entry.user_ts === 'number' && entry.user_ts > 0 ? entry.user_ts * 1000 : ts, turnId: entry.turn_id, userTurnId: entry.user_turn_id, requestId: entry.request_id, historyDate: dateStr, replyTo: historyReplyTo(entry) });
     }
     if (activity) return; // Structured and legacy tool rows never render raw result text.
     historyAssistantParts(entry).forEach(({ text, artifacts }, partIndex) => {

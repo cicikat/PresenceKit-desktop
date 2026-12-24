@@ -58,6 +58,14 @@ export function insertLiveMessage<T extends OrderableMessage>(
     }
   }
 
+  // A replay or a delayed segment may only carry the canonical turn.
+  if (message.turnId) {
+    for (let i = previous.length - 1; i >= 0; i--) {
+      const item = previous[i];
+      if (item.turnId !== message.turnId || (options.isToolChain && item.role === 'assistant')) continue;
+      return [...previous.slice(0, i + 1), message, ...previous.slice(i + 1)];
+    }
+  }
   return [...previous, message];
 }
 

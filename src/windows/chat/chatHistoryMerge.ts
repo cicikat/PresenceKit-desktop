@@ -179,8 +179,7 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
   }
 
   // Insert `item` right after the last already-placed message that preceded
-  // it in `previous`; appends only when no predecessor is placed (i.e. it is
-  // genuinely the newest content). When a predecessor was absorbed into a
+  // it in `previous`. When a predecessor was absorbed into a
   // history entry, `placedAlias` preserves its causal anchor in `result`.
   const placed = new Set<string>(result.map(item => item.id));
   const placedAlias = new Map<string, string>();
@@ -192,6 +191,21 @@ export function mergeHistoryMessages<T extends MergeableMessage>(input: HistoryM
       if (!placed.has(predecessorId)) continue;
       const at = result.findIndex(entry => entry.id === predecessorId);
       if (at >= 0) { insertAt = at + 1; break; }
+    }
+    // The first visible pending turn can lose its predecessor on a page
+    // refresh. Preserve its successor, including a newly adopted history id.
+    if (insertAt < 0 || result[insertAt - 1]?.role === 'no_more' || result[insertAt - 1]?.role === 'divider') {
+      insertAt = -1;
+      for (let i = previousIndex + 1; i < previous.length; i++) {
+        const id = placedAlias.get(previous[i].id) ?? previous[i].id;
+        if (!placed.has(id)) continue;
+        insertAt = result.findIndex(entry => entry.id === id);
+        if (insertAt >= 0) break;
+      }
+      const time = item.time;
+      if (insertAt < 0 && item.role === 'user' && time && time > 0) {
+        insertAt = result.findIndex(entry => entry.role === 'user' && (entry.time ?? 0) > time);
+      }
     }
     if (insertAt < 0) result.push(item);
     else result.splice(insertAt, 0, item);

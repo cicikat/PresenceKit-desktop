@@ -35,6 +35,18 @@ describe('stableHistoryId', () => {
 });
 
 describe('mergeHistoryMessages', () => {
+  it('keeps the first interrupted turn before an adopted successor', () => {
+    const old = user('old', { delivery: 'unknown' });
+    const history = [user('saved', { requestId: 'next' }), asst('reply')];
+    const previous = [old, user('next', { delivery: 'processing' })];
+    expect(ids(mergeHistoryMessages({ previous, history }))).toEqual(['old', 'saved', 'reply']);
+  });
+
+  it('uses original user times when no neighbors survive', () => {
+    const previous = [user('old', { delivery: 'unknown', time: 2000 })];
+    const history = [user('before'), user('after', { time: 3000 })];
+    expect(ids(mergeHistoryMessages({ previous, history }))).toEqual(['before', 'old', 'after']);
+  });
   it('keeps a sending user bubble at the tail with its delivery state during a background refresh', () => {
     const history = [user('hist:2026-12-03:turn:t-1:user:0', { turnId: 't-1', historyDate: '2026-12-03' }),
       asst('hist:2026-12-03:turn:t-1:assistant:0', { turnId: 't-1', historyDate: '2026-12-03' })];
