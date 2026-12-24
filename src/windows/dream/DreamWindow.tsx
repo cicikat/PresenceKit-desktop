@@ -163,7 +163,7 @@ export function DreamWindow({
   const sessionId = groupMode ? groupId : dreamState?.dream_id;
   const singleChat = useDreamChat(handleExited, sessionId ?? '');
   const polledCard = sceneCard(dreamState?.scene_card, sessionId || undefined);
-  const currentCard = singleChat.latestCard && singleChat.latestCard.turn >= (polledCard?.turn ?? 0)
+  const currentCard = singleChat.latestCard && (singleChat.latestCard.turn > (polledCard?.turn ?? -1) || (singleChat.latestCard.turn === polledCard?.turn && Number(singleChat.latestCard.token?.split('.')[0]) >= Number(polledCard.token?.split('.')[0])))
     ? singleChat.latestCard : polledCard;
   useEffect(() => {
     readingPosition.current = null;
@@ -586,7 +586,7 @@ export function DreamWindow({
           {!replayActive && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
               {!groupMode && active && currentCard && (!currentCard.dream_id || currentCard.dream_id === sessionId) &&
-                <DreamSceneCard card={currentCard} disabled={inputDisabled || chatLoading || !!retentionText}
+                <DreamSceneCard key={sessionId} messages={singleChat.messages} session={sessionId ?? ''} card={currentCard} disabled={inputDisabled || chatLoading || !!retentionText}
                   fill={setDraft} act={(s,a) => void singleChat.send(s,a).finally(refreshState)} />}
               {presentationMode === 'live2d' && !isRpgDream ? (
                 <DreamLive2DStage key={sessionId} input={draft} setInput={setDraft}

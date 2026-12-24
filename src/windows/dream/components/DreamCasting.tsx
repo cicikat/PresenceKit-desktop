@@ -8,8 +8,9 @@ import { bindings, fragments, castPlan, roles, type Draft } from '../castPlan';
 export function DreamCasting({ reports }: { reports: ResourceReport[] }) {
   const m = castMessages[useI18n().language];
   const [rows, setRows] = useState(() => fragments(reports));
-  const [label, setLabel] = useState('');
-  const [interactive, setInteractive] = useState(false);
+  const example = reports.length === 1 && reports[0].name === 'station-example.json';
+  const [label, setLabel] = useState(example ? '雨夜车站' : '');
+  const [interactive, setInteractive] = useState(example);
   const [preview, setPreview] = useState<CastPreview>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
