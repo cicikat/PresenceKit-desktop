@@ -48,11 +48,12 @@ export const dreamRpgTranscript = async (before?: string | null, limit = 50, dre
 export const dreamRpgTurn = (body: Record<string, unknown>) => invokeGated<RpgTurnResponse>('dream_rpg_turn', body);
 export const dreamRpgCorrection = (body: Record<string, unknown>) => invokeGated<RpgTurnResponse>('dream_rpg_correction', body);
 
-export async function dreamEnter(options: DreamEnterOptions = {}): Promise<DreamEnterResponse> {
+export async function dreamEnter(options: DreamEnterOptions & { cast?: import('./worldCast').CastChoice } = {}): Promise<DreamEnterResponse> {
   return invokeGated<DreamEnterResponse>('dream_enter', {
     entryReason: options.entry_reason ?? null,
     dreamMode: options.dream_mode ?? 'sandbox',
     scriptId: options.script_id ?? null,
+    ...(options.cast ? {cast: options.cast} : {}),
   });
 }
 

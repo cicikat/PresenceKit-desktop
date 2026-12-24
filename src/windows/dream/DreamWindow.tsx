@@ -70,6 +70,7 @@ export function DreamWindow({
   const [entryMode, setEntryMode] = useState<DreamEntryMode>(() =>
     getUIPref<DreamEntryMode>("dream.entryMode", "sandbox"),
   );
+  const [cast, setCast] = useState<import('../../shared/api/worldCast').CastChoice>();
   const [scenarioScriptId, setScenarioScriptId] = useState(() => getUIPref("dream.scenarioScriptId", "prison_demo"));
   const [appearance, setAppearance] = useState<DreamAppearance>(() => loadDreamAppearance());
   const [backgrounds, setBackgrounds] = useState(() => avatarStore.get().dreamBackgrounds);
@@ -255,6 +256,7 @@ export function DreamWindow({
         ? await dreamGroupEnter(groupId!)
         : await dreamEnter({
             dream_mode: entryMode,
+            cast: entryMode === "sandbox" ? cast : undefined,
             script_id: entryMode === "scenario" || entryMode === "rpg" ? scriptId : undefined,
           });
       if (!alive.current) return;
@@ -558,7 +560,7 @@ export function DreamWindow({
           )}
 
           {!replayActive && phase === 'ready' && (
-            <DreamBookCover name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
+            <DreamBookCover cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
               error={phaseError} onMode={setMode} onScript={setScript} onEnter={() => void runOnce(handleEnter)} />
           )}
 

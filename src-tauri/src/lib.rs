@@ -255,6 +255,7 @@ pub fn run() {
             commands::dream::dream_list_archive,
             commands::dream::dream_get_archive,
             commands::dream::dream_recall_access,
+            commands::dream::dream_cast_world,
             commands::dream::dream_enter,
             commands::dream::dream_chat,
             commands::dream::dream_exit,

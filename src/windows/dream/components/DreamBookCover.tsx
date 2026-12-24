@@ -3,7 +3,12 @@ import { dreamGetCapabilities, dreamListScenarios } from '../../../shared/api/dr
 import type { DreamEntryMode, DreamScenarioOption } from '../../../shared/api/dream-types';
 import { useI18n } from '../../../shared/i18n';
 
+import { CastMenu } from './DreamCasting';
+import type { CastChoice } from '../../../shared/api/worldCast';
+
 interface CoverProps {
+  cast?: CastChoice;
+  onCast: (choice?: CastChoice) => void;
   name: string;
   group: boolean;
   mode: DreamEntryMode;
@@ -14,7 +19,7 @@ interface CoverProps {
   onEnter: () => void;
 }
 
-export function DreamBookCover({ name, group, mode, script, error, onMode, onScript, onEnter }: CoverProps) {
+export function DreamBookCover({ cast, onCast, name, group, mode, script, error, onMode, onScript, onEnter }: CoverProps) {
   const { t } = useI18n();
   const [rpg, setRpg] = useState<boolean | null>(null);
   const [stories, setStories] = useState<DreamScenarioOption[] | null>(null);
@@ -61,6 +66,7 @@ export function DreamBookCover({ name, group, mode, script, error, onMode, onScr
             {stories?.map(story => <option key={story.id} value={story.id}>{story.title}</option>)}
           </select>)}
       </div>}
+      {!group && mode === 'sandbox' && <CastMenu choice={cast} change={onCast} name={name} />}
       {error && <div role="alert">{error}</div>}
       <button className="dream-cover__enter" type="button" disabled={unavailable} onClick={onEnter}>{t('v5.dream.ui.enter')}</button>
     </div>

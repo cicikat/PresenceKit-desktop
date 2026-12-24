@@ -164,11 +164,25 @@ pub async fn dream_recall_access(
 }
 
 #[tauri::command]
+pub async fn dream_cast_world(app: tauri::AppHandle, body: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+    let cfg = load_client_config(&app);
+    let client = http_client()?;
+    let url = backend_url(&cfg, "/dream/world-casts");
+    let request = match body {
+        Some(value) => client.post(url).json(&value),
+        None => client.get(url),
+    };
+    let response = authorized_request(&cfg, request).send().await.map_err(|e| e.to_string())?;
+    require_success(response).await?.json().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub async fn dream_enter(
     app: tauri::AppHandle,
     entry_reason: Option<String>,
     dream_mode: Option<String>,
     script_id: Option<String>,
+    cast: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
     let client = llm_http_client()?;
@@ -176,6 +190,7 @@ pub async fn dream_enter(
     if let Some(v) = entry_reason { body.insert("entry_reason".into(), v.into()); }
     if let Some(v) = dream_mode { body.insert("dream_mode".into(), v.into()); }
     if let Some(v) = script_id { body.insert("script_id".into(), v.into()); }
+    if let Some(v) = cast { body.insert("cast".into(), v); }
     let resp = authorized_request(&cfg, client.post(backend_url(&cfg, "/dream/enter")))
         .json(&serde_json::Value::Object(body))
         .send()

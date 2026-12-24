@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../shared/i18n";
+import { DreamCasting } from './DreamCasting';
 import { worldMessages } from "../../../shared/i18n/worldMessages";
 import { inspectResources, type ResourceReport } from "../resourceInspector";
 
@@ -39,6 +40,7 @@ export function DreamResourceInspector() {
       </label>)}
       {(busy || reports.length > 0) && <button className="dream-prefs__toggle" onClick={clear}>{busy ? msg.cancel : msg.clear}</button>}
     </div>
+    {!!reports.length && <DreamCasting reports={reports} />}
     {["ready", "convert", "host", "unknown"].map(group => {
       const items = reports.filter(r => r.group === group);
       return items.length ? <div key={group} style={{ fontSize: 12, lineHeight: 1.7, minWidth: 0 }}>
