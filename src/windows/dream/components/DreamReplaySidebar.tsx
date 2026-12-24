@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { DreamRecallAccess } from './DreamRecallAccess';
 import { dreamListArchive } from '../../../shared/api/dream';
 import type { DreamArchiveMetadata } from '../../../shared/api/dream-types';
 import { useI18n } from '../../../shared/i18n';
@@ -204,7 +203,6 @@ export function DreamReplaySidebar({ selectedDreamId, onSelect, onClose }: Dream
                 {summaryText(item, t('dreamReplay.noSummary'), t('dreamReplay.legacyArchive'))}
               </div>
             </button>
-            {selected && !loading && item.dream_mode !== 'rpg' && <DreamRecallAccess item={item} />}
             </div>
           );
         })}

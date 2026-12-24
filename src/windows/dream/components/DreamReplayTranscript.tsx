@@ -1,3 +1,4 @@
+import { DreamRecallAccess } from './DreamRecallAccess';
 import { useEffect, useState } from 'react';
 import type { DreamArchiveDetailResponse } from '../../../shared/api/dream-types';
 import { useI18n } from '../../../shared/i18n';
@@ -96,6 +97,7 @@ export function DreamReplayTranscript({ onFork, detail, herDataUrl, characterNam
         </span>
       </div>
 
+      {item.dream_mode !== 'rpg' && <DreamRecallAccess key={detail.dream_id} item={item} />}
       {detail.branchable_turns && <ForkMenu key={detail.dream_id} turns={detail.branchable_turns} fork={onFork} blocked={!onFork} />}
       {detail.messages.slice(-1).map((message,i) => message.scene_view && <DreamSceneCard key={i} card={message.scene_view} />)}
       {detail.partial_read && (
