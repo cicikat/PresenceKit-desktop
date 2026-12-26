@@ -41,6 +41,18 @@ async function withDreamSettingsTimeout<T>(request: Promise<T>): Promise<T> {
 
 export async function dreamGetState(): Promise<DreamState> {
   const state = await invokeGated<DreamState>('dream_get_state');
+  const party = state?.rpg_party;
+  if (party) {
+    const cards = [party.player, party.character];
+    if (party.version !== 1 || !cards.every(c => c && typeof c.job === 'string' && typeof c.trait === 'string'
+      && Array.isArray(c.statuses) && c.statuses.every(s => typeof s === 'string')
+      && [c.hp, c.sanity, c.attributes?.body, c.attributes?.mind, c.attributes?.agility,
+        c.skills?.observe, c.skills?.persuade, c.skills?.fight].every(Number.isInteger))) {
+      delete state.rpg_party;
+    } else {
+      delete party.character.background;
+    }
+  }
   if (state?.galleries) state.galleries = galleries(state.galleries);
   if (state?.scenario?.graph) state.scenario = { ...state.scenario, graph: storyGraph(state.scenario.graph) };
   return state;
@@ -57,6 +69,10 @@ export const dreamRpgTurn = (body: Record<string, unknown>) => invokeGated<RpgTu
 export const dreamRpgCorrection = (body: Record<string, unknown>) => invokeGated<RpgTurnResponse>('dream_rpg_correction', { body });
 
 export async function dreamEnter(options: DreamEnterOptions & { cast?: import('./worldCast').CastChoice } = {}): Promise<DreamEnterResponse> {
+  if (options.dream_mode === 'rpg' && options.script_id && options.rpg_party) {
+    return invokeGated<DreamEnterResponse>('dream_scene_action', { fork: true,
+      body: { dream_mode: 'rpg', script_id: options.script_id, rpg_party: options.rpg_party } });
+  }
   if (options.dream_mode === 'scenario' && options.script_id && options.scenario_graph_version === 1) {
     return invokeGated<DreamEnterResponse>('dream_scene_action', { fork: true,
       body: { dream_mode: 'scenario', script_id: options.script_id, scenario_graph_version: 1 } });
@@ -201,11 +217,13 @@ export async function dreamListScenarios(): Promise<DreamScenarioOption[]> {
     : [];
   return list.flatMap(item => {
     if (!item || typeof item !== 'object') return [];
-    const value = item as { id?: unknown; title?: unknown; graph_version?: unknown; source?: unknown };
+    const value = item as { id?: unknown; title?: unknown; graph_version?: unknown; rpg_points?: unknown; source?: unknown };
     if (typeof value.id !== 'string' || !value.id ||
       (value.graph_version !== undefined && value.graph_version !== 1)) return [];
     return [{
       id: value.id,
+      ...(typeof value.rpg_points === 'number' && Number.isInteger(value.rpg_points)
+        && value.rpg_points >= 6 && value.rpg_points <= 12 ? { rpg_points: value.rpg_points } : {}),
       ...(value.graph_version === 1 ? { graph_version: 1 as const } : {}),
       title: typeof value.title === 'string' && value.title ? value.title : value.id,
       source: typeof value.source === 'string' ? value.source : 'user',
