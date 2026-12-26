@@ -23,6 +23,7 @@ import { PartyRoster, partyReady } from './components/DreamParty';
 import type { RpgParty } from '../../shared/api/dream-types';
 import { StoryProgress } from './components/DreamGallery';
 import { forkDream, sceneCard } from '../../shared/api/sceneCard';
+import { validImprovId } from "../../shared/api/rpgImprov";
 import { DreamBookCover } from "./components/DreamBookCover";
 import type { Bookmark } from "./dreamReader";
 import { type DreamPresentationMode } from "./dreamPresentation";
@@ -257,15 +258,16 @@ export function DreamWindow({
     }
   }, [dreamState]);
 
-  const handleEnter = async (party?: RpgParty) => {
+  const handleEnter = async (party?: RpgParty, improvId?: string) => {
     if (groupMode && !groupId) return;
     if (!groupMode && entryMode === "sandbox" && cast && getActiveCharacterInfo().id !== castCharacter) return;
-    const scriptId = scenarioScriptId.trim();
+    if (improvId !== undefined && (groupMode || entryMode !== 'rpg' || !catalog.rpg || !validImprovId(improvId))) return;
+    const scriptId = improvId ?? scenarioScriptId.trim();
     const module = !groupMode && entryMode === "rpg" ? catalog.stories?.find(s => s.id === scriptId) : undefined;
-    const points = module?.rpg_points;
+    const points = improvId ? 9 : module?.rpg_points;
     if (module?.rpg_rules === 'unsupported' || (module?.rpg_rules && points === undefined)) return;
     if (points !== undefined && (!party || !partyReady(party, points) || getActiveCharacterInfo().id !== castCharacter)) return;
-    if (!groupMode && (entryMode === "scenario" || entryMode === "rpg") &&
+    if (!improvId && !groupMode && (entryMode === "scenario" || entryMode === "rpg") &&
         (!catalog.stories?.some(s => s.id === scriptId) || (entryMode === "rpg" && !catalog.rpg))) {
       setPhaseError("请重新选择可用的模式与剧本。");
       return;
@@ -595,7 +597,7 @@ export function DreamWindow({
 
           {!replayActive && phase === 'ready' && (
             <DreamBookCover key={castCharacter} gallery={dreamState?.galleries?.[scenarioScriptId]} catalog={catalog} cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
-              error={phaseError} onMode={setMode} onScript={setScript} onEnter={party => void runOnce(() => handleEnter(party))} />
+              error={phaseError} onMode={setMode} onScript={setScript} onEnter={(party, id) => void runOnce(() => handleEnter(party, id))} />
           )}
 
           {!replayActive && phase === 'entering' && (

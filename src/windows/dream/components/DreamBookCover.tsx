@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { DreamImprov } from './DreamImprov';
+import { improvMessages } from '../../../shared/i18n/improvMessages';
 import { PartyWizard, RuleNote } from './DreamParty';
 import { EndingShelf } from './DreamGallery';
 import type { Gallery } from '../../../shared/api/dreamGallery';
@@ -20,11 +23,12 @@ interface CoverProps {
   error: string | null;
   onMode: (next: DreamEntryMode) => void;
   onScript: (next: string) => void;
-  onEnter: (party?: RpgParty) => void;
+  onEnter: (party?: RpgParty, improvId?: string) => void;
 }
 
 export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mode, script, error, onMode, onScript, onEnter }: CoverProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const [improv, setImprov] = useState(false);
   const { rpg, stories } = catalog;
   const chooseStory = !group && (mode === 'scenario' || mode === 'rpg');
   const unavailable = chooseStory && ((mode === 'rpg' && (!rpg || stories?.some(s => s.id === script && s.graph_version === 1))) || !stories?.some(s => s.id === script));
@@ -36,6 +40,8 @@ export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mo
     <div className="dream-cover__page">
       <div className="dream-cover__moon" aria-hidden="true" />
       <h1>{group ? t('v5.dream.ui.group') : <>{t('v5.dream.ui.entry')} <em>{name}</em></>}</h1>
+      {!group && rpg && mode === 'rpg' && improv ?
+        <DreamImprov name={name} enter={onEnter} back={() => setImprov(false)}/> : <>
       {!group && <div className="dream-cover__choices">
         <select aria-label={t('v5.dream.ui.choose')} value={mode === 'rpg' && !rpg ? '' : mode}
           onChange={e => onMode(e.target.value as DreamEntryMode)}>
@@ -51,10 +57,13 @@ export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mo
       {!group && mode === 'scenario' && stories?.some(s => s.id === script && s.graph_version === 1) &&
         gallery && <EndingShelf key={script} gallery={gallery} />}
       {error && <div role="alert">{error}</div>}
+      {!group && rpg && mode === 'rpg' &&
+        <button type="button" onClick={() => setImprov(true)}>{improvMessages[language].open}</button>}
       {blocked && <RuleNote rules="unsupported"/>}
       {!blocked && points !== undefined ?
         <PartyWizard key={JSON.stringify([script, points, rules])} points={points} rules={rules} name={name} onEnter={onEnter}/> :
         <button className="dream-cover__enter" type="button" disabled={unavailable || blocked} onClick={() => onEnter()}>{t('v5.dream.ui.enter')}</button>}
+      </>}
     </div>
   </div>;
 }
