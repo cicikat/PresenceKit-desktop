@@ -24,6 +24,8 @@ import type { RpgParty } from '../../shared/api/dream-types';
 import { StoryProgress } from './components/DreamGallery';
 import { forkDream, sceneCard } from '../../shared/api/sceneCard';
 import { validImprovId } from "../../shared/api/rpgImprov";
+import { DreamNovel } from './components/DreamNovel';
+import { useSceneAssets } from './components/SceneAssets';
 import { DreamHome } from './components/DreamHome';
 import { dreamHomeMessages } from '../../shared/i18n/dreamHomeMessages';
 import { DreamBookCover } from "./components/DreamBookCover";
@@ -116,7 +118,7 @@ function CharacterDreamWindow({
   const replayActive = replayViewActive;
   const [presentationMode, setPresentationMode] = useState<DreamPresentationMode>(() => {
     const saved = getUIPref<unknown>('dream.presentationMode', 'text');
-    return saved === 'live2d' ? saved : 'text';
+    return saved === 'live2d' || saved === 'novel' ? saved : 'text';
   });
 
   const [draft, setDraft] = useState('');
@@ -503,7 +505,8 @@ function CharacterDreamWindow({
     setPhaseError(null); setEntryMode(next); setUIPref('dream.entryMode', next);
   };
   const setScript = (id: string) => { setScenarioScriptId(id); setUIPref('dream.scenarioScriptId', id); };
-  const backgroundDataUrl = backgrounds[tone].dataUrl;
+  const assets = useSceneAssets(castCharacter, !active || groupMode || isRpgDream ? null : dreamState);
+  const backgroundDataUrl = active && !replayActive && !showHome && assets.background || backgrounds[tone].dataUrl;
   const herAvatarDataUrl = characterAvatarDataUrl ?? defaultHerAvatarDataUrl;
 
   return (
@@ -555,6 +558,10 @@ function CharacterDreamWindow({
               <span className="dream-bookbar__actions">
                 {active && !showHome && !isRpgDream && <button type="button" onClick={() => switchPresentationMode(presentationMode === 'live2d' ? 'text' : 'live2d')}>
                   {presentationMode === 'live2d' ? t('v5.dream.ui.read') : t('v5.dream.ui.live')}
+                </button>}
+                {active && !showHome && !isRpgDream && <button type="button"
+                  onClick={() => switchPresentationMode(presentationMode === 'novel' ? 'text' : 'novel')}>
+                  {presentationMode === 'novel' ? t('v5.dream.ui.read') : home.novel}
                 </button>}
                 {active && !groupMode && sessionId && !showHome && retentionText === null &&
                   <button type="button" disabled={busy} onClick={()=>setHomeSession(sessionId)}>{home.home}</button>}
@@ -643,10 +650,15 @@ function CharacterDreamWindow({
                 <StoryProgress key={sessionId} graph={dreamState.scenario.graph} session={sessionId ?? ''}
                   refresh={refreshState} disabled={inputDisabled || chatLoading || !!retentionText} />}
               {!groupMode && active && currentCard && (!currentCard.dream_id || currentCard.dream_id === sessionId) &&
-                <DreamSceneCard key={sessionId} messages={singleChat.messages} session={sessionId ?? ''} card={currentCard} disabled={inputDisabled || chatLoading || !!retentionText}
+                <DreamSceneCard key={"scene-"+sessionId} messages={singleChat.messages} session={sessionId ?? ''} card={currentCard} disabled={inputDisabled || chatLoading || !!retentionText}
                   save={a => singleChat.save(a).finally(refreshState)} fill={setDraft} act={(s,a) => void singleChat.send(s,a).finally(refreshState)} />}
-              {presentationMode === 'live2d' && !isRpgDream ? (
-                <DreamLive2DStage key={sessionId} input={draft} setInput={setDraft}
+              {active && !isRpgDream && !groupMode && assets.panel}
+              {presentationMode === 'novel' && !isRpgDream ? (
+                <DreamNovel key={"novel-"+sessionId} session={sessionId || ''} messages={messages} bookmark={bookmark}
+                  input={draft} setInput={setDraft} disabled={inputDisabled} send={sendMessage}
+                  streaming={streamingActive} name={dreamCharacterName} roster={groupRoster}/>
+              ) : presentationMode === 'live2d' && !isRpgDream ? (
+                <DreamLive2DStage appearance={assets} key={sessionId} input={draft} setInput={setDraft}
                   bookmark={bookmark} paused={!!openModal || sideOpen || busy || retentionText !== null}
                   roster={groupRoster}
                   dreamState={dreamState}

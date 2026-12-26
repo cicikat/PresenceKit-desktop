@@ -5,6 +5,7 @@ import { getLanguage } from '../../../shared/i18n';
 import { dreamChat } from '../../../shared/api/dream';
 import type { DreamMessage } from '../../../shared/api/dream-types';
 import type { NarrativeSegment } from '../../../shared/api/types';
+import { getActiveCharacterInfo } from '../../../shared/activeCharacter';
 import { armHttpPseudoStream } from '../../../shared/api/pseudoStreamText';
 import { parseIncremental } from '../../../shared/api/incrementalNarrativeParser';
 import { dreamReply } from '../dreamReply';
@@ -102,7 +103,7 @@ export function useDreamChat(onExited: () => void, session = '') {
         if (batch.id === null) { const id = newId(); streamId = id; pendingStream.current.id = id; setStreamingActive(true); setMessages(prev => appendCapped(prev, { id, role: 'her', text: batch.text, segments })); }
         else setMessages(prev => prev.map(m => m.id === batch.id ? { ...m, text: batch.text, segments } : m));
       }, 40);
-    });
+    }, getActiveCharacterInfo().id);
 
     disarm.current = disarmStream;
     try {

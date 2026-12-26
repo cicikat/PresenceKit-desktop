@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { dreamHomeMessages } from '../../../shared/i18n/dreamHomeMessages';
 import { DreamOriginal } from './DreamOriginal';
 import type { DreamMessage, DreamState } from '../../../shared/api/dream-types';
 import { useLive2DStage } from '../../../shared/live2d/useLive2DStage';
@@ -10,7 +11,7 @@ import './dreamReader.css';
 
 export function DreamLive2DStage({
   dreamState, backgroundUrl, messages, streamingActive, speakerName, inputDisabled, onSend,
-  input, setInput, bookmark, paused, roster, children,
+  input, setInput, bookmark, paused, roster, children, appearance,
 }: {
   dreamState: DreamState | null;
   backgroundUrl: string | null;
@@ -25,6 +26,7 @@ export function DreamLive2DStage({
   paused: boolean;
   roster: Record<string, { label: string }>;
   children?: ReactNode;
+  appearance?: {outfit?: string; mood?: string};
 }) {
   const { t, language } = useI18n();
   const mount = useRef<HTMLDivElement>(null);
@@ -48,8 +50,10 @@ export function DreamLive2DStage({
   const canNext = index >= 0 && index < pages.length - 1;
   const reading = useRef<HTMLButtonElement>(null);
 
+  const [broken, setBroken] = useState<string>();
+  const outfit = appearance?.outfit !== broken ? appearance?.outfit : undefined;
   const mood = useRef(backendMoodToFrontend(''));
-  mood.current = backendMoodToFrontend(dreamState?.emotion_label ?? '');
+  mood.current = backendMoodToFrontend(appearance?.mood || dreamState?.emotion_label || '');
   const talking = useRef(false);
   talking.current = !paused && page?.role === 'her' && (!complete || streaming);
   const { error } = useLive2DStage(mount, {
@@ -93,8 +97,11 @@ export function DreamLive2DStage({
   return (
     <div className="dream-reader">
       {backgroundUrl && <div className="dream-reader__backdrop" aria-hidden style={{ backgroundImage: 'url("' + backgroundUrl + '")' }} />}
-      {!error && <div ref={mount} className="dream-reader__model" />}
+      {!error && <div ref={mount} className="dream-reader__model" style={{visibility:outfit?'hidden':'visible'}}/>}
+      {outfit && <img alt="" className="dream-reader__model" src={outfit} onError={()=>setBroken(outfit)}
+        style={{width:'100%',height:'100%',objectFit:'contain',objectPosition:'center bottom'}}/>}
       <div className="dream-reader__bottom">
+        {error && !outfit && <small role="status">{dreamHomeMessages[language].portraitMissing}</small>}
         {page && <div className="dream-reader__sheet">
           <div className="dream-reader__bar">
             <strong>{page.role === 'system' ? t('v5.dream.title') : name}</strong>
