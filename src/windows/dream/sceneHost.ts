@@ -20,9 +20,11 @@ export function sceneHost(card: SceneCard, current: string, messages: Visible[],
       if (!active() || !c || Object.keys(request).sort().join() !== 'choice,dream_id' ||
           Object.keys(c).sort().join() !== 'id,token,turn' ||
           request.dream_id !== current || c.token !== card.token || c.turn !== card.turn ||
-          typeof c.id !== 'string' || !Object.prototype.hasOwnProperty.call(actions,c.id) || used.has(c.id)) return;
+          typeof c.id !== 'string' || used.has(c.id)) return;
       const item = choices.find(row=>row.id === c.id);
-      if (!item || actions[item.id as keyof typeof actions] !== item.action ||
+      const expected = /^var_[a-zA-Z0-9_-]{1,64}$/.test(c.id) && item?.text === '' ? 'state' :
+        Object.prototype.hasOwnProperty.call(actions,c.id) ? actions[c.id as keyof typeof actions] : undefined;
+      if (!item || !expected || expected !== item.action ||
           typeof item.text !== 'string' || item.text.length > 128 || /[<>]/.test(item.text)) return;
       used.add(c.id);
       if (item.action !== 'fill') revoked = true;

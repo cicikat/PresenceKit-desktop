@@ -2,7 +2,21 @@
 import fs from 'node:fs';
 const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').replaceAll('\r\n', '\n');
 const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
-const fixture = process.argv.includes('--rpg') ? `
+const fixture = process.argv.includes('--save') ? `
+ const card={version:1,dream_id:'manor',turn:1,token:(Math.floor(Date.now()/1000)+480)+'.'+'a'.repeat(64),
+   chapter:'雨夜庄园',time:'傍晚',location:'前厅',status:[{label:'钥匙',value:window.key?'有':'无'}],
+   choices:window.key?[]:[{id:'var_take',label:'拿钥匙',action:'state',text:''}],can_save:true};
+ if(cmd==='dream_get_state')return window.entered?{status:'DREAM_ACTIVE',dream_id:'manor',dream_mode:'sandbox',scene_card:card}:{status:'REALITY_CHAT'};
+ if(cmd==='dream_enter'){window.entered=true;return {ok:true,dream_id:'manor',dream_mode:'sandbox',scene_card:card};}
+ if(cmd==='dream_scene_action'){
+   if(args.fork)return {ok:true,dream_id:'branch',dream_mode:'sandbox'};
+   if(args.body.choice.id==='save')return {dream_id:'manor',saved:true,scene_card:card};
+   if(args.body.choice.id==='var_take'){window.key=true;return {dream_id:'manor',scene_card:{...card,choices:[],status:[{label:'钥匙',value:'有'}]}};}
+ }
+ if(cmd==='dream_list_archive')return {items:[{dream_id:'old1',char_id:'fixture-character',summary_title:'旧庄园',summary_preview:'庄园的钥匙',dream_mode:'sandbox',valid_turns:2}],has_more:false};
+ if(cmd==='dream_get_archive')return {dream_id:'old1',char_id:'fixture-character',metadata:{dream_id:'old1',char_id:'fixture-character',dream_mode:'sandbox'},
+   messages:[{role:'assistant',content:'钥匙还在桌上。'}],branchable_turns:[1],saves:[{turn:1,slot:2}],readonly_reason:window.locked?'缺少旧世界素材':undefined};
+` : process.argv.includes('--rpg') ? `
  if(cmd==='dream_get_state')return {status:window.entered?'DREAM_ACTIVE':'REALITY_CHAT',dream_mode:window.entered?'rpg':null,dream_id:window.entered?'snow1':null};
  if(cmd==='dream_get_capabilities')return {supported_modes:['scenario','rpg'],rpg:{available:true}};
  if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜庄园'},...(window.deleted?[]:[{id:'snow',title:'雪山来信'}])]};
@@ -62,7 +76,40 @@ try {
  check(!await page.locator('.dream-afterglow').count(),'Afterglow on idle');
  await page.locator('.dream-entry__button').click();
  await page.locator('.dream-cover__enter').waitFor();
- if(process.argv.includes('--cast')){
+ if(process.argv.includes('--save')){
+   await page.locator('.dream-cover__enter').click();
+   await page.locator('.dream-scene-card > summary').click();
+   await page.getByRole('button',{name:'保存进度'}).click();
+   await page.getByText(/进度已保存/).waitFor();
+   await page.getByRole('button',{name:/拿钥匙/}).click();
+   await page.getByText('钥匙 · 有').waitFor();
+   const actions=await page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_scene_action').map(c=>c.args));
+   check(actions.length===2 && !actions[0].fork && actions[0].body.choice.id==='save' && actions[0].body.dream_id==='manor' &&
+      actions[0].body.choice.turn===1 && actions[0].body.choice.token && actions[1].body.choice.id==='var_take','save consumed action');
+   await page.reload();
+   await page.locator('.dream-entry__button').click();
+   await page.evaluate(()=>window.locked=true);
+   const replay=async()=>{
+     await page.locator('.dream-open-book').click();
+     await page.getByText('旧庄园',{exact:true}).click();
+     await page.getByText('钥匙还在桌上。').first().waitFor();
+   };
+   await replay();
+   await page.getByText('缺少旧世界素材').waitFor();
+   check(!await page.getByText('从这里另开一场梦').count(),'read-only offered a fork');
+   await page.keyboard.press('Escape');
+   await page.evaluate(()=>window.locked=false);
+   await replay();
+   await page.getByLabel('选择存档').selectOption({label:'第 1 轮 · 手动存档 2'});
+   await page.getByText('从这里另开一场梦').click();
+   await page.getByRole('button',{name:'另开一场',exact:true}).click();
+   await page.waitForFunction(()=>window.calls.some(c=>c.cmd==='dream_scene_action'&&c.args.fork));
+   const body=await page.evaluate(()=>window.calls.find(c=>c.cmd==='dream_scene_action'&&c.args.fork).args.body);
+   check(body.fork.dream_id==='old1' && body.fork.turn===1 && body.fork.slot===2 && body.char_id==='fixture-character','wrong slot');
+   check(!await page.evaluate(()=>window.calls.some(c=>c.cmd==='dream_chat')),'unexpected chat');
+   check(!errors.length,errors.join(';'));
+   console.log('PASS save');
+ }else if(process.argv.includes('--cast')){
    const world=page.getByLabel('选角与另存世界'), performance=page.getByLabel('出演方式');
    await world.selectOption('manor');
    await performance.selectOption('role',{timeout:2000});
