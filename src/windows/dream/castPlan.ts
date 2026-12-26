@@ -1,3 +1,4 @@
+import { selectedRows, type LoreSettings } from './lorePreview';
 import type { ResourceReport } from './resourceInspector';
 
 export const roles = ['world','job','outfit','history','voice','npc','goal','example','opening','optional'];
@@ -27,8 +28,8 @@ export function fragments(reports: ResourceReport[]): Draft[] {
   return rows;
 }
 
-export function castPlan(label: string, rows: Draft[], interactive: boolean) {
-  const entries = rows.filter(r => r.enabled).map(({ref,kind,text,order,keys,constant}) =>
+export function castPlan(label: string, rows: Draft[], interactive: boolean, lore?: LoreSettings) {
+  const entries = selectedRows(rows, !!lore).map(({ref,kind,text,order,keys,constant}) =>
     ({ref,kind,text,order,keys,constant}));
-  return {label, entries, capabilities: interactive ? ['choices','status'] : []};
+  return {label, entries, ...(lore ? { lore } : {}), capabilities: interactive ? ['choices','status'] : []};
 }
