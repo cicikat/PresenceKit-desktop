@@ -1,4 +1,5 @@
-import { useState, useLayoutEffect } from 'react';
+import { SceneTemplate } from './SceneTemplate';
+import { useState, useLayoutEffect, useRef } from 'react';
 import { sceneHost } from '../sceneHost';
 import { hostMessages } from '../../../shared/i18n/hostMessages';
 import type { SceneCard, SceneAction } from '../../../shared/api/sceneCard';
@@ -11,6 +12,17 @@ export function DreamSceneCard({card,disabled,fill,act,save,session='',messages=
   fill?:(s:string)=>void; act?:(s:string,a:SceneAction)=>void}) {
   const m = sceneMessages[useI18n().language];
   const h = hostMessages[useI18n().language];
+  const [rich,setRich] = useState(true);
+  const [elapsed,setElapsed] = useState<number>();
+  const started = useRef<number | undefined>(undefined);
+  const [click,setClick] = useState(0);
+  function timed() {
+    started.current = performance.now();
+    setClick(n => n + 1);
+  }
+  useLayoutEffect(() => {
+    if (started.current !== undefined) setElapsed(Math.max(0, performance.now() - started.current));
+  }, [click]);
   const [paper,setPaper] = useState(false);
   const [hidden,setHidden] = useState(false);
   const [result,setResult] = useState<{turn:number; ok:boolean}>();
@@ -22,23 +34,33 @@ export function DreamSceneCard({card,disabled,fill,act,save,session='',messages=
     setExpired(false);
     return () => next.revoke();
   },[card.token,session,hidden]);
-  if(hidden) return <button className="dream-prefs__toggle" onClick={()=>setHidden(false)}>{h.show}</button>;
-  return <details className="dream-scene-card" style={{maxHeight:'26vh',overflow:'auto',flexShrink:0,
-    fontSize:13,padding:'7px 16px',borderBottom:'1px solid var(--dt-border-soft)',color:'var(--dt-ink-2)',
-    position:'relative',zIndex:2,background:paper?'var(--dt-surface-1)':'var(--dt-surface-2)',fontFamily:paper?'var(--font-serif)':'inherit'}}>
-    <summary style={{cursor:'pointer'}}>{[card.chapter,card.location,card.time].filter(Boolean).join(' · ')} · {m.inspect}</summary>
-    <div style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'center',paddingBlock:8}}>
-      {card.status.map((s,i)=><span key={i}>{s.label} · {s.value}</span>)}
-      {card.choices.map(c=><button type="button" className="dream-prefs__toggle" key={c.id} disabled={disabled}
+  const choices = card.choices.map(c=><button type="button" className="dream-prefs__toggle" key={c.id} disabled={disabled}
         onClick={()=>{
           if(!card.token || !card.dream_id) return;
           const request = {dream_id:card.dream_id,choice:{turn:card.turn,token:card.token,id:c.id}};
           const selected = host.select(request);
           if(!selected) return setExpired(true);
+          timed();
           setResult(undefined);
           if(selected.action==='fill') fill?.(selected.text);
           else act?.(selected.text,request);
-        }}>{c.label} · {h[c.action==='fill'?'draft':c.action]}</button>)}
+        }}>{c.label} · {h[c.action==='fill'?'draft':c.action]}</button>);
+  if(hidden) return <button className="dream-prefs__toggle" onClick={()=>setHidden(false)}>{h.show}</button>;
+  return <details className="dream-scene-card" style={{maxHeight:'26vh',overflow:'auto',flexShrink:0,
+    fontSize:13,padding:'7px 16px',borderBottom:'1px solid var(--dt-border-soft)',color:'var(--dt-ink-2)',
+    position:'relative',zIndex:2,background:paper?'var(--dt-surface-1)':'var(--dt-surface-2)',fontFamily:paper?'var(--font-serif)':'inherit'}}>
+    <summary style={{cursor:'pointer'}}>{[card.chapter,card.location,card.time].filter(Boolean).join(' · ')} · {m.inspect}</summary>
+    {!!card.choices.length && <>
+      {rich ? <SceneTemplate key={card.turn} card={card} choices={choices} timed={timed}/> : <small>{h.plain}</small>}
+      <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+        {card.presentation && <button className="dream-prefs__toggle" onClick={()=>{timed();setRich(!rich);}}>{rich?h.off:h.on}</button>}
+        <small>{card.ignoredMvu ? h.mvu : h.supported}</small>
+        {elapsed !== undefined && <small className="dream-card-duration">{h.duration} · {elapsed.toFixed(1)} ms</small>}
+      </div>
+    </>}
+    <div style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'center',paddingBlock:8}}>
+      {card.status.map((s,i)=><span key={i}>{s.label} · {s.value}</span>)}
+      {choices}
       {save && card.can_save && card.dream_id === session && <><button type="button"
         className="dream-prefs__toggle" disabled={disabled} onClick={async()=>{
           if(!card.token || Number(card.token.split('.')[0])*1000<=Date.now()) return setExpired(true);

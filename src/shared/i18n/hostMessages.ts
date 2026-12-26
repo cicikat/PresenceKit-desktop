@@ -1,5 +1,12 @@
 export const hostMessages: Record<string, Record<string, string>> = {
   "zh-CN": {
+    platformTitle: '站台', ticket: '车票', revisit: '再看车票', platform: '前往站台', back: '返回正文',
+    off: '关闭富文本', on: '开启富文本', plain: '已关闭富文本，继续使用原生选项。',
+    unsupported: '未知模板，继续使用原生选项。', failed: '模板校验失败，继续使用原生选项。',
+    missing: '未提供模板，使用原生选项。', duration: '最近交互耗时',
+    supported: 'MVU 支持已定义变量的 set 和 add 操作。',
+    mvu: '外部 MVU 指令仅供检查，未执行。可改用本局已定义变量的 set 和 add。',
+
     "example": "试用「雨夜车站」",
     "intro": "原生组件替代方案",
     "menu": "开场菜单 → 在单人梦境封面选择",
@@ -22,6 +29,13 @@ export const hostMessages: Record<string, Record<string, string>> = {
     "stale": "选择已过期，请刷新场景。"
   },
   "en-US": {
+    platformTitle: 'Platform', ticket: 'Ticket', revisit: 'View ticket again', platform: 'Go to platform', back: 'Back to story',
+    off: 'Disable rich text', on: 'Enable rich text', plain: 'Rich text is off. Native options remain available.',
+    unsupported: 'Unknown template. Native options remain available.', failed: 'Template validation failed. Native options remain available.',
+    missing: 'No template provided. Using native options.', duration: 'Last interaction',
+    supported: 'MVU supports set and add on defined variables.',
+    mvu: 'External MVU commands were ignored. Use set and add on defined scene variables.',
+
     "example": "Try Rainy Station",
     "intro": "Native alternatives",
     "menu": "Menu → select on the solo cover",

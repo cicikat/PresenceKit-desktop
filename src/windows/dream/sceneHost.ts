@@ -38,6 +38,7 @@ export function dependencies(report: ResourceReport) {
   const features = new Set(rows.flatMap(r => r.features));
   const tags = rows.flatMap(r => r.tags.map(t => t.toLowerCase()));
   if (tags.includes('menu') || rows.some(r=>r.kind === 'opening')) features.add('menu');
+  if (rows.some(r => /\bmvu\b|<UpdateVariable\b|_\.(?:set|add|insert|delete)\s*\(/i.test(r.text + ' ' + r.path))) features.add('mvu');
   if (tags.includes('status')) features.add('status');
   if (report.kind === 'script') features.add('standalone');
   return [...features];

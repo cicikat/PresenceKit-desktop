@@ -2,6 +2,7 @@ import { expect,it,vi } from 'vitest';
 import { sceneHost,stationExample,dependencies } from './sceneHost';
 import type { SceneCard } from '../../shared/api/sceneCard';
 import { inspectResources } from './resourceInspector';
+import { compileTemplate } from './components/SceneTemplate';
 import { fragments } from './castPlan';
 
 const token='1800000000.'+'a'.repeat(64);
@@ -29,4 +30,13 @@ it('identifies native alternatives without running or uploading the input',async
     expect(fragments([report]).filter(r=>r.kind==='opening' && r.enabled)).toHaveLength(2);
     expect(net).not.toHaveBeenCalled();
   }finally{net.mockRestore();}
+});
+
+it('allows only fixed scene bindings and styles, flags external MVU instructions',async()=>{
+  expect(compileTemplate('<strong style="font-weight:600">{{chapter}}</strong>',card)).toHaveLength(1);
+  for (const source of ['<div>{{token}}</div>', '<span>{{time}}</span><script></script>',
+    '<span onclick="request()">{{location}}</span>', '<div style="background:url(remote)">{{status}}</div>'])
+    expect(compileTemplate(source,card)).toBeUndefined();
+  const [report] = await inspectResources([new File([JSON.stringify({name:'sample',description:'_.insert(42)'})],'mvu.json')]);
+  expect(dependencies(report)).toContain('mvu');
 });
