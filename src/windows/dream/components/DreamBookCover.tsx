@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { DreamHome, type HomeLinks } from './DreamHome';
+import { useRef, useState } from 'react';
 import { DreamImprov } from './DreamImprov';
 import { improvMessages } from '../../../shared/i18n/improvMessages';
 import { PartyWizard, RuleNote } from './DreamParty';
@@ -12,6 +13,8 @@ import { CastMenu } from './DreamCasting';
 import type { CastChoice } from '../../../shared/api/worldCast';
 
 interface CoverProps {
+  prefsOpen: boolean;
+  links: HomeLinks;
   catalog: DreamCatalog;
   gallery?: Gallery;
   cast?: CastChoice;
@@ -26,8 +29,16 @@ interface CoverProps {
   onEnter: (party?: RpgParty, improvId?: string) => void;
 }
 
-export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mode, script, error, onMode, onScript, onEnter }: CoverProps) {
+export function DreamBookCover({ prefsOpen, links, gallery, catalog, cast, onCast, name, group, mode, script, error, onMode, onScript, onEnter }: CoverProps) {
   const { t, language } = useI18n();
+  const modeRef = useRef<HTMLSelectElement>(null);
+  const [showCast, setShowCast] = useState(false);
+  function choose(next: DreamEntryMode, casting = false) {
+    setImprov(false);
+    setShowCast(casting);
+    onMode(next);
+    modeRef.current?.focus();
+  }
   const [improv, setImprov] = useState(false);
   const { rpg, stories } = catalog;
   const chooseStory = !group && (mode === 'scenario' || mode === 'rpg');
@@ -40,10 +51,12 @@ export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mo
     <div className="dream-cover__page">
       <div className="dream-cover__moon" aria-hidden="true" />
       <h1>{group ? t('v5.dream.ui.group') : <>{t('v5.dream.ui.entry')} <em>{name}</em></>}</h1>
+      {!group && <DreamHome links={links} start={()=>choose('sandbox')} cast={()=>choose('sandbox',true)}
+        stories={()=>choose('scenario')}/>}
       {!group && rpg && mode === 'rpg' && improv ?
         <DreamImprov name={name} enter={onEnter} back={() => setImprov(false)}/> : <>
       {!group && <div className="dream-cover__choices">
-        <select aria-label={t('v5.dream.ui.choose')} value={mode === 'rpg' && !rpg ? '' : mode}
+        <select ref={modeRef} aria-label={t('v5.dream.ui.choose')} value={mode === 'rpg' && !rpg ? '' : mode}
           onChange={e => onMode(e.target.value as DreamEntryMode)}>
           {mode === 'rpg' && !rpg && <option disabled value="">{rpg === null ? '正在检查…' : '服务端不支持跑团，请切换模式'}</option>}
           <option value="sandbox">{t('v5.dream.ui.solo')}</option>
@@ -53,7 +66,7 @@ export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mo
         </select>
         {chooseStory && <StoryPicker catalog={catalog} script={script} change={onScript} />}
       </div>}
-      {!group && mode === 'sandbox' && <CastMenu choice={cast} change={onCast} name={name} />}
+      {!group && mode === 'sandbox' && !prefsOpen && <CastMenu showEmpty={showCast} choice={cast} change={onCast} name={name} />}
       {!group && mode === 'scenario' && stories?.some(s => s.id === script && s.graph_version === 1) &&
         gallery && <EndingShelf key={script} gallery={gallery} />}
       {error && <div role="alert">{error}</div>}

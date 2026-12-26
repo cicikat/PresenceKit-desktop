@@ -76,6 +76,7 @@ function normalizeDreamSettings(raw: DreamSettings): DreamSettings {
 
 import type { DreamCatalog } from './DreamCatalog';
 interface DreamPrefsPaneProps {
+  worldTab?: boolean;
   catalog: DreamCatalog;
   open: boolean;
   dreamState: DreamState | null;
@@ -95,6 +96,7 @@ interface DreamPrefsPaneProps {
 // ── Dream color editor ───────────────────────────────────────────────────────
 
 export function DreamPrefsPane({
+  worldTab,
   catalog,
   open,
   dreamState,
@@ -116,6 +118,7 @@ export function DreamPrefsPane({
   const [dreamStats, setDreamStats] = useState<DreamStats | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [tab, setTab] = useState<DreamPrefsTab>('status');
+  useEffect(() => { if (open && worldTab) setTab('world'); }, [open,worldTab]);
   const [fonts, setFonts] = useState<DreamFontOption[]>([]);
   const [fontLoadError, setFontLoadError] = useState<string | null>(null);
   const [backgrounds, setBackgrounds] = useState(() => avatarStore.get().dreamBackgrounds);

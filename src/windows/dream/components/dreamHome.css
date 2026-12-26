@@ -1,0 +1,13 @@
+.dream-home { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.dream-home p { font-size: 14px; color: var(--dt-ink-2); }
+.dream-home nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); gap: 6px; }
+.dream-cover .dream-home nav button {
+  padding: 9px 6px; white-space: normal; font-size: calc(14px * var(--dream-theme-font-scale, 1));
+  border-color: var(--dt-border-soft); border-radius: 10px;
+}
+.dream-home section { margin-top: 14px; }
+.dream-cover .dream-home nav button:is(:hover,:focus-visible,[aria-expanded=true],.dream-home__resume) { background: var(--dt-surface-2); }
+.dream-cover .dream-home nav button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.dream-cover__page { grid-template-columns: minmax(0,1fr); }
+.dream-theme .dream-bookbar__actions { flex-wrap: wrap; justify-content: flex-end; }
+@media(max-width: 430px) { .dream-cover .dream-home nav { grid-template-columns: repeat(2,minmax(0,1fr)); } }

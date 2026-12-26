@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { getActiveCharacterInfo } from '../../../shared/activeCharacter';
 import { dreamListArchive } from '../../../shared/api/dream';
 import type { DreamArchiveMetadata } from '../../../shared/api/dream-types';
 import { useI18n } from '../../../shared/i18n';
@@ -101,6 +102,7 @@ export function DreamReplaySidebar({ selectedDreamId, onSelect, onClose }: Dream
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
   const requestRef = useRef(0);
+  const offset = useRef(0);
   const itemsRef = useRef<DreamArchiveMetadata[]>([]);
 
   const loadPage = async (append: boolean) => {
@@ -111,14 +113,20 @@ export function DreamReplaySidebar({ selectedDreamId, onSelect, onClose }: Dream
       setLoadingMore(false);
     }
     try {
+      const owner = getActiveCharacterInfo().id;
+      if (!owner) throw new Error('missing_character');
       const result = await dreamListArchive({
-        offset: append ? itemsRef.current.length : 0,
+        char_id: owner,
+        offset: append ? offset.current : 0,
         limit: PAGE_SIZE,
       });
       if (requestId !== requestRef.current) return;
+      if (owner !== getActiveCharacterInfo().id) return;
+      offset.current = (append ? offset.current : 0) + result.items.length;
+      const owned = result.items.filter(item => item.char_id === owner);
       const next = append
-        ? [...itemsRef.current, ...result.items.filter(item => !itemsRef.current.some(existing => existing.dream_id === item.dream_id))]
-        : result.items;
+        ? [...itemsRef.current, ...owned.filter(item => !itemsRef.current.some(existing => existing.dream_id === item.dream_id))]
+        : owned;
       itemsRef.current = next;
       setItems(next);
       setHasMore(result.has_more);

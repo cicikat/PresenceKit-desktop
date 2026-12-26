@@ -7,6 +7,7 @@ import { TransformPreview } from './TransformPreview';
 import { drafts, type Rule } from '../transforms';
 import { LorePreview } from './LorePreview';
 import { loreMessages } from '../../../shared/i18n/loreMessages';
+import { dreamHomeMessages } from '../../../shared/i18n/dreamHomeMessages';
 import { castMessages } from '../../../shared/i18n/castMessages';
 import { listCasts, publishCast, type CastOption, type CastChoice, type CastPreview } from '../../../shared/api/worldCast';
 import type { ResourceReport } from '../resourceInspector';
@@ -110,26 +111,38 @@ function restoreChoice(world: CastOption): CastChoice {
     ...(saved.performance ? { performance: saved.performance } : {}) };
 }
 
-export function CastMenu({ choice, change, name }: {choice?: CastChoice; change: (c?: CastChoice) => void; name: string}) {
+export function CastMenu({ choice, change, name, showEmpty }: {showEmpty?:boolean; choice?: CastChoice; change: (c?: CastChoice) => void; name: string}) {
   const m = castMessages[useI18n().language];
   const [saved, setSaved] = useState<CastChoice>();
+  const home = dreamHomeMessages[useI18n().language];
+  const [removed,setRemoved] = useState(false);
+  const [loaded,setLoaded] = useState(false);
   const [worlds,setWorlds] = useState<CastOption[]>([]);
   const [failed,setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    listCasts().then(r => { if (live && Array.isArray(r?.worlds)) setWorlds(r.worlds); })
+    listCasts().then(r => { if (live && Array.isArray(r?.worlds)) {setWorlds(r.worlds);setLoaded(true);} else if (live) setFailed(true); })
       .catch(() => {if (live) setFailed(true);});
     return () => {live = false;};
   }, []);
-  if (failed) return <small>{m.missing}</small>;
-  if (!worlds.length) return null;
   const active = worlds.find(w => w.world === choice?.world);
+  useEffect(() => {
+    if (choice && ((loaded && !active) || failed)) {
+      setRemoved(true);
+      change(undefined);
+    }
+  }, [loaded, failed, active, choice, change]);
+  if (failed) return <small>{m.missing}</small>;
+  if (!worlds.length) return (showEmpty || removed) && loaded ? <small role="status">{removed ? home.missing : home.empty}</small> : null;
   const selected = active?.performances?.find(p => p.id === choice?.performance);
   const key = active && choiceKey(active.world);
   const show = (s:string) => s.replace(/{{\s*char\s*}}/gi, () => name);
   return <div style={{display:'grid',gap:8,maxWidth:'100%',maxHeight:'40vh',overflowY:'auto',fontSize:13,overflowWrap:'anywhere'}}>
+    {removed && <small role="status">{home.missing}</small>}
+    {showEmpty && <small>{home.selected}</small>}
     <select aria-label={m.title} value={active?.world || ''} onChange={e => {
       const w = worlds.find(v => v.world === e.target.value);
+      setRemoved(false);
       change(w ? restoreChoice(w) : undefined);
     }}>
       <option value="">{m.choose}</option>
