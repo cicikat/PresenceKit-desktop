@@ -1,0 +1,37 @@
+.dream-rpg {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,34%); grid-template-rows:auto minmax(0,1fr) auto;
+  position:relative; flex:1; min-height:0; min-width:0; overflow:hidden; color:var(--dt-ink);
+}
+.dream-rpg button,.dream-rpg select,.dream-rpg input {
+  font:inherit; color:inherit; background:var(--dt-surface-2); border:1px solid var(--dt-border-soft); border-radius:8px;
+  padding:6px 10px; max-width:100%;
+}
+.dream-rpg button {cursor:pointer}
+.dream-rpg :disabled {opacity:.55;cursor:default}
+.dream-rpg__tools {grid-column:1/-1; grid-row:1; overflow:auto; max-height:30vh;}
+.dream-rpg__drawer {display:none}
+.dream-rpg section {overflow:auto; min-width:0; overflow-wrap:anywhere; grid-row:2; padding:8px}
+.dream-rpg__log {border-left:1px solid var(--dt-border-soft);background:var(--dt-surface-1)}
+.dream-rpg__toolbar,.dream-rpg__composer {
+  display:flex; align-items:center; flex-wrap:wrap; gap:7px; padding:8px; font-size:14px;
+}
+.dream-rpg__toolbar {position:sticky;top:0;z-index:1;background:var(--dt-surface-1)}
+.dream-rpg__composer {grid-column:1/-1;grid-row:3;border-top:1px solid var(--dt-border-soft)}
+.dream-rpg__composer input {min-width:110px;flex:1}
+.dream-rpg__recipient {font-weight:600}
+.dream-rpg__feedback {width:100%;overflow-wrap:anywhere}
+.dream-rpg__die {display:inline-block;animation:rpg-turn .55s ease-out 3}
+@keyframes rpg-turn {to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.dream-rpg__die{animation:none}}
+@media(max-width:720px) {
+  .dream-rpg {display:flex;flex-direction:column;}
+  .dream-rpg__drawer {display:inline-flex;align-self:flex-start;margin:4px 8px}
+  .dream-rpg__public {flex:1}
+  .dream-rpg__tools,.dream-rpg__log {display:none}
+  .dream-rpg[data-drawer=open] .dream-rpg__tools,.dream-rpg[data-drawer=open] .dream-rpg__log {
+    display:block; border-inline-start:3px solid var(--dt-border-soft);background:var(--dt-surface-1);
+  }
+  .dream-rpg[data-drawer=open] .dream-rpg__log {flex:1}
+  .dream-rpg[data-drawer=open] .dream-rpg__public {display:none}
+  .dream-rpg__composer {max-height:35vh;overflow:auto}
+}

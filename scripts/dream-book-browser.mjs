@@ -129,6 +129,38 @@ const fixture = process.argv.includes('--novel') ? `
  if(${process.argv.includes('--map')}&&window.views&&!window.views.map)window.views.map={
    version:1,visited:['basement'],routes:[{to:'attic',locked:false}],supplies:1,ground:[],offers:[],
    inventory:[{id:'ration',label:'口粮',kind:'food',equipped:false,tradable:false}],quests:[{id:'q',label:'寻找出口',done:0,total:2}]};
+ if(${process.argv.includes('--table')}){
+   if(!window.views){
+     window.views={version:1,place:'cellar',together:false,auto_left:2,places:['lodge','cellar','radio'],
+       private_facts:[{id:'p1',value:'暗房底片'},{id:'p2',value:'登记簿'}],witnessed:[],other:'同行者的隐藏证物',
+       map:{version:1,visited:['lodge','cellar'],routes:[{to:'lodge',locked:false}],supplies:3,ground:[],offers:[],
+         inventory:[{id:'coat',label:'防风外套',kind:'gear',equipped:true,tradable:false}],quests:[{id:'signal',label:'追查求救信号',done:2,total:3}]}};
+     window.rows=[{lane:'kp',kind:'message',content:'私聊暗号雪松'},{lane:'shared',kind:'resolution',content:'风雪封山'}];
+     window.rev=3;
+   }
+   if(cmd==='dream_rpg_correction'||cmd==='dream_rpg_turn'){
+     const b=args.body,v=window.views;
+     if(b.dream_id!=='snow1'||b.expected_scene_revision!==window.rev)throw Error('stale table turn');
+     if(window.conflict){
+       window.conflict=false;
+       window.rev++;
+       window.rows.push({lane:'shared',kind:'resolution',content:'暴风雪加剧'});
+       throw Error('HTTP 409|code=RPG_REVISION_CONFLICT');
+     }
+     let content;
+     if(cmd==='dream_rpg_correction'&&b.operation==='clarify'&&b.text==='改用绳索')content='修正确认';
+     else if(b.lane==='kp'&&b.action==='move'&&b.message==='lodge'){
+       v.place='lodge';v.together=true;v.map.supplies--;v.map.routes=[];
+     }else if(b.lane==='kp'&&b.action==='share'&&v.together&&b.message==='p1'){
+       v.witnessed.push(v.private_facts.shift().value);
+     }else if(b.lane==='kp'&&b.message==='调查暗房')content='检定失败 87 / 40';
+     else if(b.lane==='character'&&b.message==='抵挡袭击')content='战斗结束，体力剩余 7';
+     else throw Error('unexpected table action');
+     window.rev++;
+     if(content)window.rows.push({lane:'shared',kind:'resolution',content,correlation_id:b.request_id});
+     return {status:'completed',request_id:b.request_id,dice_roll_ids:b.message==='调查暗房'?['dice_1']:[]};
+   }
+ }
  if(cmd==='dream_rpg_state')return {session:{views:window.views,dream_id:'snow1',scene_revision:window.rev||3,status:'active'}};
  if(cmd==='dream_rpg_transcript')return {items:window.rows||[]};
  if(cmd==='dream_rpg_turn'){
@@ -661,6 +693,60 @@ try {
      check(text.includes('D100 调查')&&text.includes('低值成功')&&text.includes('2 HP'),'missing active rules');
      check(text.includes('气象员')&&!text.includes('独自登过山顶'),'party projection');
    }
+   if(process.argv.includes('--table')){
+     const table=page.locator('.dream-rpg'),shared=table.locator('.dream-rpg__public');
+     const draft=table.getByPlaceholder('提交回合'),lane=table.locator('select').first();
+     const recipient=table.locator('.dream-rpg__recipient');
+     const button=name=>table.getByRole('button',{name,exact:true});
+     const writes=()=>page.evaluate(()=>window.calls.filter(c=>['dream_rpg_turn','dream_rpg_correction'].includes(c.cmd)).length);
+     const submit=async text=>{await draft.fill(text);await draft.press('Enter');};
+     await shared.getByText('风雪封山',{exact:true}).waitFor();
+     check(!/私聊暗号|登记簿|暗房底片/.test(await shared.innerText()),'private data in public preview');
+     await lane.selectOption('kp');
+     check((await recipient.innerText()).includes('主持人私聊'),'wrong recipient');
+     await submit('调查暗房');
+     await button('跳过动画').click();
+     await shared.getByText(/检定失败 87/).first().waitFor();
+     check(await writes()===1,'skip rerolled');
+     await draft.fill('只给主持人');
+     await button('修正').click();
+     check(!await draft.inputValue()&&(await recipient.innerText()).includes('公开修正'),'correction exposed draft');
+     await submit('改用绳索');
+     await shared.getByText('修正确认',{exact:true}).waitFor();
+     check(await draft.inputValue()==='只给主持人','correction lost private draft');
+     await page.setViewportSize({width:390,height:760});
+     await button('桌面工具').click();
+     await table.locator('[data-rpg-map] summary').click();
+     await table.getByText('追查求救信号 2/3',{exact:false}).waitFor();
+     check(await button('分享这条线索').first().isDisabled(),'shared while separated');
+     await button('前往 lodge').click();
+     await table.getByText('lodge · 已会合').waitFor();
+     await button('分享这条线索').first().click();
+     await table.getByText('暗房底片',{exact:true}).waitFor({state:'detached'});
+     await button('同行者 · 同场目击').click();
+     check((await table.locator('[data-witnessed]').innerText()).trim()==='暗房底片','wrong witness scope');
+     await page.setViewportSize({width:1280,height:900});
+     await lane.selectOption('character');
+     check(!await draft.inputValue()&&(await recipient.innerText()).includes('同行者'),'private draft in companion lane');
+     check(!/私聊暗号|登记簿|隐藏证物/.test(await table.innerText()),'private preview on companion tab');
+     await draft.fill('抵挡袭击');
+     await lane.selectOption('kp');
+     check(await draft.inputValue()==='只给主持人','lost KP draft');
+     await lane.selectOption('character');
+     check(await draft.inputValue()==='抵挡袭击','lost companion draft');
+     await page.evaluate(()=>window.conflict=true);
+     await draft.press('Enter');
+     await shared.getByText('暴风雪加剧',{exact:true}).waitFor();
+     await button('确认重发').click();
+     await shared.getByText(/战斗结束/).first().waitFor();
+     check(await writes()===6,'unexpected table submissions');
+     await page.getByRole('button',{name:'梦境首页',exact:true}).click();
+     await page.getByRole('button',{name:'继续本场',exact:true}).click();
+     await shared.getByText(/战斗结束/).first().waitFor();
+     check(await writes()===6&&await page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_enter').length===1),'restoring the table repeated a turn');
+     check(!errors.length,errors.join(';'));
+     console.log('PASS table: private drafts, check, correction, share, revision conflict, combat and session restore');
+   }else{
    const input=page.locator('.dream-rpg input');
    await input.fill('敲门');await input.press('Enter');
    await page.getByText('门开了',{exact:true}).waitFor();
@@ -754,6 +840,7 @@ try {
      check(await turns()===before+6,'unexpected item turns');
    }
    console.log('PASS RPG');
+   }
  } else {
  await page.screenshot({path:'.tmp/dream-cover.png'});
  await page.locator('.dream-open-book').click();

@@ -1,0 +1,26 @@
+export const rpgTableMessages: Record<string,Record<string,string>> = {
+  'zh-CN': {
+    tools:'桌面工具', close:'收起工具', shared:'公共叙事', journal:'回合日志', character:'同行者',
+    kp:'主持人私聊', recipient:'发送给同行者', clarify:'公开修正', edit:'修正', editing:'修正中',
+    pending:'等待主持人回应', submit:'提交回合', send:'发送', sending:'发送中', check:'核对回合',
+    resend:'确认重发', refresh:'刷新场景', changed:'场景已变化，请核对最新进展后再提交。', corrected:'已记录修正。',
+    rolling:'骰子已落定', skip:'跳过动画', animate:'开启动画', still:'关闭动画', checkResult:'检定结果',
+    unavailable:'场景暂时无法读取，请刷新。', uncertain:'暂未收到回执，再次发送可核对原回合。',
+    partial:'裁决已保存，角色回应未完成。', failed:'本轮未完成，请检查场景。', retry:'重试',
+    timeout:'主持人未及时回应，草稿已保留，可以重试。', offline:'暂时联系不上主持人，请稍后重试。',
+    invalid:'主持人的裁决格式有误，请重新提交。', rejected:'场景不允许这次行动，请调整后再提交。',
+    unknown:'暂时无法确认本轮结果，请刷新场景。', more:'较早记录未加载，请重试。',
+  },
+  'en-US': {
+    tools:'Table tools', close:'Hide tools', shared:'Public story', journal:'Turn log', character:'Companion',
+    kp:'Private · GM', recipient:'Send to companion', clarify:'Public clarification', edit:'Clarify', editing:'Clarifying',
+    pending:'Waiting for the GM', submit:'Enter your action', send:'Send', sending:'Sending', check:'Check receipt',
+    resend:'Confirm resend', refresh:'Refresh scene', changed:'The scene changed. Review the latest events before sending.', corrected:'Clarification saved.',
+    rolling:'Dice settled', skip:'Skip animation', animate:'Enable animation', still:'Disable animation', checkResult:'Check result',
+    unavailable:'Cannot read this scene. Refresh to retry.', uncertain:'No receipt yet. Send again to check the original turn.',
+    partial:'Ruling saved. Character reply incomplete.', failed:'Turn incomplete. Check the scene.', retry:'Retry',
+    timeout:'GM timed out. Your draft is ready to retry.', offline:'GM unavailable. Please try later.',
+    invalid:'Invalid GM response. Submit again.', rejected:'Action rejected. Adjust and try again.',
+    unknown:'Turn result uncertain. Refresh the scene.', more:'Earlier entries unavailable. Try again.',
+  },
+};

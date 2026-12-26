@@ -670,7 +670,7 @@ function CharacterDreamWindow({
                   onSend={sendMessage}
                 />
               ) : (
-                <DreamTextStage onRpgRefresh={refreshState} draft={draft} onDraft={setDraft} position={readingPosition}
+                <DreamTextStage key={"text-"+sessionId} session={sessionId ?? ""} onRpgRefresh={refreshState} draft={draft} onDraft={setDraft} position={readingPosition}
                   isRpg={isRpgDream}
                   messages={messages}
                   loading={chatLoading}
