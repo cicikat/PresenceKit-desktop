@@ -123,6 +123,7 @@ export interface DreamEnterOptions {
 }
 
 export interface DreamChatResponse {
+  saved?: boolean;
   scene_card?: import('./sceneCard').SceneCard;
   reply: string;
   exit_accepted: boolean;
@@ -283,6 +284,8 @@ export interface DreamArchiveMessage {
 
 export interface DreamArchiveDetailResponse {
   branchable_turns?: number[];
+  saves?: { turn: number; slot: number }[];
+  readonly_reason?: string;
   dream_id: string;
   char_id: string;
   metadata: DreamArchiveMetadata;

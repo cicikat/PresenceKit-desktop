@@ -5,13 +5,15 @@ import type { SceneCard, SceneAction } from '../../../shared/api/sceneCard';
 import { sceneMessages } from '../../../shared/i18n/sceneMessages';
 import { useI18n } from '../../../shared/i18n';
 
-export function DreamSceneCard({card,disabled,fill,act,session='',messages=[]}: {card:SceneCard; disabled?:boolean;
+export function DreamSceneCard({card,disabled,fill,act,save,session='',messages=[]}: {card:SceneCard; disabled?:boolean;
   session?:string; messages?:{role:string;text:string}[];
+  save?:(a:SceneAction)=>Promise<boolean>;
   fill?:(s:string)=>void; act?:(s:string,a:SceneAction)=>void}) {
   const m = sceneMessages[useI18n().language];
   const h = hostMessages[useI18n().language];
   const [paper,setPaper] = useState(false);
   const [hidden,setHidden] = useState(false);
+  const [result,setResult] = useState<{turn:number; ok:boolean}>();
   const [expired,setExpired] = useState(false);
   const [host,setHost] = useState(() => sceneHost(card,session,messages));
   useLayoutEffect(()=>{
@@ -33,9 +35,19 @@ export function DreamSceneCard({card,disabled,fill,act,session='',messages=[]}: 
           const request = {dream_id:card.dream_id,choice:{turn:card.turn,token:card.token,id:c.id}};
           const selected = host.select(request);
           if(!selected) return setExpired(true);
+          setResult(undefined);
           if(selected.action==='fill') fill?.(selected.text);
           else act?.(selected.text,request);
         }}>{c.label} · {h[c.action==='fill'?'draft':c.action]}</button>)}
+      {save && card.can_save && card.dream_id === session && <><button type="button"
+        className="dream-prefs__toggle" disabled={disabled} onClick={async()=>{
+          if(!card.token || Number(card.token.split('.')[0])*1000<=Date.now()) return setExpired(true);
+          setResult(undefined);
+          const ok = await save({dream_id:session,choice:{turn:card.turn,token:card.token,id:'save'}});
+          setResult({turn:card.turn,ok});
+        }}>{m.save}</button>
+        {result?.turn===card.turn && <span role="status">{result.ok ? m.saved : m.saveFailed}</span>}
+      </>}
       <button className="dream-prefs__toggle" onClick={()=>setPaper(!paper)}>{h.skin}</button>
       <button className="dream-prefs__toggle" onClick={()=>{host.revoke();setHidden(true);}}>{h.hide}</button>
       {expired && <span role="alert">{h.stale}</span>}
@@ -45,22 +57,29 @@ export function DreamSceneCard({card,disabled,fill,act,session='',messages=[]}: 
   </details>;
 }
 
-export function ForkMenu({turns, fork, blocked}: {turns:number[]; fork?:(t:number)=>Promise<void>; blocked:boolean}) {
+export function ForkMenu({turns, saves=[], fork, blocked}: {turns:number[]; saves?:{turn:number;slot:number}[];
+  fork?:(t:number,slot?:number)=>Promise<void>; blocked:boolean}) {
   const m = sceneMessages[useI18n().language];
-  const [turn,setTurn] = useState(turns[0]);
+  const options = [...turns.map(turn=>({turn,slot:undefined})), ...saves]
+    .map(point=>({...point,id:point.turn+'-'+(point.slot ?? 0)}));
+  const [selection,setSelection] = useState(options[0]?.id);
+  const selected = options.find(o=>o.id===selection) ?? options[0];
   const [confirm,setConfirm] = useState(false);
   const [failed,setFailed] = useState(false);
   const [busy,setBusy] = useState(false);
-  if(!turns.length || blocked) return <small style={{paddingInline:18}}>{blocked?m.end:m.locked}</small>;
+  if(!selected || blocked) return <small style={{paddingInline:18}}>{blocked?m.end:m.locked}</small>;
   return <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',padding:'8px 18px',fontSize:13}}>
-    <label>{m.turn} <select disabled={busy} value={turn} onChange={e=>{setTurn(Number(e.target.value));setConfirm(false);}}>
-      {turns.map(n=><option key={n} value={n}>{n}</option>)}
+    <label>{m.chooseSave} <select disabled={busy} value={selected.id}
+      onChange={e=>{setSelection(e.target.value);setConfirm(false);setFailed(false);}}>
+      {options.map(o=><option key={o.id} value={o.id}>
+        {(o.slot ? m.manualSave : m.autoSave).replace('{turn}',String(o.turn)).replace('{slot}',String(o.slot))}
+      </option>)}
     </select></label>
     {confirm && <><span>{m.keep}</span><button disabled={busy} onClick={()=>setConfirm(false)}>{m.cancel}</button></>}
     <button className="dream-prefs__toggle" disabled={busy} onClick={async()=>{
       if(!confirm) return setConfirm(true);
       setBusy(true);
-      try { await fork?.(turn); } catch { setFailed(true); } finally { setBusy(false); }
+      try { await fork?.(selected.turn, selected.slot); } catch { setFailed(true); } finally { setBusy(false); }
     }}>{confirm ? m.start : m.branch}</button>
     {failed && <span role="alert">{m.failed}</span>}
   </div>;

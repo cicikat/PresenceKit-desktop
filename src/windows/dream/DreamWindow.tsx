@@ -556,8 +556,8 @@ export function DreamWindow({
             ) : replayDetail ? (
               <DreamReplayTranscript
                 detail={replayDetail}
-                onFork={phase === 'ready' && !groupMode ? turn => runOnce(async () => {
-                  const response = await forkDream(replayDetail.dream_id, replayDetail.char_id, turn);
+                onFork={phase === 'ready' && !groupMode ? (turn, slot) => runOnce(async () => {
+                  const response = await forkDream(replayDetail.dream_id, replayDetail.char_id, turn, slot);
                   if (!response.ok || !response.dream_id) throw new Error('fork_failed');
                   if (!alive.current) return;
                   closeReplay(); setSideOpen(false); entered(response); setPhase("active");
@@ -598,7 +598,7 @@ export function DreamWindow({
             <>
               {!groupMode && active && currentCard && (!currentCard.dream_id || currentCard.dream_id === sessionId) &&
                 <DreamSceneCard key={sessionId} messages={singleChat.messages} session={sessionId ?? ''} card={currentCard} disabled={inputDisabled || chatLoading || !!retentionText}
-                  fill={setDraft} act={(s,a) => void singleChat.send(s,a).finally(refreshState)} />}
+                  save={a => singleChat.save(a).finally(refreshState)} fill={setDraft} act={(s,a) => void singleChat.send(s,a).finally(refreshState)} />}
               {presentationMode === 'live2d' && !isRpgDream ? (
                 <DreamLive2DStage key={sessionId} input={draft} setInput={setDraft}
                   bookmark={bookmark} paused={!!openModal || sideOpen || busy || retentionText !== null}

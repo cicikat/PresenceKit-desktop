@@ -36,7 +36,7 @@ function RpgReplay({ messages }: { messages: DreamArchiveDetailResponse['message
 import { DreamSceneCard, ForkMenu } from './DreamSceneCard';
 
 export interface DreamReplayTranscriptProps {
-  onFork?: (turn:number) => Promise<void>;
+  onFork?: (turn:number, slot?:number) => Promise<void>;
   detail: DreamArchiveDetailResponse;
   herDataUrl: string | null;
   characterName: string;
@@ -98,7 +98,9 @@ export function DreamReplayTranscript({ onFork, detail, herDataUrl, characterNam
       </div>
 
       {item.dream_mode !== 'rpg' && <DreamRecallAccess key={detail.dream_id} item={item} />}
-      {detail.branchable_turns && <ForkMenu key={detail.dream_id} turns={detail.branchable_turns} fork={onFork} blocked={!onFork} />}
+      {detail.readonly_reason ? <small style={{paddingInline:18}}>{detail.readonly_reason}</small> :
+        (detail.branchable_turns || detail.saves) && <ForkMenu key={detail.dream_id} saves={detail.saves}
+          turns={detail.branchable_turns ?? []} fork={onFork} blocked={!onFork} />}
       {detail.messages.slice(-1).map((message,i) => message.scene_view && <DreamSceneCard key={i} card={message.scene_view} />)}
       {detail.partial_read && (
         <div style={{ padding: '7px 24px', color: 'var(--dt-ink-3)', fontSize: 'calc(10px * var(--dream-theme-font-scale, 1))', borderBottom: '1px solid var(--dt-border-soft)', flexShrink: 0 }}>

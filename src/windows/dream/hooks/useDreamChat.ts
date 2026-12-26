@@ -60,6 +60,21 @@ export function useDreamChat(onExited: () => void, session = '') {
     setMessages(prev => appendCapped(prev, { id: newId(), role: 'system', text }));
   }, []);
 
+  const save = useCallback(async (action: SceneAction) => {
+    if (!session || action.dream_id !== session || action.choice.id !== 'save' || loadingRef.current) return false;
+    const request = generation.current;
+    setLoadingState(true);
+    try {
+      const resp = await chooseScene(action);
+      if (request !== generation.current || (resp.dream_id && resp.dream_id !== session)) return false;
+      return !resp.error && resp.saved === true;
+    } catch {
+      return false;
+    } finally {
+      if (request === generation.current) setLoadingState(false);
+    }
+  }, [session]);
+
   const send = useCallback(async (text: string, action?: SceneAction) => {
     const trimmed = normalizeDreamText(text.trim());
     if ((!trimmed && !action) || loadingRef.current || (action && action.dream_id !== session)) return;
@@ -163,5 +178,5 @@ export function useDreamChat(onExited: () => void, session = '') {
     }
   }, [session]);
 
-  return { messages, loading, streamingActive, send, addSystemMsg, latestCard };
+  return { messages, loading, streamingActive, send, save, addSystemMsg, latestCard };
 }
