@@ -20,7 +20,7 @@ export function useDreamCatalog(group: boolean, prefs: boolean, mode: string) {
     let alive = true;
     setStories(null);
     setFailed(false);
-    dreamListScenarios().then(list => { if (alive) setStories(list); })
+    dreamListScenarios().then(list => { if (alive) setStories(mode === 'rpg' ? list.filter(s => !s.graph_version) : list); })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [group, mode, prefs, attempt]);

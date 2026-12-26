@@ -1,5 +1,14 @@
 export const sceneMessages: Record<string, Record<string, string>> = {
   "zh-CN": {
+    "gallery": "结局与插图",
+    "known": "已读",
+    "skipRead": "跳过已读",
+    "normal": "普通结局",
+    "missed": "错过结局",
+    "hidden": "隐藏结局",
+    "unlocked": "已解锁",
+    "items": "本周目物品",
+    "evidence": "沿途线索",
     "branch": "从这里另开一场梦",
     "keep": "原梦会保留。新梦只延续到所选回合。",
     "save": "保存进度",
@@ -17,6 +26,15 @@ export const sceneMessages: Record<string, Record<string, string>> = {
     "end": "请先退出当前的梦。"
   },
   "en-US": {
+    "gallery": "Endings and illustrations",
+    "known": "Read",
+    "skipRead": "Skip read passage",
+    "normal": "Ordinary ending",
+    "missed": "Missed ending",
+    "hidden": "Hidden ending",
+    "unlocked": "Unlocked",
+    "items": "This run",
+    "evidence": "Clues",
     "branch": "Start a new dream here",
     "keep": "The original stays intact. Only the selected prefix is carried over.",
     "save": "Save progress",

@@ -109,7 +109,8 @@ export function normalizeDreamArchiveDetail(value: unknown): DreamArchiveDetailR
   const dreamId = stringValue(raw.dream_id) || metadata?.dream_id || '';
   if (!dreamId || !metadata) return null;
   const reason = stringValue(raw.readonly_reason).trim().slice(0, 128);
-  const restorable = !raw.readonly_reason && !raw.partial_read && !metadata.archive_parse_error;
+  const supported = raw.scenario_graph_version === undefined || raw.scenario_graph_version === 1;
+  const restorable = supported && !raw.readonly_reason && !raw.partial_read && !metadata.archive_parse_error;
   const saves: { turn: number; slot: number }[] = [];
   if (restorable && Array.isArray(raw.saves)) {
     const seen = new Set<string>();
@@ -130,6 +131,7 @@ export function normalizeDreamArchiveDetail(value: unknown): DreamArchiveDetailR
     dream_id: dreamId,
     char_id: stringValue(raw.char_id, metadata.char_id),
     metadata,
+    ...(raw.scenario_graph_version === 1 ? { scenario_graph_version: 1 } : {}),
     ...(reason ? { readonly_reason: reason } : {}),
     ...(saves.length ? { saves } : {}),
     ...(Array.isArray(raw.branchable_turns) && restorable ? {

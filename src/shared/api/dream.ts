@@ -1,3 +1,4 @@
+import { galleries, storyGraph } from './dreamGallery';
 import { invokeGated } from './authGate';
 import type {
   DreamState,
@@ -39,7 +40,10 @@ async function withDreamSettingsTimeout<T>(request: Promise<T>): Promise<T> {
 }
 
 export async function dreamGetState(): Promise<DreamState> {
-  return invokeGated<DreamState>('dream_get_state');
+  const state = await invokeGated<DreamState>('dream_get_state');
+  if (state?.galleries) state.galleries = galleries(state.galleries);
+  if (state?.scenario?.graph) state.scenario = { ...state.scenario, graph: storyGraph(state.scenario.graph) };
+  return state;
 }
 
 export const dreamGetCapabilities = () => invokeGated<DreamCapabilities>('dream_get_capabilities');
@@ -53,6 +57,10 @@ export const dreamRpgTurn = (body: Record<string, unknown>) => invokeGated<RpgTu
 export const dreamRpgCorrection = (body: Record<string, unknown>) => invokeGated<RpgTurnResponse>('dream_rpg_correction', { body });
 
 export async function dreamEnter(options: DreamEnterOptions & { cast?: import('./worldCast').CastChoice } = {}): Promise<DreamEnterResponse> {
+  if (options.dream_mode === 'scenario' && options.script_id && options.scenario_graph_version === 1) {
+    return invokeGated<DreamEnterResponse>('dream_scene_action', { fork: true,
+      body: { dream_mode: 'scenario', script_id: options.script_id, scenario_graph_version: 1 } });
+  }
   return invokeGated<DreamEnterResponse>('dream_enter', {
     entryReason: options.entry_reason ?? null,
     dreamMode: options.dream_mode ?? 'sandbox',
@@ -193,10 +201,12 @@ export async function dreamListScenarios(): Promise<DreamScenarioOption[]> {
     : [];
   return list.flatMap(item => {
     if (!item || typeof item !== 'object') return [];
-    const value = item as { id?: unknown; title?: unknown; source?: unknown };
-    if (typeof value.id !== 'string' || !value.id) return [];
+    const value = item as { id?: unknown; title?: unknown; graph_version?: unknown; source?: unknown };
+    if (typeof value.id !== 'string' || !value.id ||
+      (value.graph_version !== undefined && value.graph_version !== 1)) return [];
     return [{
       id: value.id,
+      ...(value.graph_version === 1 ? { graph_version: 1 as const } : {}),
       title: typeof value.title === 'string' && value.title ? value.title : value.id,
       source: typeof value.source === 'string' ? value.source : 'user',
     }];

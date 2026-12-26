@@ -15,6 +15,7 @@ export interface DreamFlowEntry {
 }
 
 export interface DreamScenarioState {
+  graph?: import('./dreamGallery').StoryGraph;
   script_id?: string | null;
   current_stage_id?: string | null;
   stage_turns?: number | null;
@@ -33,6 +34,7 @@ export interface DreamMirrorCoreState {
 }
 
 export interface DreamState {
+  galleries?: Record<string, import('./dreamGallery').Gallery>;
   scene_card?: import('./sceneCard').SceneCard;
   status: DreamStatus;
   active?: boolean;
@@ -117,6 +119,7 @@ export interface RpgTranscript { entries: RpgTranscriptEntry[]; next_cursor?: st
 export interface RpgTurnResponse { ok?: boolean; request_id?: string; state?: RpgState; entries?: RpgTranscriptEntry[]; error?: string; detail?: { code?: string; [key: string]: unknown }; [key: string]: unknown }
 
 export interface DreamEnterOptions {
+  scenario_graph_version?: 1;
   entry_reason?: string;
   dream_mode?: DreamEntryMode;
   script_id?: string;
@@ -283,6 +286,7 @@ export interface DreamArchiveMessage {
 }
 
 export interface DreamArchiveDetailResponse {
+  scenario_graph_version?: 1;
   branchable_turns?: number[];
   saves?: { turn: number; slot: number }[];
   readonly_reason?: string;
@@ -322,6 +326,7 @@ export interface DreamPresetOption {
 }
 
 export interface DreamScenarioOption {
+  graph_version?: 1;
   id: string;
   title: string;
   source: 'user' | 'legacy' | string;
