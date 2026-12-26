@@ -28,7 +28,7 @@ import { classifyHttpError } from "../../shared/api/httpError";
 import { getUIPref, setUIPref } from "../../shared/uiPreferences";
 import { avatarStore } from "../../shared/avatars/store";
 import type { DreamArchiveDetailResponse, DreamArchiveMetadata, DreamEntryMode } from "../../shared/api/dream-types";
-import { getActiveCharacterName } from "../../shared/activeCharacter";
+import { getActiveCharacterInfo, getActiveCharacterName, subscribeActiveCharacter } from "../../shared/activeCharacter";
 import {
   dreamFontFamily,
   dreamFontUrl,
@@ -75,6 +75,13 @@ export function DreamWindow({
   );
   const catalog = useDreamCatalog(groupMode, openModal === "prefs", entryMode);
   const [cast, setCast] = useState<import('../../shared/api/worldCast').CastChoice>();
+  const [castCharacter, setCastCharacter] = useState(() => getActiveCharacterInfo().id);
+  useEffect(() => subscribeActiveCharacter(({ id }) => {
+    if (id !== castCharacter) {
+      setCast(undefined);
+      setCastCharacter(id);
+    }
+  }), [castCharacter]);
   const [scenarioScriptId, setScenarioScriptId] = useState(() => getUIPref("dream.scenarioScriptId", ""));
   const [appearance, setAppearance] = useState<DreamAppearance>(() => loadDreamAppearance());
   const [backgrounds, setBackgrounds] = useState(() => avatarStore.get().dreamBackgrounds);
@@ -249,6 +256,7 @@ export function DreamWindow({
 
   const handleEnter = async () => {
     if (groupMode && !groupId) return;
+    if (!groupMode && entryMode === "sandbox" && cast && getActiveCharacterInfo().id !== castCharacter) return;
     const scriptId = scenarioScriptId.trim();
     if (!groupMode && (entryMode === "scenario" || entryMode === "rpg") &&
         (!catalog.stories?.some(s => s.id === scriptId) || (entryMode === "rpg" && !catalog.rpg))) {
