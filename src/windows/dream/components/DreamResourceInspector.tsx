@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../shared/i18n";
 import { dependencies, stationExample } from '../sceneHost';
 import { hostMessages } from '../../../shared/i18n/hostMessages';
+import { compatibility } from '../lorePreview';
+import { loreMessages } from '../../../shared/i18n/loreMessages';
 import { DreamCasting } from './DreamCasting';
 import { worldMessages } from "../../../shared/i18n/worldMessages";
 import { inspectResources, type ResourceReport } from "../resourceInspector";
@@ -60,6 +62,7 @@ export function DreamResourceInspector() {
           </div>}
           {report.entries.map(row => <details key={row.id} style={{ paddingInlineStart: 12 }}>
             <summary style={{ cursor: "pointer" }}>{msg[row.kind]} · {row.label || row.path} · {row.enabled ? msg.enabled : msg.disabled}</summary>
+            <strong>{loreMessages[language][compatibility(row)]}</strong>
             <div>{msg.source} · {row.path} · {msg.order} {row.order} · {row.constant ? msg.constant : msg.keys + " " + row.keys.join(", ")}</div>
             {row.depth !== null && <div>{msg.depth} {row.depth}</div>}
             {row.unsupported.length > 0 && <div>{msg.unsupported} · {row.unsupported.map(k => msg[k]).join(" / ")}</div>}

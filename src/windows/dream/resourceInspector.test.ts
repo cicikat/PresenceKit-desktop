@@ -1,4 +1,6 @@
 import { expect, it, vi } from "vitest";
+import { castPlan, fragments } from './castPlan';
+import { compatibility, defaultLore, traceLore, validLore } from './lorePreview';
 import { inspectResources } from "./resourceInspector";
 
 const encode = (s: string) => new TextEncoder().encode(s);
@@ -68,6 +70,55 @@ it("isolates malformed, oversized, conflicting and unsupported inputs and distin
   expect(items[6].notes).toContain("conflict");
   expect(JSON.stringify(items[5])).not.toContain("excluded");
   expect(items[10].notes).toContain("limit");
+});
+
+it('merges shared PNG and JSON lore, traces cycles and budgets without network or edits', async () => {
+  const offline = vi.spyOn(globalThis, 'fetch').mockRejectedValue(Error('offline'));
+  try {
+    const book = { entries: [
+      { keys: ['GATE'], content: 'Bell', order: 9 },
+      { keys: ['bell'], content: 'Gate', order: 1 },
+      { keys: ['gate'], content: 'Secret', enabled: false },
+      { keys: ['gate'], content: 'too expensive', order: 0 },
+      { keys: ['expensive'], content: 'X' },
+      { constant: true, content: 'Seed' },
+      { keys: ['seed'], content: 'Seed' },
+    ] };
+    const image = await png(btoa(JSON.stringify({ spec: 'chara_card_v3', data: { name: 'Actor', character_book: book } })));
+    const reports = await inspectResources([image, file(book)]);
+    const original = JSON.stringify(reports);
+    const rows = fragments(reports);
+    const policy = { ...defaultLore, budget: 8 };
+    const result = traceLore(rows, 'Gate', policy);
+    expect(result.used).toBe(8);
+    expect(result.hits.map(row => row.text)).toEqual(['Gate','Bell']);
+    expect(result.traces.get(rows[1].ref)?.chain).toEqual(['GATE','bell']);
+    expect(rows.map(row => result.traces.get(row.ref)?.reason).slice(0,7)).toEqual([
+      'triggered','triggered','disabled','overBudget','unmatched','resident','duplicate',
+    ]);
+    expect(traceLore(rows, 'gate', { ...policy, depth: 0 }).traces.get(rows[1].ref)?.reason).toBe('depthStop');
+    expect(traceLore(rows, 'gate', { ...policy, limit: 1 }).traces.get(rows[1].ref)?.reason).toBe('overLimit');
+    const plan = castPlan('Gate', rows, false, policy);
+    expect(plan.lore).toEqual(policy);
+    expect(plan.entries).toHaveLength(6);
+    expect(JSON.stringify(plan)).not.toContain('Secret');
+    expect(castPlan('Gate', rows, false)).not.toHaveProperty('lore');
+    expect(JSON.stringify(reports)).toBe(original);
+    expect(offline).not.toHaveBeenCalled();
+  } finally { offline.mockRestore(); }
+});
+
+it('counts code points and classifies unsupported, converted, dependent and direct entries', async () => {
+  const reports = await inspectResources([file({name:'Actor',description:'Intro',character_book:{entries:[
+    {constant:true,content:'Seed'}, {keys:['seed'],content:'🚂'}, {keys:['a'],content:'<script>bad()</script>'},
+    {keys:['x'],content:'probability',probability:50},
+  ]}})]);
+  expect(reports[0].entries.map(compatibility)).toEqual(['converted','direct','direct','dependency','unsupported']);
+  const trace = traceLore(fragments(reports), '', { ...defaultLore, budget: 1 });
+  expect(trace.hits.map(row => row.text)).toEqual(['🚂']);
+  expect(validLore({ ...defaultLore, depth: 5 })).toBe(false);
+  expect(validLore({ ...defaultLore, limit: 0 })).toBe(false);
+  expect(validLore({ ...defaultLore, budget: 2.5 })).toBe(false);
 });
 
 it("does not read cancelled or over-budget sources", async () => {

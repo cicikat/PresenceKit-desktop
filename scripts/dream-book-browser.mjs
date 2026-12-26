@@ -115,6 +115,8 @@ const fixture = process.argv.includes('--ending') ? `
 ` : `
  if(cmd==='dream_get_state') return {status:window.stageStatus||'REALITY_CHAT', dream_id:window.stageStatus?'sleep1':null,scene_label:'雨夜末班车',dream_mode:'sandbox'};
  if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜末班车'}]};
+ if(cmd==='dream_get_settings')return {};
+ if(cmd==='dream_cast_world'&&args?.body)return {revision:'review',versions:[],saved:args.body.confirm==='review'};
  if(cmd==='dream_cast_world' && !args?.body){
    const performances=['self','role','immersive','full','npc'].map((id,i)=>({
      id,identity:i===4?'庄园守夜人':'访客',memory:i<2,relationship:i<2?'familiar':'stranger',
@@ -224,6 +226,27 @@ try {
    check(!await page.evaluate(()=>window.calls.some(c=>c.cmd==='dream_chat')),'unexpected chat');
    check(!errors.length,errors.join(';'));
    console.log('PASS save');
+ }else if(process.argv.includes('--lore')){
+   await page.getByLabel('梦境设置',{exact:true}).click();
+   await page.locator('.dream-prefs__tab').filter({hasText:'世界'}).click();
+   const book={entries:[{content:'月台有灯',keys:['钟声']},{content:'钟声响起',keys:['月台']},
+     {content:'DISABLED_PRIVATE',keys:['钟声'],enabled:false}]};
+   await page.locator('.dream-modal__body input[type=file][multiple]').first().setInputFiles({
+     name:'bell.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(book))});
+   await page.locator('summary').filter({hasText:'选角与另存世界'}).click();
+   await page.getByLabel('世界名',{exact:true}).fill('夜班车');
+   await page.getByLabel('启用世界书增强').check();
+   await page.getByLabel('本地试填正文或关键词').fill('钟声 PRIVATE_SAMPLE');
+   await page.getByText('动态条数 2/32').waitFor();
+   const published=()=>page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_cast_world'&&c.args?.body).map(c=>c.args.body));
+   check((await published()).length===0,'local preview made a request');
+   await page.getByText('发送选中项并预览',{exact:true}).click();
+   await page.getByText('确认另存',{exact:true}).click();
+   await page.getByText('已保存，可在单人梦境封面选择',{exact:true}).waitFor();
+   const calls=await published();
+   check(calls.length===2&&calls[1].confirm==='review'&&calls[1].plan.lore.depth===2,'world save');
+   check(!/DISABLED_PRIVATE|PRIVATE_SAMPLE/.test(JSON.stringify(calls)),'sent unselected text');
+   console.log('PASS lore');
  }else if(process.argv.includes('--cast')){
    const world=page.getByLabel('选角与另存世界'), performance=page.getByLabel('出演方式');
    await world.selectOption('manor');
