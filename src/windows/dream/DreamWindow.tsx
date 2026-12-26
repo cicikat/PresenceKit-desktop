@@ -19,6 +19,7 @@ import { DreamReplayTranscript } from "./components/DreamReplayTranscript";
 import { DreamTextStage } from "./components/DreamTextStage";
 import { DreamLive2DStage } from "./components/DreamLive2DStage";
 import { DreamSceneCard } from './components/DreamSceneCard';
+import { StoryProgress } from './components/DreamGallery';
 import { forkDream, sceneCard } from '../../shared/api/sceneCard';
 import { DreamBookCover } from "./components/DreamBookCover";
 import type { Bookmark } from "./dreamReader";
@@ -272,6 +273,8 @@ export function DreamWindow({
         ? await dreamGroupEnter(groupId!)
         : await dreamEnter({
             dream_mode: entryMode,
+            scenario_graph_version: entryMode === 'scenario'
+              ? catalog.stories?.find(s => s.id === scriptId)?.graph_version : undefined,
             cast: entryMode === "sandbox" ? cast : undefined,
             script_id: entryMode === "scenario" || entryMode === "rpg" ? scriptId : undefined,
           });
@@ -465,6 +468,8 @@ export function DreamWindow({
     busy || archiveFailed || phase !== "active" || chatLoading || retentionText !== null || dreamState?.status === "DREAM_EXIT_REQUESTED";
   const isRpgDream = (dreamState?.dream_mode ?? dreamState?.mode) === "rpg";
   const active = phase === "active" && !archiveFailed;
+  const sendMessage = !groupMode && dreamState?.scenario?.graph
+    ? (text: string) => send(text).finally(refreshState) : send;
   const closing = phase === "closing" && !archiveFailed;
   const setMode = (next: DreamEntryMode) => {
     setPhaseError(null); setEntryMode(next); setUIPref('dream.entryMode', next);
@@ -557,7 +562,7 @@ export function DreamWindow({
               <DreamReplayTranscript
                 detail={replayDetail}
                 onFork={phase === 'ready' && !groupMode ? (turn, slot) => runOnce(async () => {
-                  const response = await forkDream(replayDetail.dream_id, replayDetail.char_id, turn, slot);
+                  const response = await forkDream(replayDetail.dream_id, replayDetail.char_id, turn, slot, replayDetail.scenario_graph_version);
                   if (!response.ok || !response.dream_id) throw new Error('fork_failed');
                   if (!alive.current) return;
                   closeReplay(); setSideOpen(false); entered(response); setPhase("active");
@@ -582,7 +587,7 @@ export function DreamWindow({
           )}
 
           {!replayActive && phase === 'ready' && (
-            <DreamBookCover catalog={catalog} cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
+            <DreamBookCover gallery={dreamState?.galleries?.[scenarioScriptId]} catalog={catalog} cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
               error={phaseError} onMode={setMode} onScript={setScript} onEnter={() => void runOnce(handleEnter)} />
           )}
 
@@ -596,6 +601,8 @@ export function DreamWindow({
 
           {!replayActive && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
+              {!groupMode && active && dreamState?.scenario?.graph &&
+                <StoryProgress key={sessionId} graph={dreamState.scenario.graph} />}
               {!groupMode && active && currentCard && (!currentCard.dream_id || currentCard.dream_id === sessionId) &&
                 <DreamSceneCard key={sessionId} messages={singleChat.messages} session={sessionId ?? ''} card={currentCard} disabled={inputDisabled || chatLoading || !!retentionText}
                   save={a => singleChat.save(a).finally(refreshState)} fill={setDraft} act={(s,a) => void singleChat.send(s,a).finally(refreshState)} />}
@@ -609,7 +616,7 @@ export function DreamWindow({
                   streamingActive={streamingActive}
                   speakerName={dreamCharacterName}
                   inputDisabled={inputDisabled || retentionText !== null}
-                  onSend={send}
+                  onSend={sendMessage}
                 />
               ) : (
                 <DreamTextStage draft={draft} onDraft={setDraft} position={readingPosition}
@@ -622,7 +629,7 @@ export function DreamWindow({
                   mode={mode}
                   roster={groupRoster}
                   speakerName={dreamCharacterName}
-                  onSend={send}
+                  onSend={sendMessage}
                 />
               )}
               {notice && !archiveFailed && <div className="dream-stage-line" role="status">{notice}</div>}

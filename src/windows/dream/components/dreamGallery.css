@@ -1,0 +1,23 @@
+.dream-gallery, .dream-route {
+  margin-inline: auto;
+  width: min(94%, 640px);
+  font: calc(14px * var(--dream-theme-font-scale, 1))/1.6 var(--font-serif);
+  color: var(--dt-ink);
+  overflow-wrap: anywhere;
+}
+.dream-gallery summary { cursor: pointer; text-align: center; padding-block: 6px; color: var(--dt-ink-2); }
+.dream-gallery__tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.dream-gallery__tabs button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dream-gallery__tabs button[aria-pressed=true] { background: var(--dt-surface-2); border-color: var(--dt-border-soft); }
+.dream-ending {
+  display: flex; text-align: start; align-items: center; flex-wrap: wrap; margin-block: 8px;
+  background: var(--dt-surface-2); border: 1px solid var(--dt-border-soft); border-radius: 16px; overflow: hidden;
+}
+.dream-ending svg { flex: 1 1 240px; min-width: 0; margin: 10px; border-radius: 10px; }
+.dream-ending div { flex: 1 1 210px; padding: 14px; }
+.dream-ending h3 { margin: 3px 0 6px; font-size: 1.35em; font-weight: 500; }
+.dream-ending p { margin: 0; white-space: pre-line; }
+.dream-ending small { color: var(--dt-ink-2); letter-spacing: .1em; }
+.dream-route { flex-shrink: 0; max-height: 30%; overflow: auto; }
+.dream-route .dream-gallery { width: 100%; }
+.dream-route__notes { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; padding: 4px; color: var(--dt-ink-2); }

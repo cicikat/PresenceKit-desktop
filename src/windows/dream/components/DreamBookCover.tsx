@@ -1,3 +1,5 @@
+import { EndingShelf } from './DreamGallery';
+import type { Gallery } from '../../../shared/api/dreamGallery';
 import { StoryPicker, type DreamCatalog } from './DreamCatalog';
 import type { DreamEntryMode, DreamScenarioOption } from '../../../shared/api/dream-types';
 import { useI18n } from '../../../shared/i18n';
@@ -7,6 +9,7 @@ import type { CastChoice } from '../../../shared/api/worldCast';
 
 interface CoverProps {
   catalog: DreamCatalog;
+  gallery?: Gallery;
   cast?: CastChoice;
   onCast: (choice?: CastChoice) => void;
   name: string;
@@ -19,7 +22,7 @@ interface CoverProps {
   onEnter: () => void;
 }
 
-export function DreamBookCover({ catalog, cast, onCast, name, group, mode, script, error, onMode, onScript, onEnter }: CoverProps) {
+export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mode, script, error, onMode, onScript, onEnter }: CoverProps) {
   const { t } = useI18n();
   const { rpg, stories } = catalog;
   const chooseStory = !group && (mode === 'scenario' || mode === 'rpg');
@@ -40,6 +43,8 @@ export function DreamBookCover({ catalog, cast, onCast, name, group, mode, scrip
         {chooseStory && <StoryPicker catalog={catalog} script={script} change={onScript} />}
       </div>}
       {!group && mode === 'sandbox' && <CastMenu choice={cast} change={onCast} name={name} />}
+      {!group && mode === 'scenario' && stories?.some(s => s.id === script && s.graph_version === 1) &&
+        gallery && <EndingShelf key={script} gallery={gallery} />}
       {error && <div role="alert">{error}</div>}
       <button className="dream-cover__enter" type="button" disabled={unavailable} onClick={onEnter}>{t('v5.dream.ui.enter')}</button>
     </div>

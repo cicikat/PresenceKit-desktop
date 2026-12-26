@@ -1,4 +1,5 @@
 import { it,expect } from 'vitest';
+import { galleries, storyGraph } from './dreamGallery';
 import { sceneCard } from './sceneCard';
 import { normalizeDreamArchiveDetail } from './dream-replay';
 
@@ -11,6 +12,25 @@ it('rejects mismatched sessions, malformed choices and executable labels',()=>{
   expect(sceneCard({...card,chapter:'<script>'},'station')).toBeUndefined();
   expect(sceneCard({...card,choices:[{...card.choices[0],action:'run'}]},'station')).toBeUndefined();
 });
+it('accepts local ending art only and keeps the gallery separate from run items',()=>{
+  const entry = {id:'home',kind:'normal',text:'Welcome',title:'Home',art:'dawn'};
+  const bad = {...entry,art:'file:///bad'};
+  const shelf = galleries({rain:{endings:[{...entry,requires:['spoiler']},bad],read:['hall'],rewards:['key']}});
+  expect(shelf.rain.endings).toEqual([entry]);
+  const graph = storyGraph({version:1, read:'true', items:[], ending:bad});
+  expect(graph?.read).toBe(false);
+  expect(graph?.ending).toBeUndefined();
+  expect(graph?.items).toEqual([]);
+  expect(storyGraph({version:2,read:true})).toBeUndefined();
+});
+
+it('retains supported graph checkpoints and denies unknown graph versions',()=>{
+  const raw = {dream_id:'rain',char_id:'traveller',metadata:{dream_id:'rain',char_id:'traveller'},
+    scenario_graph_version:1,branchable_turns:[1]};
+  expect(normalizeDreamArchiveDetail(raw)?.scenario_graph_version).toBe(1);
+  expect(normalizeDreamArchiveDetail({...raw,scenario_graph_version:2})?.branchable_turns).toBeUndefined();
+});
+
 it('preserves explicit checkpoints and strips interactive authority on replay',()=>{
   const raw={dream_id:'station',char_id:'traveller',metadata:{dream_id:'station',char_id:'traveller'},
     messages:[{role:'assistant',content:'Hello',scene_view:card}],branchable_turns:[1,false,-4,'2']};

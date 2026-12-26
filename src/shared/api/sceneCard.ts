@@ -22,7 +22,7 @@ export function sceneCard(raw: unknown, session?: string): SceneCard | undefined
     c.choices.some(i => !i || ![i.id,i.label,i.text].every(text) || !['fill','send','state'].includes(i.action))) return;
   return {...view, ...(canSave ? {can_save:true} : {}), dream_id:session, token:c.token, choices:c.choices.map(({id,label,text,action})=>({id,label,text,action}))};
 }
-export const forkDream = (dream_id:string, char_id:string, turn:number, slot?:number) =>
-  invokeGated<DreamEnterResponse>('dream_scene_action',{fork:true, body:{char_id,fork:{dream_id,turn,...(slot === undefined ? {} : {slot})}}});
+export const forkDream = (dream_id:string, char_id:string, turn:number, slot?:number, graphVersion?:1) =>
+  invokeGated<DreamEnterResponse>('dream_scene_action',{fork:true, body:{char_id,...(graphVersion === 1 ? {scenario_graph_version:1} : {}),fork:{dream_id,turn,...(slot === undefined ? {} : {slot})}}});
 export const chooseScene = (body:SceneAction) =>
   invokeGated<DreamChatResponse>('dream_scene_action',{fork:false,body});

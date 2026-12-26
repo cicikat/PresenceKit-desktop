@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject, type React
 import type { DreamMessage, DreamState } from '../../../shared/api/dream-types';
 import { useLive2DStage } from '../../../shared/live2d/useLive2DStage';
 import { backendMoodToFrontend } from '../../../shared/state/mood-mapping';
+import { sceneMessages } from '../../../shared/i18n/sceneMessages';
 import { useI18n } from '../../../shared/i18n';
 import { locate, passages, sendKey, type Bookmark } from '../dreamReader';
 import './dreamReader.css';
@@ -24,7 +25,7 @@ export function DreamLive2DStage({
   roster: Record<string, { label: string }>;
   children?: ReactNode;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const mount = useRef<HTMLDivElement>(null);
   const session = dreamState?.dream_id || '';
   const pages = useMemo(() => passages(session, messages), [session, messages]);
@@ -100,6 +101,12 @@ export function DreamLive2DStage({
             <button type="button" disabled={index <= 0} onClick={() => { setAuto(false); setCursor(pages[index - 1]); }}>
               {t('v5.dream.stage.back')}
             </button>
+            {dreamState?.scenario?.graph?.read && latest?.role === 'her' && page.message === latest.message &&
+              <button type="button" disabled={paused || streaming} onClick={() => {
+                setAuto(false);
+                setCursor(latest);
+                setProgress({ key: JSON.stringify([session, latest.message, latest.part]), count: Array.from(latest.text).length });
+              }}>{sceneMessages[language].skipRead}</button>}
             <button type="button" aria-pressed={auto} onClick={() => setAuto(!auto)}>
               {auto ? t('v5.dream.stage.pause') : t('v5.dream.stage.auto')}
             </button>

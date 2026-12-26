@@ -2,7 +2,18 @@
 import fs from 'node:fs';
 const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').replaceAll('\r\n', '\n');
 const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
-const fixture = process.argv.includes('--save') ? `
+const fixture = process.argv.includes('--ending') ? `
+ const ending={id:'return',kind:'normal',title:'晨雾散去',text:'山路尽头是家。',art:'dawn'};
+ const scenario={script_id:'rain',current_stage_id:'hall',graph:{version:1,clues:['袖口有墨迹'],read:true,items:['badge'],ending:window.concluded?ending:undefined}};
+ if(cmd==='dream_get_state')return {status:window.entered?'DREAM_ACTIVE':'REALITY_CHAT',dream_id:window.entered?'line':null,
+   dream_mode:window.entered?'scenario':null,scenario:window.entered?scenario:undefined,galleries:{rain:{endings:[ending],read:['hall'],rewards:['badge']}}};
+ if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜庄园',graph_version:1}]};
+ if(cmd==='dream_scene_action'){window.entered=true;return {ok:true,dream_id:'line',dream_mode:'scenario'};}
+ if(cmd==='dream_chat'){window.concluded=true;return {dream_id:'line',reply:'窗外，晨雾正在消散。'};}
+ if(cmd==='dream_list_archive')return {items:[{dream_id:'old1',char_id:'fixture-character',summary_title:'前一夜',summary_preview:'未拆开的信',dream_mode:'scenario',valid_turns:2}]};
+ if(cmd==='dream_get_archive')return {dream_id:'old1',char_id:'fixture-character',metadata:{dream_id:'old1',char_id:'fixture-character',dream_mode:'scenario'},
+   messages:[{role:'assistant',content:'拿起信。'}],scenario_graph_version:1,branchable_turns:[1]};
+` : process.argv.includes('--save') ? `
  const card={version:1,dream_id:'manor',turn:1,token:(Math.floor(Date.now()/1000)+480)+'.'+'a'.repeat(64),
    chapter:'雨夜庄园',time:'傍晚',location:'前厅',status:[{label:'钥匙',value:window.key?'有':'无'}],
    choices:window.key?[]:[{id:'var_take',label:'拿钥匙',action:'state',text:''}],can_save:true};
@@ -76,7 +87,35 @@ try {
  check(!await page.locator('.dream-afterglow').count(),'Afterglow on idle');
  await page.locator('.dream-entry__button').click();
  await page.locator('.dream-cover__enter').waitFor();
- if(process.argv.includes('--save')){
+ if(process.argv.includes('--ending')){
+   await page.locator('.dream-cover__choices select').first().selectOption('scenario');
+   await page.getByLabel('选择剧本').selectOption('rain');
+   await page.getByText('结局与插图',{exact:true}).click();
+   await page.getByText('山路尽头是家。').waitFor();
+   check(await page.locator('.dream-gallery svg').count()===1,'unearned gallery entry');
+   await page.locator('.dream-cover__enter').click();
+   await page.getByText('已读',{exact:true}).waitFor();
+   const actions=()=>page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_scene_action').map(c=>c.args));
+   const enter=(await actions())[0];
+   check(enter.fork && enter.body.scenario_graph_version===1 && enter.body.script_id==='rain' && enter.body.dream_mode==='scenario','missing graph version');
+   await page.locator('.dream-chat__textarea').fill('走进晨雾');
+   await page.locator('.dream-chat__send-btn').click();
+   await page.getByText('山路尽头是家。').waitFor();
+   await page.locator('.dream-bookbar__actions button').first().click();
+   await page.getByRole('button',{name:'跳过已读'}).click();
+   check(await page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_chat').length)===1 && (await actions()).length===1,'skip submitted turn');
+   await page.reload();
+   await page.locator('.dream-entry__button').click();
+   await page.locator('.dream-open-book').click();
+   await page.getByText('前一夜',{exact:true}).click();
+   await page.getByText('从这里另开一场梦').click();
+   await page.getByRole('button',{name:'另开一场',exact:true}).click();
+   await page.waitForFunction(()=>window.calls.some(c=>c.cmd==='dream_scene_action'));
+   const fork=(await actions())[0];
+   check(fork.fork && fork.body.scenario_graph_version===1 && fork.body.fork.dream_id==='old1' && fork.body.fork.turn===1,'graph fork mismatch');
+   check(!errors.length,errors.join(';'));
+   console.log('PASS ending');
+ }else if(process.argv.includes('--save')){
    await page.locator('.dream-cover__enter').click();
    await page.locator('.dream-scene-card > summary').click();
    await page.getByRole('button',{name:'保存进度'}).click();
