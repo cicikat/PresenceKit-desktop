@@ -11,6 +11,7 @@ const fixture = process.argv.includes('--rpg') ? `
  if(cmd==='dream_rpg_transcript')return {items:window.rows||[]};
  if(cmd==='dream_rpg_turn'){
    if(!args.body)throw Error('missing body');
+   if(window.failure)return {status:'failed',request_id:args.body.request_id,error:window.failure};
    if(window.conflict){window.conflict=false;window.rev=5;throw Error('HTTP 409|code=RPG_REVISION_CONFLICT');}
    if(!window.rows){
      window.rev=4;
@@ -79,6 +80,13 @@ try {
    check(await input.inputValue()==='调查','lost draft');
    await input.press('Enter');
    await page.waitForFunction(()=>window.calls.some(c=>c.cmd==='dream_rpg_turn'&&c.args.body.expected_scene_revision===5));
+   for(const [code,label] of [['RPG_KP_TIMEOUT','主持人未及时回应'],['RPG_KP_OUTPUT_INVALID','主持人的裁决格式有误'],['RPG_INVALID_SCENE_REFERENCE','场景不允许这次行动']]){
+     await page.evaluate(error=>window.failure=error,code);
+     await input.fill('查看照片');await input.press('Enter');
+     await page.getByText(label,{exact:false}).waitFor({timeout:3000});
+     check(await input.inputValue()==='查看照片' && await input.isEditable(),'failed action lost');
+   }
+   check(await page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_rpg_turn'&&c.args.body.message==='查看照片').length)===3,'automatic retry');
    check(!errors.length,errors.join(';'));
    console.log('PASS RPG');
  } else {
