@@ -33,6 +33,20 @@ const fixture = process.argv.includes('--ending') ? `
  if(cmd==='dream_get_archive')return {dream_id:'old1',char_id:'fixture-character',metadata:{dream_id:'old1',char_id:'fixture-character',dream_mode:'sandbox'},
    messages:[{role:'assistant',content:'钥匙还在桌上。'}],branchable_turns:[1],saves:[{turn:1,slot:2}],readonly_reason:window.locked?'缺少旧世界素材':undefined};
 ` : process.argv.includes('--rpg') ? `
+ if(cmd==='dream_scene_action'&&args.body.improv){
+   const req=args.body.improv;
+   if(!args.fork||args.body.dream_mode!=='rpg'||args.body.script_id||args.body.rpg_party)throw Error('invalid improv');
+   if(req.op==='list')return window.legacy?{ok:true}:{ok:true,modules:window.saved?[window.saved]:[]};
+   if(req.op==='generate'){
+     if(req.theme==='invalid')return {ok:false};
+     if(req.theme!=='雪山悬案'||req.minutes!==90||req.difficulty!=='hard'||req.exclude.join(',')!=='超自然,魔法')throw Error('bad prompt');
+     window.draft={id:'improv_'+(window.discarded?'b':'a').repeat(32),version:1,title:'雪线之外',summary:'营地空无一人',culprit:'隐藏答案'};
+     return {ok:true,preview:window.draft};
+   }
+   if(req.id!==window.draft.id)throw Error('wrong draft');
+   if(req.op==='cancel'){window.draft=null;window.discarded=true;return {ok:true};}
+   if(req.op==='confirm'){window.saved=window.draft;window.draft=null;return {ok:true,preview:window.saved};}
+ }
  if(cmd==='dream_scene_action' && args.body.rpg_party){
    window.entered=true;
    window.party=structuredClone(args.body.rpg_party);
@@ -40,7 +54,7 @@ const fixture = process.argv.includes('--ending') ? `
    for(const c of [window.party.player,window.party.character])Object.assign(c,{hp:10+c.attributes.body,sanity:10+c.attributes.mind,statuses:[]});
    return {ok:true,dream_id:'snow1',dream_mode:'rpg'};
  }
- if(cmd==='dream_get_state')return {rpg_rules:window.party?{version:1,id:'d100'}:undefined,rpg_party:window.party,status:window.entered?'DREAM_ACTIVE':'REALITY_CHAT',dream_mode:window.entered?'rpg':null,dream_id:window.entered?'snow1':null};
+ if(cmd==='dream_get_state')return {rpg_rules:window.party?{version:1,id:window.saved?'d20':'d100'}:undefined,rpg_party:window.party,status:window.entered?'DREAM_ACTIVE':'REALITY_CHAT',dream_mode:window.entered?'rpg':null,dream_id:window.entered?'snow1':null};
  if(cmd==='dream_get_capabilities')return {supported_modes:['scenario','rpg'],rpg:{available:true}};
  if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜庄园',rpg_rules:${process.argv.includes('--party') ? "{version:2,id:'d100'}" : 'undefined'}},...(window.deleted?[]:[{id:'snow',title:'雪山来信',rpg_points:${process.argv.includes('--party') ? 9 : 'undefined'},rpg_rules:${process.argv.includes('--party') ? "{version:1,id:'d100'}" : 'undefined'}}])]};
  if(cmd==='dream_enter'){window.entered=true;return {ok:true,dream_id:'snow1',dream_mode:'rpg'};}
@@ -262,6 +276,40 @@ try {
    check(await page.locator('.dream-cover__enter').isDisabled() && !await story.inputValue(),'deleted story fallback');
    await page.evaluate(()=>window.deleted=false);
    await mode.selectOption('rpg');
+   if(process.argv.includes('--improv')){
+     const button=name=>page.getByRole('button',{name,exact:true});
+     const open=button('即兴开团'), back=button('返回已有剧本'), generate=button('生成草案');
+     await page.evaluate(()=>window.legacy=true);
+     await open.click();
+     await page.getByText('即兴开团暂不可用',{exact:false}).waitFor();
+     check(!await generate.count(),'unsupported generation');
+     await back.click();
+     await page.evaluate(()=>window.legacy=false);
+     await open.click();
+     await page.getByLabel('题材').fill('invalid');
+     await generate.click();
+     await page.getByText('草案未通过校验',{exact:false}).waitFor();
+     await back.click();
+     check(await story.inputValue()==='snow','lost existing story');
+     await open.click();
+     await page.getByLabel('题材').fill('雪山悬案');
+     await page.getByLabel('难度').selectOption('hard');
+     await page.getByLabel('时长（分钟）').selectOption('90');
+     await page.getByLabel('禁用元素',{exact:false}).fill('超自然，魔法');
+     await generate.click();
+     await page.getByText('营地空无一人').waitFor();
+     check(!await page.getByText('隐藏答案').count()&&!await page.locator('.dream-cover__enter').count(),'unsafe draft');
+     await button('取消草案').click();
+     await generate.click();
+     await button('确认并保存').click();
+     await page.locator('[data-party-rules=d20]').waitFor();
+     check(await page.evaluate(()=>window.discarded&&window.saved&&!window.entered),'premature entry');
+     await back.click();
+     await open.click();
+     await button('雪线之外').click();
+     await page.locator('[data-party-rules=d20]').waitFor();
+     await page.locator('[data-party-confirm]').check();
+   }
    if(process.argv.includes('--party')){
      const rules=await page.locator('[data-party-rules=d100]').innerText();
      check(['D100 调查','低值成功','先手','2 HP'].every(s=>rules.includes(s)),'missing rule summary');
@@ -296,6 +344,12 @@ try {
    if(process.argv.includes('--party')){
      const req=calls.find(c=>c.cmd==='dream_scene_action').args.body;
      check(req.script_id==='snow'&&req.rpg_party.version===1&&req.rpg_party.player.job==='气象员','wrong party');
+   }else if(process.argv.includes('--improv')){
+     const body=calls.find(c=>c.cmd==='dream_scene_action'&&c.args.body.rpg_party).args.body;
+     check(body.script_id==='improv_'+'b'.repeat(32)&&!body.improv,'wrong saved module');
+     for(const card of [body.rpg_party.player,body.rpg_party.character]){
+       check(Object.values({...card.attributes,...card.skills}).reduce((a,b)=>a+b,0)===9,'wrong improv budget');
+     }
    }else check(calls.find(c=>c.cmd==='dream_enter').args.scriptId==='snow','wrong script');
    const turns=calls.filter(c=>c.cmd==='dream_rpg_turn');
    check(turns[0].args.body.expected_scene_revision===3 && turns[0].args.body.dream_id==='snow1','session mismatch');
