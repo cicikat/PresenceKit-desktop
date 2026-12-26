@@ -1,3 +1,4 @@
+import type { StoryPace } from './dreamGallery';
 import { invokeGated } from './authGate';
 import type { DreamEnterResponse, DreamChatResponse } from './dream-types';
 
@@ -24,5 +25,7 @@ export function sceneCard(raw: unknown, session?: string): SceneCard | undefined
 }
 export const forkDream = (dream_id:string, char_id:string, turn:number, slot?:number, graphVersion?:1) =>
   invokeGated<DreamEnterResponse>('dream_scene_action',{fork:true, body:{char_id,...(graphVersion === 1 ? {scenario_graph_version:1} : {}),fork:{dream_id,turn,...(slot === undefined ? {} : {slot})}}});
+export const changeStoryPace = (dream_id:string, pace:StoryPace) =>
+  invokeGated<{dream_id:string;pace:StoryPace}>('dream_scene_action',{fork:false,body:{dream_id,pace}});
 export const chooseScene = (body:SceneAction) =>
   invokeGated<DreamChatResponse>('dream_scene_action',{fork:false,body});

@@ -6,7 +6,8 @@ export interface Ending {
   art: 'moon' | 'rain' | 'dawn';
 }
 export interface Gallery { endings: Ending[]; read: string[]; rewards: string[] }
-export interface StoryGraph { version: 1; clues: string[]; hint: string; read: boolean; items: string[]; ending?: Ending }
+export interface StoryPace { mode: 'free' | 'guided' | 'strict'; paused: boolean; version: number }
+export interface StoryGraph { version: 1; pace?: StoryPace; clues: string[]; hint: string; read: boolean; items: string[]; ending?: Ending }
 
 const list = (input: unknown): string[] =>
   Array.isArray(input) ? input.filter((v): v is string => typeof v === 'string' && !!v.trim()) : [];
@@ -33,6 +34,10 @@ export function galleries(input: unknown): Record<string, Gallery> {
 export function storyGraph(input: unknown): StoryGraph | undefined {
   const item = input as StoryGraph | undefined;
   if (item?.version !== 1) return;
-  return { version: 1, clues: list(item.clues), hint: typeof item.hint === 'string' ? item.hint : '',
+  const p = item.pace;
+  const pace = p && ['free','guided','strict'].includes(p.mode) && typeof p.paused === 'boolean'
+    && Number.isSafeInteger(p.version) && p.version >= 0
+    ? {mode:p.mode,paused:p.paused,version:p.version} : undefined;
+  return { version: 1, pace, clues: list(item.clues), hint: typeof item.hint === 'string' ? item.hint : '',
     read: item.read === true, items: list(item.items), ending: ending(item.ending) };
 }

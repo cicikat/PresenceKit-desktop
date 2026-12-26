@@ -1,5 +1,7 @@
 export const sceneMessages: Record<string, Record<string, string>> = {
   "zh-CN": {
+    "pace": "主线节奏", "free": "自由", "guided": "引导", "strict": "严格",
+    "pausePlot": "暂停主线", "resumePlot": "恢复主线", "paceError": "主线状态已变化，请重试。",
     "gallery": "结局与插图",
     "known": "已读",
     "skipRead": "跳过已读",
@@ -26,6 +28,8 @@ export const sceneMessages: Record<string, Record<string, string>> = {
     "end": "请先退出当前的梦。"
   },
   "en-US": {
+    "pace": "Story pace", "free": "Free", "guided": "Guided", "strict": "Strict",
+    "pausePlot": "Pause story", "resumePlot": "Resume story", "paceError": "Story state changed. Please try again.",
     "gallery": "Endings and illustrations",
     "known": "Read",
     "skipRead": "Skip read passage",

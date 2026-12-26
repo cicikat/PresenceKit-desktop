@@ -602,7 +602,8 @@ export function DreamWindow({
           {!replayActive && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
               {!groupMode && active && dreamState?.scenario?.graph &&
-                <StoryProgress key={sessionId} graph={dreamState.scenario.graph} />}
+                <StoryProgress key={sessionId} graph={dreamState.scenario.graph} session={sessionId ?? ''}
+                  refresh={refreshState} disabled={inputDisabled || chatLoading || !!retentionText} />}
               {!groupMode && active && currentCard && (!currentCard.dream_id || currentCard.dream_id === sessionId) &&
                 <DreamSceneCard key={sessionId} messages={singleChat.messages} session={sessionId ?? ''} card={currentCard} disabled={inputDisabled || chatLoading || !!retentionText}
                   save={a => singleChat.save(a).finally(refreshState)} fill={setDraft} act={(s,a) => void singleChat.send(s,a).finally(refreshState)} />}
