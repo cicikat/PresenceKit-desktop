@@ -2,7 +2,14 @@
 import fs from 'node:fs';
 const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').replaceAll('\r\n', '\n');
 const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
-const fixture = process.argv.includes('--station') ? `
+const fixture = process.argv.includes('--adapter') ? `
+ const visible={label:'车票',value:'三号车厢'};
+ const card={version:1,dream_id:'adapter',turn:1,token:(window.cardExpiry ||= Math.floor(Date.now()/1000)+480)+'.'+'a'.repeat(64),
+   chapter:'夜车',location:'南站',time:'夜间',status:[visible,{label:'天气',value:'雨'}],secret:'不应出现',
+   draft_adapter:{version:1,rows:[visible]},choices:[{id:'ask',label:'问路',action:'fill',text:'怎么走？'}]};
+ if(cmd==='dream_get_state')return window.entered?{status:'DREAM_ACTIVE',dream_id:'adapter',dream_mode:'sandbox',scene_card:card}:{status:'REALITY_CHAT'};
+ if(cmd==='dream_enter'){window.entered=true;return {ok:true,dream_id:'adapter',dream_mode:'sandbox',scene_card:card};}
+` : process.argv.includes('--station') ? `
  const stationCard = () => {
    const turn = window.stationTurn || 1;
    return {version:1,dream_id:'station',turn,token:(window.stationExpiry ||= Math.floor(Date.now()/1000)+480)+'.'+String(turn).repeat(64),
@@ -212,6 +219,48 @@ try {
    check(fork.fork && fork.body.scenario_graph_version===1 && fork.body.fork.dream_id==='old1' && fork.body.fork.turn===1,'graph fork mismatch');
    check(!errors.length,errors.join(';'));
    console.log('PASS ending');
+ }else if(process.argv.includes('--adapter')){
+   await page.evaluate(()=>{
+     const RealWorker=window.Worker;
+     window.adapterRows=[];window.terminated=0;
+     window.Worker=class extends RealWorker {
+       postMessage(rows,...rest){
+         window.adapterRows.push(rows);
+         if(!window.stall)super.postMessage(rows,...rest);
+       }
+       terminate(){window.terminated++;super.terminate();}
+     };
+   });
+   await page.locator('.dream-cover__enter').click();
+   await page.locator('.dream-scene-card > summary').click();
+   const box=page.locator('.dream-card-adapter'), draft=page.locator('.dream-chat__textarea');
+   const click=name=>box.getByRole('button',{name,exact:true}).click();
+   const run=async()=>{await click('授权本卡一次');await click('用公开变量填入草稿');};
+   await click('授权本卡一次');
+   check(await page.evaluate(()=>window.adapterRows.length===0),'worker before user request');
+   await click('用公开变量填入草稿');
+   await box.getByText(/已填入草稿/).waitFor();
+   check(await draft.inputValue()==='车票 · 三号车厢','wrong adapter text');
+   check(await page.evaluate(()=>JSON.stringify(window.adapterRows)===JSON.stringify([[{label:'车票',value:'三号车厢'}]])&&window.terminated===1),'worker received nonpublic input or remained active');
+   await draft.fill('保留草稿');
+   await page.evaluate(()=>window.stall=true);
+   await run();
+   await click('撤销授权');
+   await box.getByText(/已撤销授权/).waitFor();
+   check(await page.evaluate(()=>window.terminated===2),'worker survived revoke');
+   await run();
+   await box.getByText(/等待超时/).waitFor();
+   check(await page.evaluate(()=>window.terminated===3),'worker survived timeout');
+   await page.evaluate(()=>window.Worker=undefined);
+   await run();
+   await box.getByText(/隔离环境不可用/).waitFor();
+   check(await draft.inputValue()==='保留草稿','failed helper overwrote draft');
+   await page.getByRole('button',{name:/问路/}).click();
+   check(await draft.inputValue()==='怎么走？','native choice blocked');
+   await draft.fill('继续故事');
+   check(await draft.inputValue()==='继续故事'&&!await page.evaluate(()=>window.calls.some(c=>['dream_chat','dream_scene_action'].includes(c.cmd))),'draft unexpectedly submitted');
+   check(!errors.length,errors.join(';'));
+   console.log('PASS adapter');
  }else if(process.argv.includes('--station')){
    await page.locator('.dream-cover__enter').click();
    const card=page.locator('.dream-scene-card'),rich=card.locator('.dream-card-template');

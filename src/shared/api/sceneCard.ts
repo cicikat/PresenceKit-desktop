@@ -5,11 +5,21 @@ import type { DreamEnterResponse, DreamChatResponse } from './dream-types';
 export type SceneChoice = { id: string; action: 'fill' | 'send' | 'state'; label: string; text: string };
 export type SceneCard = { version: 1; dream_id?: string; turn: number; token?: string; can_save?: boolean;
   presentation?: 'journal-v1' | 'station-v1'; unsupportedTemplate?: true; ignoredMvu?: true;
+  draft_adapter?: { version: 1; rows: { label: string; value: string }[] };
   chapter: string; time: string; location: string;
   status: { label: string; value: string }[]; choices: SceneChoice[] };
 export type SceneAction = { dream_id: string; choice: { turn: number; token: string; id: string } };
 
 const text = (v: unknown) => typeof v === 'string' && v.length <= 128 && !/[<>]/.test(v);
+export function adapterRows(card: SceneCard) {
+  const adapter = card.draft_adapter;
+  if (!adapter || adapter.version !== 1 || Object.keys(adapter).sort().join() !== 'rows,version' ||
+    !Array.isArray(adapter.rows) || !adapter.rows.length || adapter.rows.length > 7 ||
+    adapter.rows.some(r => !r || Object.keys(r).sort().join() !== 'label,value' || !text(r.label) ||
+      !text(r.value) || !card.status.some(s => s.label === r.label && s.value === r.value))) return;
+  return adapter.rows.map(({label,value}) => ({label,value}));
+}
+
 export function sceneCard(raw: unknown, session?: string): SceneCard | undefined {
   const c = raw as SceneCard;
   if (!c || c.version !== 1 || !Number.isSafeInteger(c.turn) || c.turn < 0 ||
@@ -23,6 +33,8 @@ export function sceneCard(raw: unknown, session?: string): SceneCard | undefined
     || !Array.isArray(c.choices) || c.choices.length > 8 ||
     c.choices.some(i => !i || ![i.id,i.label,i.text].every(text) || !['fill','send','state'].includes(i.action))) return;
   if (c.choices.length) {
+    const rows = adapterRows(c);
+    if (rows) view.draft_adapter = {version:1, rows};
     if (c.presentation === 'journal-v1' || c.presentation === 'station-v1') view.presentation = c.presentation;
     else if (c.presentation !== undefined) view.unsupportedTemplate = true;
     if ('mvu' in c) view.ignoredMvu = true;

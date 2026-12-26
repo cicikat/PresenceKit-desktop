@@ -1,5 +1,12 @@
 export const hostMessages: Record<string, Record<string, string>> = {
   "zh-CN": {
+    adapterNotice: '内置草稿助手只读取本卡公开变量，替换一次草稿，不会发送。导入脚本不会运行。',
+    adapterAllow: '授权本卡一次', adapterRun: '用公开变量填入草稿', adapterCancel: '撤销授权',
+    adapterBusy: '正在生成草稿…', adapterDone: '已填入草稿，本次授权已结束。',
+    adapter_revoked: '已撤销授权。', adapter_expired: '本卡已过期。', adapter_crossSession: '不能跨场使用。',
+    adapter_unavailable: '隔离环境不可用，请使用原生选项。', adapter_timeout: '等待超时，助手已停止。',
+    adapter_file: '不允许读取文件。', adapter_network: '不允许访问网络。', adapter_credentials: '不允许读取凭据。',
+    adapter_tools: '不允许调用现实工具。', adapter_hidden: '仅提供公开变量。', adapter_invalid: '无法识别这条请求。',
     platformTitle: '站台', ticket: '车票', revisit: '再看车票', platform: '前往站台', back: '返回正文',
     off: '关闭富文本', on: '开启富文本', plain: '已关闭富文本，继续使用原生选项。',
     unsupported: '未知模板，继续使用原生选项。', failed: '模板校验失败，继续使用原生选项。',
@@ -29,6 +36,13 @@ export const hostMessages: Record<string, Record<string, string>> = {
     "stale": "选择已过期，请刷新场景。"
   },
   "en-US": {
+    adapterNotice: 'The built-in helper reads only public variables on this card and replaces the draft once. It never sends or runs imported scripts.',
+    adapterAllow: 'Allow once on this card', adapterRun: 'Fill draft from public variables', adapterCancel: 'Revoke access',
+    adapterBusy: 'Preparing draft…', adapterDone: 'Draft filled. Permission has ended.',
+    adapter_revoked: 'Permission revoked.', adapter_expired: 'Card expired.', adapter_crossSession: 'Cannot use across dreams.',
+    adapter_unavailable: 'Isolation unavailable. Use native options.', adapter_timeout: 'Timed out. Helper stopped.',
+    adapter_file: 'File access denied.', adapter_network: 'Network access denied.', adapter_credentials: 'Credential access denied.',
+    adapter_tools: 'Real-world tools blocked.', adapter_hidden: 'Only public variables are available.', adapter_invalid: 'Unknown request.',
     platformTitle: 'Platform', ticket: 'Ticket', revisit: 'View ticket again', platform: 'Go to platform', back: 'Back to story',
     off: 'Disable rich text', on: 'Enable rich text', plain: 'Rich text is off. Native options remain available.',
     unsupported: 'Unknown template. Native options remain available.', failed: 'Template validation failed. Native options remain available.',

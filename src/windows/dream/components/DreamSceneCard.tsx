@@ -1,3 +1,4 @@
+import { createDraftAdapter } from '../draftAdapter';
 import { SceneTemplate } from './SceneTemplate';
 import { useState, useLayoutEffect, useRef } from 'react';
 import { sceneHost } from '../sceneHost';
@@ -5,6 +6,52 @@ import { hostMessages } from '../../../shared/i18n/hostMessages';
 import type { SceneCard, SceneAction } from '../../../shared/api/sceneCard';
 import { sceneMessages } from '../../../shared/i18n/sceneMessages';
 import { useI18n } from '../../../shared/i18n';
+
+function CardDraft({card, session, fill}: {card: SceneCard; session: string; fill: (text: string) => void}) {
+  const h = hostMessages[useI18n().language];
+  const active = useRef<ReturnType<typeof createDraftAdapter> | null>(null);
+  const [status, setStatus] = useState('');
+  const expires = Number(card.token?.split('.')[0]) * 1000;
+  function stop() {
+    const old = active.current;
+    active.current = null;
+    old?.revoke();
+  }
+  useLayoutEffect(() => {
+    let timer: number;
+    function check() {
+      const delay = expires - Date.now();
+      if (delay > 0) timer = window.setTimeout(check, Math.min(delay, 2147483647));
+      else { stop(); setStatus('adapter_expired'); }
+    }
+    check();
+    return () => { window.clearTimeout(timer); stop(); };
+  }, [expires]);
+  async function run() {
+    const current = active.current;
+    if (!current || status !== 'authorized') return;
+    setStatus('adapterBusy');
+    const result = await current.run(card, session);
+    if (active.current !== current) return;
+    stop();
+    if (Date.now() >= expires) return setStatus('adapter_expired');
+    if ('reason' in result) return setStatus('adapter_' + result.reason);
+    fill(result.text);
+    setStatus('adapterDone');
+  }
+  return <div className="dream-card-adapter" style={{display:'flex', gap:8, flexWrap:'wrap', alignItems:'center'}}>
+    <small>{h.adapterNotice}</small>
+    {status === 'authorized' || status === 'adapterBusy' ? <>
+      <button className="dream-prefs__toggle" type="button" disabled={status === 'adapterBusy'} onClick={run}>{h.adapterRun}</button>
+      <button className="dream-prefs__toggle" type="button" onClick={() => { stop(); setStatus('adapter_revoked'); }}>{h.adapterCancel}</button>
+    </> : <button className="dream-prefs__toggle" type="button" disabled={status === 'adapter_expired'} onClick={() => {
+      if (Date.now() >= expires) return setStatus('adapter_expired');
+      active.current = createDraftAdapter(card, session);
+      setStatus('authorized');
+    }}>{h.adapterAllow}</button>}
+    {status && status !== 'authorized' && <small role="status">{h[status]}</small>}
+  </div>;
+}
 
 export function DreamSceneCard({card,disabled,fill,act,save,session='',messages=[]}: {card:SceneCard; disabled?:boolean;
   session?:string; messages?:{role:string;text:string}[];
@@ -23,6 +70,7 @@ export function DreamSceneCard({card,disabled,fill,act,save,session='',messages=
   useLayoutEffect(() => {
     if (started.current !== undefined) setElapsed(Math.max(0, performance.now() - started.current));
   }, [click]);
+  const [nativeUse, setNativeUse] = useState(0);
   const [paper,setPaper] = useState(false);
   const [hidden,setHidden] = useState(false);
   const [result,setResult] = useState<{turn:number; ok:boolean}>();
@@ -41,6 +89,7 @@ export function DreamSceneCard({card,disabled,fill,act,save,session='',messages=
           const selected = host.select(request);
           if(!selected) return setExpired(true);
           timed();
+          setNativeUse(n => n + 1);
           setResult(undefined);
           if(selected.action==='fill') fill?.(selected.text);
           else act?.(selected.text,request);
@@ -51,6 +100,9 @@ export function DreamSceneCard({card,disabled,fill,act,save,session='',messages=
     position:'relative',zIndex:2,background:paper?'var(--dt-surface-1)':'var(--dt-surface-2)',fontFamily:paper?'var(--font-serif)':'inherit'}}>
     <summary style={{cursor:'pointer'}}>{[card.chapter,card.location,card.time].filter(Boolean).join(' · ')} · {m.inspect}</summary>
     {!!card.choices.length && <>
+      {fill && !disabled && card.draft_adapter && card.token && card.dream_id === session && session &&
+        <CardDraft key={JSON.stringify([session, card.turn, card.token, card.draft_adapter.rows, nativeUse])}
+          card={card} session={session} fill={fill} />}
       {rich ? <SceneTemplate key={card.turn} card={card} choices={choices} timed={timed}/> : <small>{h.plain}</small>}
       <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
         {card.presentation && <button className="dream-prefs__toggle" onClick={()=>{timed();setRich(!rich);}}>{rich?h.off:h.on}</button>}
