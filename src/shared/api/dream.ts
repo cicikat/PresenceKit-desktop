@@ -1,7 +1,7 @@
 import { galleries, storyGraph } from './dreamGallery';
 import { invokeGated } from './authGate';
 import type {
-  DreamState,
+  DreamState, RpgRules,
   DreamEnterOptions,
   DreamEnterResponse,
   DreamChatResponse,
@@ -39,8 +39,22 @@ async function withDreamSettingsTimeout<T>(request: Promise<T>): Promise<T> {
   }
 }
 
+function publicRules(raw: unknown): RpgRules | undefined {
+  if (raw === undefined) return;
+  if (!raw || typeof raw !== 'object') return 'unsupported';
+  const { version, id, direction, damage } = raw as Record<string, unknown>;
+  if (version !== 1) return 'unsupported';
+  if (id === 'light' || id === 'd100' || id === 'd20' || id === 'survival') return { version, id };
+  if (id !== 'custom') return 'unsupported';
+  if (direction === undefined && damage === undefined) return { version, id };
+  if ((direction !== 'low' && direction !== 'high') || typeof damage !== 'number'
+      || !Number.isInteger(damage) || damage < 1 || damage > 5) return 'unsupported';
+  return { version, id, direction, damage };
+}
+
 export async function dreamGetState(): Promise<DreamState> {
   const state = await invokeGated<DreamState>('dream_get_state');
+  if (state?.rpg_rules !== undefined) state.rpg_rules = publicRules(state.rpg_rules);
   const party = state?.rpg_party;
   if (party) {
     const cards = [party.player, party.character];
@@ -217,11 +231,12 @@ export async function dreamListScenarios(): Promise<DreamScenarioOption[]> {
     : [];
   return list.flatMap(item => {
     if (!item || typeof item !== 'object') return [];
-    const value = item as { id?: unknown; title?: unknown; graph_version?: unknown; rpg_points?: unknown; source?: unknown };
+    const value = item as { id?: unknown; title?: unknown; graph_version?: unknown; rpg_points?: unknown; rpg_rules?: unknown; source?: unknown };
     if (typeof value.id !== 'string' || !value.id ||
       (value.graph_version !== undefined && value.graph_version !== 1)) return [];
     return [{
       id: value.id,
+      ...(value.rpg_rules !== undefined ? { rpg_rules: publicRules(value.rpg_rules) } : {}),
       ...(typeof value.rpg_points === 'number' && Number.isInteger(value.rpg_points)
         && value.rpg_points >= 6 && value.rpg_points <= 12 ? { rpg_points: value.rpg_points } : {}),
       ...(value.graph_version === 1 ? { graph_version: 1 as const } : {}),

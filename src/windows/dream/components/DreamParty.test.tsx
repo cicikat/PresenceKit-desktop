@@ -33,3 +33,24 @@ it('requires confirmation and keeps private backgrounds out of both visible shee
   expect(visible).not.toContain('private');
   expect(renderToStaticMarkup(<PartyRoster name="Guide"/>)).toContain(m.missing);
 });
+
+it('presents each public pack without exposing dice results or enabling unknown rules', () => {
+  const party = startingParty(9, m);
+  for (const [id, direction, damage] of [
+    ['light','high',1], ['d100','low',2], ['d20','high',2], ['survival','low',3],
+  ] as const) {
+    const sheet = renderToStaticMarkup(<PartyRoster party={party} name="Guide" rules={{version:1,id}}/>);
+    expect(sheet).toContain(m[id]);
+    expect(sheet).toContain(m[direction]);
+    expect(sheet).toContain(damage + ' HP');
+    expect(sheet).toContain(m.order);
+  }
+  const custom = renderToStaticMarkup(<PartyRoster party={party} name="Guide"
+    rules={{ version: 1, id: 'custom', direction: 'low', damage: 4 }}/>);
+  expect(custom).toContain(m.custom);
+  expect(custom).toContain(m.low);
+  expect(custom).toContain('4 HP');
+  const form = renderToStaticMarkup(<PartyWizard points={9} name="Guide" rules="unsupported" onEnter={() => {}}/>);
+  expect(form).toContain(m.unsupported);
+  expect(form).toMatch(/class="dream-cover__enter"[^>]*disabled/);
+});

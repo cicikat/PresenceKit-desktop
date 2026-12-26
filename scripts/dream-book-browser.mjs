@@ -40,9 +40,9 @@ const fixture = process.argv.includes('--ending') ? `
    for(const c of [window.party.player,window.party.character])Object.assign(c,{hp:10+c.attributes.body,sanity:10+c.attributes.mind,statuses:[]});
    return {ok:true,dream_id:'snow1',dream_mode:'rpg'};
  }
- if(cmd==='dream_get_state')return {rpg_party:window.party,status:window.entered?'DREAM_ACTIVE':'REALITY_CHAT',dream_mode:window.entered?'rpg':null,dream_id:window.entered?'snow1':null};
+ if(cmd==='dream_get_state')return {rpg_rules:window.party?{version:1,id:'d100'}:undefined,rpg_party:window.party,status:window.entered?'DREAM_ACTIVE':'REALITY_CHAT',dream_mode:window.entered?'rpg':null,dream_id:window.entered?'snow1':null};
  if(cmd==='dream_get_capabilities')return {supported_modes:['scenario','rpg'],rpg:{available:true}};
- if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜庄园'},...(window.deleted?[]:[{id:'snow',title:'雪山来信',rpg_points:${process.argv.includes('--party') ? 9 : 'undefined'}}])]};
+ if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜庄园',rpg_rules:${process.argv.includes('--party') ? "{version:2,id:'d100'}" : 'undefined'}},...(window.deleted?[]:[{id:'snow',title:'雪山来信',rpg_points:${process.argv.includes('--party') ? 9 : 'undefined'},rpg_rules:${process.argv.includes('--party') ? "{version:1,id:'d100'}" : 'undefined'}}])]};
  if(cmd==='dream_enter'){window.entered=true;return {ok:true,dream_id:'snow1',dream_mode:'rpg'};}
  if(cmd==='dream_rpg_state')return {session:{dream_id:'snow1',scene_revision:window.rev||3,status:'active'}};
  if(cmd==='dream_rpg_transcript')return {items:window.rows||[]};
@@ -52,6 +52,7 @@ const fixture = process.argv.includes('--ending') ? `
    if(window.conflict){window.conflict=false;window.rev=5;throw Error('HTTP 409|code=RPG_REVISION_CONFLICT');}
    if(!window.rows){
      window.rev=4;
+     if(window.party)Object.assign(window.party.player,{hp:9,statuses:['擦伤']});
      window.rows=[{lane:'shared',kind:'resolution',content:'门开了',correlation_id:args.body.request_id}];
      throw Error('timeout');
    }
@@ -209,6 +210,11 @@ try {
  if(process.argv.includes('--rpg')){
    const mode=page.locator('.dream-cover select').first(), story=page.locator('.dream-cover select').nth(1);
    await mode.selectOption('rpg');
+   if(process.argv.includes('--party')){
+     await story.selectOption('rain');
+     await page.getByText('此规则包暂不支持',{exact:false}).waitFor({timeout:4000});
+     check(await page.locator('.dream-cover__enter').isDisabled(),'unsupported rule version');
+   }
    await story.selectOption('snow',{timeout:3000});
    await page.evaluate(()=>window.deleted=true);
    await mode.selectOption('scenario');
@@ -217,6 +223,8 @@ try {
    await page.evaluate(()=>window.deleted=false);
    await mode.selectOption('rpg');
    if(process.argv.includes('--party')){
+     const rules=await page.locator('[data-party-rules=d100]').innerText();
+     check(['D100 调查','低值成功','先手','2 HP'].every(s=>rules.includes(s)),'missing rule summary');
      const confirm=page.locator('[data-party-confirm]');
      const enter=page.locator('.dream-cover__enter');
      const player=page.locator('[data-party-card=player]');
@@ -235,11 +243,15 @@ try {
      const roster=page.locator('[data-party-roster]');
      await roster.locator('summary').click();
      const text=await roster.innerText();
+     check(text.includes('D100 调查')&&text.includes('低值成功')&&text.includes('2 HP'),'missing active rules');
      check(text.includes('气象员')&&!text.includes('独自登过山顶'),'party projection');
    }
    const input=page.locator('.dream-rpg input');
    await input.fill('敲门');await input.press('Enter');
    await page.getByText('门开了',{exact:true}).waitFor();
+   if(process.argv.includes('--party')){
+     await page.locator('[data-party-roster] article').first().getByText(/HP 9 · SAN .*擦伤/).waitFor({timeout:4000});
+   }
    const calls=await page.evaluate(()=>window.calls);
    if(process.argv.includes('--party')){
      const req=calls.find(c=>c.cmd==='dream_scene_action').args.body;

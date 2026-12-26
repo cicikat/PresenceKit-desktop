@@ -1,5 +1,9 @@
 export const partyMessages: Record<string, Record<string, string>> = {
   'zh-CN': {
+    light: '轻量规则', d100: 'D100 调查', d20: 'D20 冒险', survival: '生存规则', custom: '自定义规则',
+    low: '低值成功', high: '高值成功', damage: '战败损失 {amount} HP', module: '成功方向与伤害由模组设定',
+    order: '敏捷高者先手，同敏捷玩家先手。对抗平局守方胜。',
+    unsupported: '此规则包暂不支持，请升级客户端或选择其他模组。',
     player: '我的人物卡', character: '同行者', job: '职业', trait: '特质', background: '私人背景（选填）',
     body: '体魄', mind: '心智', agility: '敏捷', observe: '观察', persuade: '说服', fight: '格斗',
     scout: '调查员', careful: '善于捕捉细节', guide: '向导', calm: '临危不乱',
@@ -8,6 +12,10 @@ export const partyMessages: Record<string, Record<string, string>> = {
     missing: '本团未配置人物卡', healthy: '状态正常',
   },
   'en-US': {
+    light: 'Light rules', d100: 'D100 investigation', d20: 'D20 adventure', survival: 'Survival', custom: 'Custom rules',
+    low: 'Roll low', high: 'Roll high', damage: 'The loser takes {amount} HP damage', module: 'The module sets the roll direction and damage',
+    order: 'Higher agility acts first. The player acts first on equal agility. Defenders win ties.',
+    unsupported: 'Unsupported rules. Update the client or choose another module.',
     player: 'My character', character: 'Companion', job: 'Occupation', trait: 'Trait', background: 'Private background (optional)',
     body: 'Body', mind: 'Mind', agility: 'Agility', observe: 'Observe', persuade: 'Persuade', fight: 'Fight',
     scout: 'Investigator', careful: 'Notices small details', guide: 'Guide', calm: 'Calm under pressure',
