@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import type { Ending, Gallery, StoryGraph } from '../../../shared/api/dreamGallery';
+import { changeStoryPace } from '../../../shared/api/sceneCard';
+import type { Ending, Gallery, StoryGraph, StoryPace } from '../../../shared/api/dreamGallery';
 import { useI18n } from '../../../shared/i18n';
 import { sceneMessages } from '../../../shared/i18n/sceneMessages';
 import './dreamGallery.css';
@@ -69,10 +70,38 @@ export function EndingShelf({ gallery }: { gallery: Gallery }) {
   </details>;
 }
 
-export function StoryProgress({ graph }: { graph: StoryGraph }) {
+export function StoryProgress({ graph, session, refresh, disabled }: {
+  graph: StoryGraph; session: string; refresh: () => void; disabled: boolean;
+}) {
+  const [busy,setBusy] = useState(false);
+  const [failed,setFailed] = useState(false);
+  const pace = graph.pace;
+  async function update(value: StoryPace) {
+    if (!session || busy || disabled) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await changeStoryPace(session,value);
+      if (result.dream_id !== session || !result.pace) setFailed(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+      refresh();
+    }
+  }
   const m = sceneMessages[useI18n().language];
-  if (!graph.read && !graph.clues.length && !graph.items.length && !graph.hint && !graph.ending) return null;
+  if (!pace && !graph.read && !graph.clues.length && !graph.items.length && !graph.hint && !graph.ending) return null;
   return <section className="dream-route">
+    {pace && <div className="dream-route__notes">
+      <label>{m.pace} <select disabled={busy || disabled} value={pace.mode}
+        onChange={e=>void update({...pace, mode:e.target.value as StoryPace['mode']})}>
+        {(['free','guided','strict'] as const).map(k=><option key={k} value={k}>{m[k]}</option>)}
+      </select></label>
+      <button className="dream-prefs__toggle" type="button" disabled={busy || disabled}
+        onClick={()=>void update({...pace, paused:!pace.paused})}>{pace.paused ? m.resumePlot : m.pausePlot}</button>
+      {failed && <span role="alert">{m.paceError}</span>}
+    </div>}
     {graph.ending && <details open className="dream-gallery">
       <summary>{m[graph.ending.kind]}</summary>
       <EndingPage entry={graph.ending}/>

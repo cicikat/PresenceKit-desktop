@@ -4,10 +4,15 @@ const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').repla
 const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
 const fixture = process.argv.includes('--ending') ? `
  const ending={id:'return',kind:'normal',title:'晨雾散去',text:'山路尽头是家。',art:'dawn'};
- const scenario={script_id:'rain',current_stage_id:'hall',graph:{version:1,clues:['袖口有墨迹'],read:true,items:['badge'],ending:window.concluded?ending:undefined}};
+ const pace=window.pace||{mode:'guided',paused:false,version:1};
+ const scenario={script_id:'rain',current_stage_id:'hall',graph:{version:1,pace,clues:['袖口有墨迹'],read:true,items:['badge'],ending:window.concluded?ending:undefined}};
  if(cmd==='dream_get_state')return {status:window.entered?'DREAM_ACTIVE':'REALITY_CHAT',dream_id:window.entered?'line':null,
    dream_mode:window.entered?'scenario':null,scenario:window.entered?scenario:undefined,galleries:{rain:{endings:[ending],read:['hall'],rewards:['badge']}}};
  if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜庄园',graph_version:1}]};
+ if(cmd==='dream_scene_action'&&args.body.pace){
+   if(args.body.dream_id!=='line'||args.fork||args.body.pace.version!==pace.version)throw Error('invalid pace change');
+   window.pace={...args.body.pace,version:pace.version+1};return {dream_id:'line',pace:window.pace};
+ }
  if(cmd==='dream_scene_action'){window.entered=true;return {ok:true,dream_id:'line',dream_mode:'scenario'};}
  if(cmd==='dream_chat'){window.concluded=true;return {dream_id:'line',reply:'窗外，晨雾正在消散。'};}
  if(cmd==='dream_list_archive')return {items:[{dream_id:'old1',char_id:'fixture-character',summary_title:'前一夜',summary_preview:'未拆开的信',dream_mode:'scenario',valid_turns:2}]};
@@ -98,12 +103,21 @@ try {
    const actions=()=>page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_scene_action').map(c=>c.args));
    const enter=(await actions())[0];
    check(enter.fork && enter.body.scenario_graph_version===1 && enter.body.script_id==='rain' && enter.body.dream_mode==='scenario','missing graph version');
+   const pace=page.getByLabel('主线节奏');
+   check(await pace.inputValue()==='guided','missing default');
+   await pace.selectOption('free');
+   await page.waitForFunction(()=>document.querySelector('.dream-route select')?.value==='free');
+   await page.getByRole('button',{name:'暂停主线'}).click();
+   await page.getByRole('button',{name:'恢复主线'}).click();
+   await page.getByRole('button',{name:'暂停主线'}).waitFor();
+   check(!await page.evaluate(()=>window.calls.some(c=>c.cmd==='dream_chat')),'pace sent a turn');
+   const writes=(await actions()).length;
    await page.locator('.dream-chat__textarea').fill('走进晨雾');
    await page.locator('.dream-chat__send-btn').click();
    await page.getByText('山路尽头是家。').waitFor();
    await page.locator('.dream-bookbar__actions button').first().click();
    await page.getByRole('button',{name:'跳过已读'}).click();
-   check(await page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_chat').length)===1 && (await actions()).length===1,'skip submitted turn');
+   check(await page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_chat').length)===1 && (await actions()).length===writes,'skip submitted turn');
    await page.reload();
    await page.locator('.dream-entry__button').click();
    await page.locator('.dream-open-book').click();
