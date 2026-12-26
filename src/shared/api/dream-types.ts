@@ -33,7 +33,20 @@ export interface DreamMirrorCoreState {
   symbolic_hints?: string[];
 }
 
+export interface RpgCard {
+  job: string;
+  trait: string;
+  background?: string;
+  attributes: { body: number; mind: number; agility: number };
+  skills: { observe: number; persuade: number; fight: number };
+  hp?: number;
+  sanity?: number;
+  statuses?: string[];
+}
+export interface RpgParty { version: 1; player: RpgCard; character: RpgCard }
+
 export interface DreamState {
+  rpg_party?: RpgParty;
   galleries?: Record<string, import('./dreamGallery').Gallery>;
   scene_card?: import('./sceneCard').SceneCard;
   status: DreamStatus;
@@ -119,6 +132,7 @@ export interface RpgTranscript { entries: RpgTranscriptEntry[]; next_cursor?: st
 export interface RpgTurnResponse { ok?: boolean; request_id?: string; state?: RpgState; entries?: RpgTranscriptEntry[]; error?: string; detail?: { code?: string; [key: string]: unknown }; [key: string]: unknown }
 
 export interface DreamEnterOptions {
+  rpg_party?: RpgParty;
   scenario_graph_version?: 1;
   entry_reason?: string;
   dream_mode?: DreamEntryMode;
@@ -327,6 +341,7 @@ export interface DreamPresetOption {
 
 export interface DreamScenarioOption {
   graph_version?: 1;
+  rpg_points?: number;
   id: string;
   title: string;
   source: 'user' | 'legacy' | string;

@@ -19,6 +19,8 @@ import { DreamReplayTranscript } from "./components/DreamReplayTranscript";
 import { DreamTextStage } from "./components/DreamTextStage";
 import { DreamLive2DStage } from "./components/DreamLive2DStage";
 import { DreamSceneCard } from './components/DreamSceneCard';
+import { PartyRoster, partyReady } from './components/DreamParty';
+import type { RpgParty } from '../../shared/api/dream-types';
 import { StoryProgress } from './components/DreamGallery';
 import { forkDream, sceneCard } from '../../shared/api/sceneCard';
 import { DreamBookCover } from "./components/DreamBookCover";
@@ -255,10 +257,12 @@ export function DreamWindow({
     }
   }, [dreamState]);
 
-  const handleEnter = async () => {
+  const handleEnter = async (party?: RpgParty) => {
     if (groupMode && !groupId) return;
     if (!groupMode && entryMode === "sandbox" && cast && getActiveCharacterInfo().id !== castCharacter) return;
     const scriptId = scenarioScriptId.trim();
+    const points = !groupMode && entryMode === "rpg" ? catalog.stories?.find(s => s.id === scriptId)?.rpg_points : undefined;
+    if (points !== undefined && (!party || !partyReady(party, points) || getActiveCharacterInfo().id !== castCharacter)) return;
     if (!groupMode && (entryMode === "scenario" || entryMode === "rpg") &&
         (!catalog.stories?.some(s => s.id === scriptId) || (entryMode === "rpg" && !catalog.rpg))) {
       setPhaseError("请重新选择可用的模式与剧本。");
@@ -273,6 +277,7 @@ export function DreamWindow({
         ? await dreamGroupEnter(groupId!)
         : await dreamEnter({
             dream_mode: entryMode,
+            ...(party && points !== undefined ? { rpg_party: party } : {}),
             scenario_graph_version: entryMode === 'scenario'
               ? catalog.stories?.find(s => s.id === scriptId)?.graph_version : undefined,
             cast: entryMode === "sandbox" ? cast : undefined,
@@ -587,8 +592,8 @@ export function DreamWindow({
           )}
 
           {!replayActive && phase === 'ready' && (
-            <DreamBookCover gallery={dreamState?.galleries?.[scenarioScriptId]} catalog={catalog} cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
-              error={phaseError} onMode={setMode} onScript={setScript} onEnter={() => void runOnce(handleEnter)} />
+            <DreamBookCover key={castCharacter} gallery={dreamState?.galleries?.[scenarioScriptId]} catalog={catalog} cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
+              error={phaseError} onMode={setMode} onScript={setScript} onEnter={party => void runOnce(() => handleEnter(party))} />
           )}
 
           {!replayActive && phase === 'entering' && (
@@ -601,6 +606,7 @@ export function DreamWindow({
 
           {!replayActive && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
+              {!groupMode && active && isRpgDream && <PartyRoster party={dreamState?.rpg_party} name={dreamCharacterName}/>}
               {!groupMode && active && dreamState?.scenario?.graph &&
                 <StoryProgress key={sessionId} graph={dreamState.scenario.graph} session={sessionId ?? ''}
                   refresh={refreshState} disabled={inputDisabled || chatLoading || !!retentionText} />}

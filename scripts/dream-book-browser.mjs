@@ -33,9 +33,16 @@ const fixture = process.argv.includes('--ending') ? `
  if(cmd==='dream_get_archive')return {dream_id:'old1',char_id:'fixture-character',metadata:{dream_id:'old1',char_id:'fixture-character',dream_mode:'sandbox'},
    messages:[{role:'assistant',content:'钥匙还在桌上。'}],branchable_turns:[1],saves:[{turn:1,slot:2}],readonly_reason:window.locked?'缺少旧世界素材':undefined};
 ` : process.argv.includes('--rpg') ? `
- if(cmd==='dream_get_state')return {status:window.entered?'DREAM_ACTIVE':'REALITY_CHAT',dream_mode:window.entered?'rpg':null,dream_id:window.entered?'snow1':null};
+ if(cmd==='dream_scene_action' && args.body.rpg_party){
+   window.entered=true;
+   window.party=structuredClone(args.body.rpg_party);
+   delete window.party.character.background;
+   for(const c of [window.party.player,window.party.character])Object.assign(c,{hp:10+c.attributes.body,sanity:10+c.attributes.mind,statuses:[]});
+   return {ok:true,dream_id:'snow1',dream_mode:'rpg'};
+ }
+ if(cmd==='dream_get_state')return {rpg_party:window.party,status:window.entered?'DREAM_ACTIVE':'REALITY_CHAT',dream_mode:window.entered?'rpg':null,dream_id:window.entered?'snow1':null};
  if(cmd==='dream_get_capabilities')return {supported_modes:['scenario','rpg'],rpg:{available:true}};
- if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜庄园'},...(window.deleted?[]:[{id:'snow',title:'雪山来信'}])]};
+ if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜庄园'},...(window.deleted?[]:[{id:'snow',title:'雪山来信',rpg_points:${process.argv.includes('--party') ? 9 : 'undefined'}}])]};
  if(cmd==='dream_enter'){window.entered=true;return {ok:true,dream_id:'snow1',dream_mode:'rpg'};}
  if(cmd==='dream_rpg_state')return {session:{dream_id:'snow1',scene_revision:window.rev||3,status:'active'}};
  if(cmd==='dream_rpg_transcript')return {items:window.rows||[]};
@@ -209,12 +216,35 @@ try {
    check(await page.locator('.dream-cover__enter').isDisabled() && !await story.inputValue(),'deleted story fallback');
    await page.evaluate(()=>window.deleted=false);
    await mode.selectOption('rpg');
+   if(process.argv.includes('--party')){
+     const confirm=page.locator('[data-party-confirm]');
+     const enter=page.locator('.dream-cover__enter');
+     const player=page.locator('[data-party-card=player]');
+     await player.locator('[name=job]').fill('气象员');
+     await player.locator('[name=background]').fill('独自登过山顶');
+     await confirm.check();
+     const skill=player.locator('[name=observe]');
+     const original=await skill.inputValue();
+     await skill.selectOption('5');
+     check(await enter.isDisabled() && !await confirm.isChecked(),'invalid or unconfirmed party');
+     await skill.selectOption(original);
+     await confirm.check();
+   }
    await page.locator('.dream-cover__enter').click();
+   if(process.argv.includes('--party')){
+     const roster=page.locator('[data-party-roster]');
+     await roster.locator('summary').click();
+     const text=await roster.innerText();
+     check(text.includes('气象员')&&!text.includes('独自登过山顶'),'party projection');
+   }
    const input=page.locator('.dream-rpg input');
    await input.fill('敲门');await input.press('Enter');
    await page.getByText('门开了',{exact:true}).waitFor();
    const calls=await page.evaluate(()=>window.calls);
-   check(calls.find(c=>c.cmd==='dream_enter').args.scriptId==='snow','wrong script');
+   if(process.argv.includes('--party')){
+     const req=calls.find(c=>c.cmd==='dream_scene_action').args.body;
+     check(req.script_id==='snow'&&req.rpg_party.version===1&&req.rpg_party.player.job==='气象员','wrong party');
+   }else check(calls.find(c=>c.cmd==='dream_enter').args.scriptId==='snow','wrong script');
    const turns=calls.filter(c=>c.cmd==='dream_rpg_turn');
    check(turns[0].args.body.expected_scene_revision===3 && turns[0].args.body.dream_id==='snow1','session mismatch');
    check(new Set(turns.map(c=>c.args.body.request_id)).size===1,'duplicate roll');

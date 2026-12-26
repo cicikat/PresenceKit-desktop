@@ -1,0 +1,23 @@
+.dream-party, .dream-roster {
+  width: 100%; color: var(--dt-ink); font: calc(14px * var(--dream-theme-font-scale, 1))/1.6 var(--font-serif);
+  overflow-wrap: anywhere; box-sizing: border-box;
+}
+.dream-party { display: grid; justify-items: center; gap: 9px; }
+.dream-party__pair, .dream-party__fields, .dream-party__stats {
+  width: 100%; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); text-align: start;
+}
+.dream-party__pair { grid-template-columns: repeat(auto-fit,minmax(min(250px,100%),1fr)); }
+.dream-party__pair fieldset, .dream-party__pair article {
+  min-width: 0; border: 1px solid var(--dt-border-soft); border-radius: 16px; padding: 12px 15px;
+  background: var(--dt-surface-2); margin: 0;
+}
+.dream-party__pair legend { font-size: 1.15em; padding-inline: 8px; max-width: 90%; }
+.dream-party__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; gap: 5px 8px; }
+.dream-party__pair input, .dream-party__pair textarea, .dream-cover .dream-party__pair select {
+  display: block; box-sizing: border-box; width: 100%; min-width: 0; padding: 4px 8px; font: inherit;
+  border-radius: 8px; border: 1px solid var(--dt-border-soft); background: var(--dt-surface); color: inherit; resize: vertical;
+}
+.dream-party__line { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 10px 0; gap: 4px; }
+.dream-party output[aria-invalid=true] { font-weight: 700; text-decoration: underline wavy; }
+.dream-roster { width: min(94%, 750px); margin-inline: auto; max-height: 30%; overflow: auto; flex-shrink: 0; }
+.dream-roster summary { cursor: pointer; text-align: center; padding-block: 4px; }

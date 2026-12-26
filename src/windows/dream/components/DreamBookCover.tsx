@@ -1,7 +1,8 @@
+import { PartyWizard } from './DreamParty';
 import { EndingShelf } from './DreamGallery';
 import type { Gallery } from '../../../shared/api/dreamGallery';
 import { StoryPicker, type DreamCatalog } from './DreamCatalog';
-import type { DreamEntryMode, DreamScenarioOption } from '../../../shared/api/dream-types';
+import type { DreamEntryMode, RpgParty } from '../../../shared/api/dream-types';
 import { useI18n } from '../../../shared/i18n';
 
 import { CastMenu } from './DreamCasting';
@@ -19,14 +20,15 @@ interface CoverProps {
   error: string | null;
   onMode: (next: DreamEntryMode) => void;
   onScript: (next: string) => void;
-  onEnter: () => void;
+  onEnter: (party?: RpgParty) => void;
 }
 
 export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mode, script, error, onMode, onScript, onEnter }: CoverProps) {
   const { t } = useI18n();
   const { rpg, stories } = catalog;
   const chooseStory = !group && (mode === 'scenario' || mode === 'rpg');
-  const unavailable = chooseStory && ((mode === 'rpg' && !rpg) || !stories?.some(s => s.id === script));
+  const unavailable = chooseStory && ((mode === 'rpg' && (!rpg || stories?.some(s => s.id === script && s.graph_version === 1))) || !stories?.some(s => s.id === script));
+  const points = !group && mode === 'rpg' && rpg ? stories?.find(s => s.id === script)?.rpg_points : undefined;
   return <div className="dream-cover">
     <div className="dream-cover__page">
       <div className="dream-cover__moon" aria-hidden="true" />
@@ -46,7 +48,8 @@ export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mo
       {!group && mode === 'scenario' && stories?.some(s => s.id === script && s.graph_version === 1) &&
         gallery && <EndingShelf key={script} gallery={gallery} />}
       {error && <div role="alert">{error}</div>}
-      <button className="dream-cover__enter" type="button" disabled={unavailable} onClick={onEnter}>{t('v5.dream.ui.enter')}</button>
+      {points !== undefined ? <PartyWizard key={script + ':' + points} points={points} name={name} onEnter={onEnter}/> :
+        <button className="dream-cover__enter" type="button" disabled={unavailable} onClick={() => onEnter()}>{t('v5.dream.ui.enter')}</button>}
     </div>
   </div>;
 }
