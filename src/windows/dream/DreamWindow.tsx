@@ -24,6 +24,8 @@ import type { RpgParty } from '../../shared/api/dream-types';
 import { StoryProgress } from './components/DreamGallery';
 import { forkDream, sceneCard } from '../../shared/api/sceneCard';
 import { validImprovId } from "../../shared/api/rpgImprov";
+import { DreamHome } from './components/DreamHome';
+import { dreamHomeMessages } from '../../shared/i18n/dreamHomeMessages';
 import { DreamBookCover } from "./components/DreamBookCover";
 import type { Bookmark } from "./dreamReader";
 import { type DreamPresentationMode } from "./dreamPresentation";
@@ -47,7 +49,7 @@ import { isConfirmedDreamClose, isDreamResumeSuccess } from "./dreamWakeTransiti
 import { useDreamLifecycle } from "./hooks/useDreamLifecycle";
 
 type DreamSideTab = "flow" | "status" | "subconscious" | "replay";
-type DreamModal = "prefs" | "help" | null;
+type DreamModal = "world" | "prefs" | "help" | null;
 type DreamTone = "day" | "night";
 
 interface DreamWindowProps {
@@ -59,7 +61,17 @@ interface DreamWindowProps {
   onDismiss?: () => void;
 }
 
-export function DreamWindow({
+export function DreamWindow(props: DreamWindowProps) {
+  const [id, setId] = useState(() => getActiveCharacterInfo().id);
+  useEffect(() => {
+    const stop = subscribeActiveCharacter(info => setId(info.id));
+    setId(getActiveCharacterInfo().id);
+    return stop;
+  }, []);
+  return <CharacterDreamWindow key={props.mode === 'group' ? 'group' : id} {...props}/>;
+}
+
+function CharacterDreamWindow({
   mode = "single",
   groupId = null,
   groupRoster = {},
@@ -77,15 +89,16 @@ export function DreamWindow({
   const [entryMode, setEntryMode] = useState<DreamEntryMode>(() =>
     getUIPref<DreamEntryMode>("dream.entryMode", "sandbox"),
   );
-  const catalog = useDreamCatalog(groupMode, openModal === "prefs", entryMode);
+  const catalog = useDreamCatalog(groupMode, openModal === "world" || openModal === "prefs", entryMode);
   const [cast, setCast] = useState<import('../../shared/api/worldCast').CastChoice>();
-  const [castCharacter, setCastCharacter] = useState(() => getActiveCharacterInfo().id);
-  useEffect(() => subscribeActiveCharacter(({ id }) => {
-    if (id !== castCharacter) {
-      setCast(undefined);
-      setCastCharacter(id);
-    }
-  }), [castCharacter]);
+  const [castCharacter] = useState(() => getActiveCharacterInfo().id);
+  const home = dreamHomeMessages[useI18n().language];
+  const [homeSession,setHomeSession] = useState<string>();
+  const links = {
+    worlds: () => setOpenModal('world'),
+    replay: () => { setSideTab('replay'); setSideOpen(true); },
+    galleries: dreamState?.galleries,
+  };
   const [scenarioScriptId, setScenarioScriptId] = useState(() => getUIPref("dream.scenarioScriptId", ""));
   const [appearance, setAppearance] = useState<DreamAppearance>(() => loadDreamAppearance());
   const [backgrounds, setBackgrounds] = useState(() => avatarStore.get().dreamBackgrounds);
@@ -206,6 +219,7 @@ export function DreamWindow({
   const dreamCharacterName = getActiveCharacterName();
 
   const openReplay = useCallback(async (item: DreamArchiveMetadata) => {
+    if (!item.char_id || item.char_id !== getActiveCharacterInfo().id) return;
     const requestId = ++replayRequestRef.current;
     setSideTab("replay");
     setSideOpen(false);
@@ -217,7 +231,9 @@ export function DreamWindow({
     try {
       const detail = await dreamGetArchive(item.dream_id, item.char_id);
       if (requestId !== replayRequestRef.current) return;
-      if (!isCurrentReplayRequest(requestId, replayRequestRef.current, item.dream_id, detail.dream_id)) {
+      if (detail.char_id !== item.char_id || detail.char_id !== getActiveCharacterInfo().id ||
+          detail.metadata.dream_id !== item.dream_id || detail.metadata.char_id !== item.char_id ||
+          !isCurrentReplayRequest(requestId, replayRequestRef.current, item.dream_id, detail.dream_id)) {
         setReplayError(true);
         return;
       }
@@ -444,6 +460,7 @@ export function DreamWindow({
     await handleConfirmWake();
   }, [handleConfirmWake]);
 
+  const showHome = !!homeSession && sessionId === homeSession && phase === 'active' && !archiveFailed && retentionText === null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
@@ -456,15 +473,17 @@ export function DreamWindow({
         closeReplay();
         return;
       }
+      if (showHome) { setHomeSession(undefined); return; }
       if (phase === "entering" && !groupMode) queueExit();
       if ((phase === "ready" || phase === "loading") && !busy) onDismiss();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closeReplay, openModal, replayActive, sideOpen, phase, busy, groupMode, onDismiss]);
+  }, [showHome, closeReplay, openModal, replayActive, sideOpen, phase, busy, groupMode, onDismiss]);
 
   useEffect(() => {
     const requestReturn = () => {
+      if (showHome) { setHomeSession(undefined); return; }
       if (phase === "entering" && !groupMode) queueExit();
       else if (!busy && (phase === "ready" || phase === "loading" || archiveFailed)) onDismiss();
       else if (!busy && phase === "active" && retentionText === null) void runOnce(handleWake);
@@ -534,9 +553,11 @@ export function DreamWindow({
                 <button type="button" disabled={exitPending} onClick={queueExit}>‹ {t('v5.dream.ui.return')}</button>
                 : <button type="button" disabled={busy} onClick={onDismiss}>‹ {t('v5.dream.ui.return')}</button>}
               <span className="dream-bookbar__actions">
-                {active && !isRpgDream && <button type="button" onClick={() => switchPresentationMode(presentationMode === 'live2d' ? 'text' : 'live2d')}>
+                {active && !showHome && !isRpgDream && <button type="button" onClick={() => switchPresentationMode(presentationMode === 'live2d' ? 'text' : 'live2d')}>
                   {presentationMode === 'live2d' ? t('v5.dream.ui.read') : t('v5.dream.ui.live')}
                 </button>}
+                {active && !groupMode && sessionId && !showHome && retentionText === null &&
+                  <button type="button" disabled={busy} onClick={()=>setHomeSession(sessionId)}>{home.home}</button>}
                 {!groupMode && <button type="button" className="dream-open-book" onClick={() => {
                   setSideTab('replay'); setSideOpen(true);
                 }}>{t('v5.dream.ui.book')}</button>}
@@ -596,7 +617,7 @@ export function DreamWindow({
           )}
 
           {!replayActive && phase === 'ready' && (
-            <DreamBookCover key={castCharacter} gallery={dreamState?.galleries?.[scenarioScriptId]} catalog={catalog} cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
+            <DreamBookCover prefsOpen={openModal === 'world' || openModal === 'prefs'} links={links} key={castCharacter} gallery={dreamState?.galleries?.[scenarioScriptId]} catalog={catalog} cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
               error={phaseError} onMode={setMode} onScript={setScript} onEnter={(party, id) => void runOnce(() => handleEnter(party, id))} />
           )}
 
@@ -608,7 +629,14 @@ export function DreamWindow({
             </div>
           )}
 
-          {!replayActive && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
+          {!replayActive && showHome && dreamState && <div className="dream-cover">
+            <div className="dream-cover__page">
+              <DreamHome links={links} name={dreamCharacterName} session={{...dreamState,scene_card:currentCard}}
+                resume={()=>setHomeSession(undefined)}/>
+            </div>
+          </div>}
+
+          {!replayActive && !showHome && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
               {!groupMode && active && isRpgDream && <PartyRoster rules={dreamState?.rpg_rules} party={dreamState?.rpg_party} name={dreamCharacterName}/>}
               {!groupMode && active && dreamState?.scenario?.graph &&
@@ -701,7 +729,7 @@ export function DreamWindow({
       )}
 
       <DreamPrefsPane catalog={catalog}
-        open={openModal === "prefs"}
+        worldTab={openModal === "world"} open={openModal === "prefs" || openModal === "world"}
         dreamState={dreamState}
         mode={mode}
         groupId={groupId}

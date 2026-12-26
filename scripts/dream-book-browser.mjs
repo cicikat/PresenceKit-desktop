@@ -2,7 +2,21 @@
 import fs from 'node:fs';
 const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').replaceAll('\r\n', '\n');
 const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
-const fixture = process.argv.includes('--adapter') ? `
+const fixture = process.argv.includes('--home') ? `
+ if(cmd==='dream_get_state'){
+   if(window.offline)throw Error('offline');
+   if(window.branch)return {status:'DREAM_ACTIVE',dream_id:'sleep_b741c593',dream_mode:'sandbox',scene_label:'湖畔的树',
+     scene_card:{version:1,turn:17,chapter:'第十七夜',time:'傍晚',location:'湖心岛',status:[],choices:[]}};
+   return {status:'REALITY_CHAT'};
+ }
+ if(cmd==='dream_get_capabilities')throw Error('HTTP 404');
+ if(cmd==='dream_list_scenarios')return {scenarios:[]};
+ if(cmd==='dream_list_worlds'||cmd==='dream_cast_world')return {worlds:[]};
+ if(cmd==='dream_list_archive')return {items:window.mixed?[
+   {dream_id:'old1',char_id:'fixture-character',summary_title:'海边落日',summary_preview:'夕阳下的沙滩',dream_mode:'sandbox',valid_turns:5},
+   {dream_id:'old2',char_id:'alternate-character',summary_title:'雪山夜色',summary_preview:'林间那场大雪',dream_mode:'sandbox',valid_turns:2}]:[],has_more:false};
+ if(cmd==='get_prompt_assets'&&window.switched)return {characters:[{id:'alternate-character',label:'青云'}],active:{active_character:'alternate-character'},lorebooks:[],jailbreaks:[],dream_presets:[],world_cards:[]};
+` : process.argv.includes('--adapter') ? `
  const visible={label:'车票',value:'三号车厢'};
  const card={version:1,dream_id:'adapter',turn:1,token:(window.cardExpiry ||= Math.floor(Date.now()/1000)+480)+'.'+'a'.repeat(64),
    chapter:'夜车',location:'南站',time:'夜间',status:[visible,{label:'天气',value:'雨'}],secret:'不应出现',
@@ -182,7 +196,68 @@ try {
  check(!await page.locator('.dream-afterglow').count(),'Afterglow on idle');
  await page.locator('.dream-entry__button').click();
  await page.locator('.dream-cover__enter').waitFor();
- if(process.argv.includes('--ending')){
+ if(process.argv.includes('--home')){
+   const home=page.locator('.dream-home'), nav=name=>home.getByRole('button',{name,exact:true});
+   const entry=page.locator('.dream-entry__button');
+   const close=async()=>{
+     await page.locator('.dream-bookbar > button').first().click();
+     await page.locator('.dream-theme').waitFor({state:'detached'});
+   };
+   await nav('新梦').waitFor();
+   for(const width of [1280,390]){
+     await page.setViewportSize({width,height:width===390?780:900});
+     await nav('新梦').focus();
+     await page.keyboard.press('Tab');
+     check(await home.evaluate(node=>node.contains(document.activeElement)&&node.scrollWidth<=node.clientWidth+1&&
+       [...node.querySelectorAll('button')].every(button=>{const r=button.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1;})),'home keyboard or layout '+width);
+     await page.screenshot({path:'.tmp/dream-home-'+width+'.png'});
+   }
+   await nav('剧本模组').focus();
+   await page.keyboard.press('Enter');
+   await page.waitForFunction(()=>document.querySelector('select[aria-label="选择剧本"]')?.textContent.includes('暂无剧本'));
+   check(await page.locator('.dream-cover__enter').isDisabled()&&!await page.locator('.dream-cover option[value="rpg"]').count()&&!await nav('回忆图鉴').count(),'empty legacy catalog exposed unsupported entry');
+   await page.setViewportSize({width:1280,height:900});
+   await nav('存档回放').click();
+   await page.getByText('还没有可回放的梦境。').waitFor();
+   await page.locator('.dream-replay-sidebar .dream-side-placeholder__close').click();
+   await page.evaluate(()=>window.mixed=true);
+   await nav('存档回放').click();
+   await page.getByText('海边落日',{exact:true}).waitFor();
+   check(!await page.getByText('雪山夜色',{exact:true}).count(),'foreign archive shown');
+   await page.evaluate(async()=>{
+     window.switched=true;
+     (await import('/src/shared/activeCharacter.ts')).setActiveCharacterInfo({id:'alternate-character',name:'青云',avatarRevision:0});
+   });
+   await page.getByText('海边落日',{exact:true}).waitFor({state:'detached'});
+   await page.locator('.dream-cover').getByText(/青云/).first().waitFor();
+   if(!await page.locator('.dream-replay-sidebar').isVisible())await nav('存档回放').click();
+   await page.getByText('雪山夜色',{exact:true}).waitFor();
+   check(!await page.getByText('海边落日',{exact:true}).count(),'stale archive after switch');
+   await page.locator('.dream-replay-sidebar .dream-side-placeholder__close').click();
+   await close();
+   await page.evaluate(()=>window.offline=true);
+   await entry.click();
+   await page.getByText(/暂时连不上/).waitFor();
+   await close();
+   await entry.click();
+   const retry=page.locator('.dream-theme').getByRole('button',{name:'重试',exact:true});
+   await retry.waitFor();
+   await page.evaluate(()=>{window.offline=false;window.branch=true;});
+   await retry.click();
+   await page.locator('.dream-chat__textarea').fill('未发送的草稿');
+   await page.getByRole('button',{name:'梦境首页',exact:true}).click();
+   await nav('继续本场').waitFor();
+   const progress=await home.innerText();
+   check(progress.includes('17')&&progress.includes('b741c593'),'wrong branch in progress');
+   await nav('继续本场').focus();
+   await page.keyboard.press('Enter');
+   await page.locator('.dream-chat__textarea').waitFor();
+   check(await page.locator('.dream-chat__textarea').inputValue()==='未发送的草稿'&&
+     (await page.locator('.dream-scene-card summary').first().innerText()).includes('湖心岛'),'lost active branch');
+   check(!await page.evaluate(()=>window.calls.some(c=>['dream_enter','dream_chat','dream_scene_action','dream_resume','dream_wake'].includes(c.cmd))),'home started or changed a session');
+   check(!errors.length,errors.join(';'));
+   console.log('PASS home 1280/390 keyboard, old server, empty library, character switch, offline restart, branch');
+ }else if(process.argv.includes('--ending')){
    await page.locator('.dream-cover__choices select').first().selectOption('scenario');
    await page.getByLabel('选择剧本').selectOption('rain');
    await page.getByText('结局与插图',{exact:true}).click();
