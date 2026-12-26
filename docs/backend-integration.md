@@ -1252,6 +1252,8 @@ observe：真实安装版桌面、手机文件提供器/真机上传和真实模
 
 Reality 聊天新增 Session-scoped `/conversation/state`、精确 turn delete 与 execution/request stop；WS `conversation_changed` 只做无正文 revision 提示。前台 2s state 补校准独立于原 ACK/seq/history_index，删除按 canonical turn_id 屏蔽迟到 history/WS/HTTP，恢复重读已加载旧日页。停止只保留安全已见前缀为显示记录，不写普通记忆，不保证上游停止计费或撤回已完成工具动作。
 
+后台查询在当前会话的 executions 中标记 background。桌面端保留请求身份，释放等待提示，按 recent_results 与历史版本主动核对完成结果。query_ 轮次按用户发送时间显示问题，按完成时间显示回信。停止保留用户输入，删除隐藏整轮。
+
 桌面 `shared/api/conversation.ts` → allowlisted Tauri `conversation_request`；右键确认删除，输入区停止与独立删除记录列表/详情/恢复/repair。`chat.recovery` 为 desktop profile 专用，手机 profile 不含。手机 `ConversationControl` → BackendClient，长按确认删除、输入区停止，仍 final-only WS，无恢复 API/UI。权限、归档、失败与 CAS 状态以后端为真；没有新增本地能力开关。
 
 ## 2026-12-03：对话顺序层 Phase C（桌面刷新收敛与原位对账）

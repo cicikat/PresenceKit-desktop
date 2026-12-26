@@ -49,6 +49,11 @@ export function insertLiveMessage<T extends OrderableMessage>(
   }
 
   const requestId = options.requestId ?? message.requestId;
+  if (message.role === 'assistant' && !options.isToolChain &&
+      (message.turnId?.startsWith('query_') || (requestId && previous.some(item =>
+        item.role === 'user' && belongsToRequest(item, requestId) && item.turnId?.startsWith('query_'))))) {
+    return [...previous, message];
+  }
   if (requestId) {
     for (let i = previous.length - 1; i >= 0; i--) {
       const item = previous[i];

@@ -19,10 +19,25 @@ export function ChatComposerBar(props: any) {
           deleteTurn={deleteTurn} clearDelete={()=>setDeleteTurn(undefined)} onRefresh={()=>{controlRereadDates.current=true;refreshHistory.current();}}
           onStopped={requestId=>{retireStoppedRequest(requestId);refreshHistory.current();}}
           onSnapshot={(snapshot: ConversationState)=>{
+            for (const item of snapshot.executions) {
+              if (item.background) props.chatRequests.background(item.request_id);
+            }
+            for (const item of snapshot.recent_results ?? []) {
+              const local = messages.find((m: ChatMsg) => m.id === item.request_id && m.role === 'user');
+              if (local && ['sending', 'processing', 'unknown'].includes(local.delivery)) {
+                props.chatRequests.background(item.request_id);
+                void props.checkProgress(item.request_id);
+              }
+            }
             for(const request of snapshot.withdrawn_requests ?? []) {retireStoppedRequest(request);deletedLocalIds.current.add(request);}
             for(const item of snapshot.recent_terminal ?? []) retireStoppedRequest(item.request_id);
             hiddenTurns.current=new Set(snapshot.visibility.filter(item=>item.hidden).map(item=>item.turn_id));
             rawSetMessages((previous: ChatMsg[])=>{
+              const queries = new Map(snapshot.executions.filter(e => e.background).map(e => [e.request_id, e.turn_id]));
+              if (queries.size && previous.some(m => m.role === 'user' && !m.turnId && queries.has(m.id))) {
+                previous = previous.map(m => m.role === 'user' && !m.turnId && queries.has(m.id)
+                  ? { ...m, turnId: queries.get(m.id) } : m);
+              }
               for (const item of previous) if (item.turnId && hiddenTurns.current.has(item.turnId)) {deletedLocalIds.current.add(item.id);if(item.wsMsgId)deletedLocalIds.current.add(item.wsMsgId);}
               return visibleConversationMessages(previous,hiddenTurns.current,deletedLocalIds.current);
             });

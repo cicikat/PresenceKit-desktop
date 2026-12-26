@@ -116,6 +116,14 @@ it('restores consecutive legacy tools as one chain without leaking result text o
   expect(messages[2].text).toBe('done');
 });
 
+it('keeps the initiating question in place and orders a query reply by completion', () => {
+  const messages = entriesToMsgs('2026-12-06', [
+    { time: '01:01', user: 'question', assistant: 'result', turn_id: 'query_a', user_ts: 5, ts: 40 },
+    { time: '01:01', user: 'new input', assistant: 'answer', turn_id: 'b', user_ts: 10, ts: 20 },
+  ], false);
+  expect(messages.map(row => row.text)).toEqual(['question', 'new input', 'answer', 'result']);
+});
+
 it('suppresses a duplicate legacy echo when its canonical tool event is present', () => {
   const tool = { type: 'tool_activity' as const, event_id: 'event', chain_id: 'chain', char_id: 'char', source: 'reality' as const, origin: 'autonomy' as const, tool_name: 'self_read', status: 'success' as const, ts: 123 };
   const messages = entriesToMsgs('2026-12-06', [

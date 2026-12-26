@@ -1,6 +1,6 @@
 import { captureRealitySession, invokeGated, isRealitySessionCurrent } from './authGate';
-export interface Execution { execution_id: string; request_id: string; state: string; turn_id: string }
-export interface ConversationState { revision: number; history_revision?: number; executions: Execution[]; recent_terminal: Execution[]; withdrawn_requests: string[]; visibility: {turn_id: string; hidden: number; revision: number}[] }
+export interface Execution { execution_id: string; request_id: string; state: string; turn_id: string; background?: boolean }
+export interface ConversationState { revision: number; history_revision?: number; executions: Execution[]; recent_terminal: Execution[]; recent_results?: Execution[]; withdrawn_requests: string[]; visibility: {turn_id: string; hidden: number; revision: number}[] }
 export interface ConversationMutation { revision: number; mutation_id: string; kind: string; state?: string; request_id?: string; turn_id?: string }
 export interface ConversationMutations { mutations: ConversationMutation[]; cursor: number; has_more: boolean }
 export interface DeletedTurn { deletion_id: string; turn_id: string; state: string; created_at: number; revision: number }
@@ -22,6 +22,8 @@ export async function getConversationState() {
       || !Array.isArray(state.executions) || !state.executions.every(row => row && typeof row.state === 'string')
       || !Array.isArray(state.visibility) || !state.visibility.every(row => row && typeof row.turn_id === 'string')
       || (state.withdrawn_requests != null && !Array.isArray(state.withdrawn_requests))
+      || (state.recent_results != null && (!Array.isArray(state.recent_results)
+        || !state.recent_results.every(row => row && typeof row.request_id === 'string')))
       || (state.recent_terminal != null && (!Array.isArray(state.recent_terminal)
         || !state.recent_terminal.every(row => row && typeof row.request_id === 'string')))) {
     throw new Error('conversation_snapshot_invalid');
@@ -35,5 +37,7 @@ export function visibleConversationMessages<T extends {turnId?: string; id: stri
 }
 
 export function selectExecutionToStop(executions: Execution[]): Execution | undefined {
-  return executions.find(item=>item.state==='running') ?? executions.find(item=>item.state==='stop_requested') ?? executions.find(item=>item.state==='queued');
+  const foreground = executions.filter(item => !item.background);
+  return foreground.find(item=>item.state==='running') ?? foreground.find(item=>item.state==='stop_requested')
+    ?? foreground.find(item=>item.state==='queued') ?? executions.find(item=>item.state==='running');
 }

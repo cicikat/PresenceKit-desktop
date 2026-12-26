@@ -123,7 +123,7 @@ export const ChatPanel = memo(function ChatPanel({ archiveRequest = 0, hidden = 
   const [typing, setTyping] = useState(false);
   const [chatRequests] = useState(() => new ChatRequests());
   const requestRevision = useSyncExternalStore(chatRequests.subscribe, chatRequests.snapshot, chatRequests.snapshot);
-  const loading = requestRevision >= 0 && (chatRequests.has() || chatRequests.waitingForStream);
+  const loading = requestRevision >= 0 && (chatRequests.waitingForReply || chatRequests.waitingForStream);
   const [wakeLoading, setWakeLoading] = useState(false);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [isDraggingOver, setIsDraggingOver] = useState(false);

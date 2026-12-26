@@ -260,7 +260,17 @@ export function entriesToMsgs(dateStr: string, entries: ChatLogEntry[], rawFallb
   // Backend emits tool entries before their turn entry ([tool, turn]); the
   // render order must be user -> tool -> assistant, so re-group by turn_id
   // (user_turn_id as the read-only fallback key for unanswered turns).
-  return groupToolsIntoTurns(msgs);
+  // A query's user side is published at admission. Move only its delayed
+  // response past the turns that actually completed during the wait.
+  const grouped = groupToolsIntoTurns(msgs);
+  const delayed = grouped.filter(m => m.role === 'assistant' && m.turnId?.startsWith('query_'));
+  if (!delayed.length) return grouped;
+  const result = grouped.filter(m => !delayed.includes(m));
+  for (const reply of delayed.sort((a, b) => a.time - b.time)) {
+    const at = result.findIndex(m => m.time > reply.time);
+    result.splice(at < 0 ? result.length : at, 0, reply);
+  }
+  return result;
 }
 
 export function dividerMsg(dateStr: string): ChatMsg {

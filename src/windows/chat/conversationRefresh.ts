@@ -24,6 +24,7 @@ export const HISTORY_MUTATION_KINDS = new Set([
   'turn_restored',
   'turn_committed',
   'turn_stopped',
+  'turn_pending',
   'deletion',
   'restore',
 ]);

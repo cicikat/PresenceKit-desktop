@@ -63,6 +63,8 @@ export function ConversationControls({pendingRequests, stopButtonMount, archiveR
       // sending/processing, defer: baselines stay put so the next sync
       // re-detects the change once the send cycle settles.
       const ownPending=new Set(pendingRef.current);
+      for (const row of next.executions) if (row.background) ownPending.delete(row.request_id);
+      for (const row of next.recent_results ?? []) ownPending.delete(row.request_id);
       let mutations;
       let mutationsFetchFailed=false;
       if (next.history_revision === undefined && revision.current !== undefined && next.revision !== revision.current) {

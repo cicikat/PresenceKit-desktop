@@ -13,7 +13,7 @@ export const EMPTY_STREAM_WAIT_MS = 8_000;
 export class ChatRequests {
   private serial = 0;
   private revision = 0;
-  private pending = new Map<string, { token: ChatRequestToken; msgId?: string; legacyHash: boolean }>();
+  private pending = new Map<string, { token: ChatRequestToken; msgId?: string; legacyHash: boolean; background?: boolean }>();
   private emptyStreams = new Set<string>();
   private emptyStreamTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private listeners = new Set<() => void>();
@@ -80,6 +80,16 @@ export class ChatRequests {
     if (changed) this.publish();
   }
   get waitingForStream(): boolean { return this.emptyStreams.size > 0; }
+  get waitingForReply(): boolean {
+    return [...this.pending.values()].some(request => !request.background);
+  }
+  background(id: string): void {
+    const request = this.pending.get(id);
+    if (!request || request.background) return;
+    request.background = true;
+    request.legacyHash = false;
+    this.publish();
+  }
   get size(): number { return this.pending.size; }
 
   streamEnd(msgId: string): void {

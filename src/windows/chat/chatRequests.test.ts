@@ -4,6 +4,18 @@ import { ChatRequests, EMPTY_STREAM_WAIT_MS } from './chatRequests';
 afterEach(() => vi.useRealTimers());
 
 describe('parallel local chat requests', () => {
+  it('keeps the late reply identity while freeing the foreground', () => {
+    const state = new ChatRequests();
+    const first = state.begin('A')!;
+    state.background('A');
+    expect(state.waitingForReply).toBe(false);
+    expect(state.isCurrent(first)).toBe(true);
+    const second = state.begin('B')!;
+    state.settle(first);
+    expect(state.waitingForReply).toBe(true);
+    state.settle(second);
+    expect(state.waitingForReply).toBe(false);
+  });
   it('settles B before A without clearing A or guessing from an unknown stream', () => {
     const state = new ChatRequests();
     const a = state.begin('A')!;
