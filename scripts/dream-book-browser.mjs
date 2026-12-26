@@ -2,7 +2,31 @@
 import fs from 'node:fs';
 const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').replaceAll('\r\n', '\n');
 const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
-const fixture = process.argv.includes('--novel') ? `
+const fixture = process.argv.includes('--handoff') ? `
+ if(cmd==='dream_get_state'&&window.remote){
+   window.reads=(window.reads||0)+1;
+   return {status:'DREAM_ACTIVE',dream_id:'remote',dream_mode:'sandbox',handoff:structuredClone(window.remote)};
+ }
+ if(cmd==='dream_get_state')return {status:'REALITY_CHAT'};
+ if(cmd==='dream_scene_action'){
+   const state=window.remote;
+   if(args.fork||args.body.dream_id!=='remote'||args.body.expected_revision!==state.revision)throw Error('wrong session or revision');
+   const append=(message,reply)=>{
+     state.messages.push({role:'user',content:message},{role:'assistant',content:reply});
+     state.revision++;
+   };
+   if(state.revision===7){
+     append('从手机出发','抵达港口');
+     throw Error('HTTP 409: conflict');
+   }
+   if(state.revision===8){
+     append(args.body.message,'港口亮起灯');
+     throw Error('offline');
+   }
+   append(args.body.message,'看见远方的船');
+   return {dream_id:'remote',reply:'看见远方的船'};
+ }
+` : process.argv.includes('--novel') ? `
  const dream_id='reading'+(window.bookNumber||0);
  const card={version:1,dream_id,turn:1,token:(window.expiry ||= Math.floor(Date.now()/1000)+480)+'.'+'a'.repeat(64),
    presentation:'station-v1',chapter:'夜班列车',time:'夜间',location:'北站',status:[],
@@ -31,7 +55,7 @@ const fixture = process.argv.includes('--novel') ? `
 ` : process.argv.includes('--home') ? `
  if(cmd==='dream_get_state'){
    if(window.offline)throw Error('offline');
-   if(window.branch)return {status:'DREAM_ACTIVE',dream_id:'sleep_b741c593',dream_mode:'sandbox',scene_label:'湖畔的树',
+   if(window.branch)return {status:'DREAM_ACTIVE',dream_id:'sleep_b741c593',handoff:{version:1,revision:17,messages:[]},dream_mode:'sandbox',scene_label:'湖畔的树',
      scene_card:{version:1,turn:17,chapter:'第十七夜',time:'傍晚',location:'湖心岛',status:[],choices:[]}};
    return {status:'REALITY_CHAT'};
  }
@@ -254,7 +278,42 @@ try {
  check(!await page.locator('.dream-afterglow').count(),'Afterglow on idle');
  await page.locator('.dream-entry__button').click();
  await page.locator('.dream-cover__enter').waitFor();
- if(process.argv.includes('--novel')){
+ if(process.argv.includes('--handoff')){
+   await page.locator('.dream-bookbar > button').click();
+   await page.locator('.dream-theme').waitFor({state:'detached'});
+   await page.evaluate(()=>window.remote={version:1,revision:7,messages:[
+     {role:'user',content:'打开地图'},{role:'assistant',content:'标出了港口'}]});
+   await page.locator('.dream-entry__button').click();
+   const draft=page.locator('.dream-chat__textarea');
+   const line=text=>page.locator('.dream-msg').getByText(text,{exact:true});
+   const click=()=>page.locator('.dream-chat__send-btn').click();
+   const writes=()=>page.evaluate(()=>window.calls.filter(c=>['dream_chat','dream_enter','dream_scene_action'].includes(c.cmd)).length);
+   await line('标出了港口').waitFor();
+   await draft.fill('继续前进');
+   await click();
+   await line('抵达港口').waitFor();
+   check(await draft.inputValue()==='继续前进'&&await writes()===1,'lost draft or replayed conflict');
+   await click();
+   await line('港口亮起灯').waitFor();
+   check(await writes()===2,'offline receipt replayed');
+   await draft.fill('登高望远');
+   await click();
+   await line('看见远方的船').waitFor();
+   for(let i=0;i<2;i++){
+     const count=await page.evaluate(()=>window.reads);
+     await page.getByRole('button',{name:'刷新本场'}).click();
+     await page.waitForFunction(n=>window.reads>n,count);
+   }
+   check(await writes()===3,'poll resumed with a write');
+   for(const text of ['标出了港口','抵达港口','港口亮起灯','继续前进','看见远方的船'])
+     check(await line(text).count()===1,'duplicated or lost '+text);
+   await page.evaluate(()=>window.remote={version:2,revision:11,messages:[]});
+   await page.getByRole('button',{name:'刷新本场'}).click();
+   await page.getByText(/当前场次无法安全接续/).waitFor();
+   check(await draft.isDisabled()&&await writes()===3,'unsupported handoff allowed writes');
+   check(!errors.length,errors.join(';'));
+   console.log('PASS handoff: remote branch, conflict, lost response, read-only fallback');
+ }else if(process.argv.includes('--novel')){
    const enter=page.locator('.dream-cover__enter'),chat=page.locator('.dream-chat__textarea');
    const top=name=>page.locator('.dream-bookbar__actions').getByRole('button',{name,exact:true}).click();
    const reader=page.locator('.dream-reader__page'), novel=page.locator('.dream-novel');

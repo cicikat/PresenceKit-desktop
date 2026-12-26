@@ -49,6 +49,7 @@ export interface RpgCard {
 export interface RpgParty { version: 1; player: RpgCard; character: RpgCard }
 
 export interface DreamState {
+  handoff?: unknown;
   rpg_rules?: RpgRules;
   rpg_party?: RpgParty;
   galleries?: Record<string, import('./dreamGallery').Gallery>;

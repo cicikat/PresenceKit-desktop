@@ -24,6 +24,7 @@ import type { RpgParty } from '../../shared/api/dream-types';
 import { StoryProgress } from './components/DreamGallery';
 import { forkDream, sceneCard } from '../../shared/api/sceneCard';
 import { validImprovId } from "../../shared/api/rpgImprov";
+import { snapshot } from './handoff';
 import { DreamNovel } from './components/DreamNovel';
 import { useSceneAssets } from './components/SceneAssets';
 import { DreamHome } from './components/DreamHome';
@@ -83,7 +84,7 @@ function CharacterDreamWindow({
 }: DreamWindowProps) {
   const { t } = useI18n();
   const groupMode = mode === "group" && !!groupId;
-  const { dreamState, stateError, refresh: refreshState, beginWrite, endWrite, entered, resumed, alive } = useDreamState(mode, groupId);
+  const { dreamState, legacy, stateError, refresh: refreshState, beginWrite, endWrite, entered, resumed, alive } = useDreamState(mode, groupId);
   const [sideOpen, setSideOpen] = useState(false);
   const [sideTab, setSideTab] = useState<DreamSideTab>("flow");
   const [openModal, setOpenModal] = useState<DreamModal>(null);
@@ -189,7 +190,8 @@ function CharacterDreamWindow({
   const closeHandlerRef = useRef<() => void>(() => undefined);
   const handleExited = useCallback(() => closeHandlerRef.current(), []);
   const sessionId = groupMode ? groupId : dreamState?.dream_id;
-  const singleChat = useDreamChat(handleExited, sessionId ?? '');
+  const handoff = groupMode ? undefined : snapshot(dreamState);
+  const singleChat = useDreamChat(handleExited, sessionId ?? '', handoff, setDraft, refreshState);
   const polledCard = sceneCard(dreamState?.scene_card, sessionId || undefined);
   const currentCard = singleChat.latestCard && (singleChat.latestCard.turn > (polledCard?.turn ?? -1) || (singleChat.latestCard.turn === polledCard?.turn && Number(singleChat.latestCard.token?.split('.')[0]) >= Number(polledCard.token?.split('.')[0])))
     ? singleChat.latestCard : polledCard;
@@ -494,11 +496,13 @@ function CharacterDreamWindow({
     return () => window.removeEventListener("request-dream-return", requestReturn);
   });
 
+  const handoffLocked = !groupMode && (dreamState?.dream_mode ?? dreamState?.mode) !== 'rpg' &&
+    ((!handoff && !legacy) || singleChat.synchronizing || !!stateError);
   const inputDisabled =
-    busy || archiveFailed || phase !== "active" || chatLoading || retentionText !== null || dreamState?.status === "DREAM_EXIT_REQUESTED";
+    handoffLocked || busy || archiveFailed || phase !== "active" || chatLoading || retentionText !== null || dreamState?.status === "DREAM_EXIT_REQUESTED";
   const isRpgDream = (dreamState?.dream_mode ?? dreamState?.mode) === "rpg";
   const active = phase === "active" && !archiveFailed;
-  const sendMessage = !groupMode && dreamState?.scenario?.graph
+  const sendMessage = !groupMode && !handoff && dreamState?.scenario?.graph
     ? (text: string) => send(text).finally(refreshState) : send;
   const closing = phase === "closing" && !archiveFailed;
   const setMode = (next: DreamEntryMode) => {
@@ -645,6 +649,10 @@ function CharacterDreamWindow({
 
           {!replayActive && !showHome && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
+              {!groupMode && active && !isRpgDream && (handoff || handoffLocked) && <div className="dream-stage-line" role="status">
+                {handoffLocked && home.locked}
+                <button type="button" disabled={chatLoading} onClick={refreshState}>{home.sync}</button>
+              </div>}
               {!groupMode && active && isRpgDream && <PartyRoster rules={dreamState?.rpg_rules} party={dreamState?.rpg_party} name={dreamCharacterName}/>}
               {!groupMode && active && dreamState?.scenario?.graph &&
                 <StoryProgress key={sessionId} graph={dreamState.scenario.graph} session={sessionId ?? ''}

@@ -99,7 +99,8 @@ export async function dreamEnter(options: DreamEnterOptions & { cast?: import('.
   });
 }
 
-export async function dreamChat(message: string): Promise<DreamChatResponse> {
+export async function dreamChat(message: string, version?: {dream_id:string;expected_revision:number}): Promise<DreamChatResponse> {
+  if (version) return invokeGated<DreamChatResponse>('dream_scene_action',{fork:false,body:{message,...version}});
   return invokeGated<DreamChatResponse>('dream_chat', { message });
 }
 
