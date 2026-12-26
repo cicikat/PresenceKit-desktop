@@ -2,7 +2,33 @@
 import fs from 'node:fs';
 const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').replaceAll('\r\n', '\n');
 const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
-const fixture = process.argv.includes('--home') ? `
+const fixture = process.argv.includes('--novel') ? `
+ const dream_id='reading'+(window.bookNumber||0);
+ const card={version:1,dream_id,turn:1,token:(window.expiry ||= Math.floor(Date.now()/1000)+480)+'.'+'a'.repeat(64),
+   presentation:'station-v1',chapter:'夜班列车',time:'夜间',location:'北站',status:[],
+   choices:[{id:'ask',action:'fill',label:'问路',text:'车站在哪？'}]};
+ if(cmd==='list_live2d_models')return [];
+ if(cmd==='dream_get_state')return window.booksOpen?{status:'DREAM_ACTIVE',dream_id,dream_mode:'sandbox',scene_label:'北站',scene_card:card}:{status:'REALITY_CHAT'};
+ if(cmd==='dream_enter'){window.booksOpen=true;return {ok:true,dream_id,dream_mode:'sandbox',scene_card:card};}
+ if(cmd==='dream_exit'){window.booksOpen=false;window.bookNumber=1;return {closed_now:true,archive_ok:true};}
+ if(cmd==='dream_chat'){
+   if(args.message==='断网')throw Error('offline');
+   if(args.message==='下一站'){
+     await new Promise(resolve=>window.releaseLate=resolve);
+     return {dream_id,reply:'迟到的消息',force_exited:true};
+   }
+   const client=(await import('/src/shared/api/ws.ts')).wsClient;
+   const emit=(type,delta)=>client._handleMessage(JSON.stringify({type,msg_id:'stream-novel',char_id:'fixture-character',delta}));
+   const first='灯塔亮了。'+'水面映着灯影。'.repeat(100);
+   const last='记得把车票带上。';
+   emit('message_stream_start');
+   emit('message_stream_delta','<env>'+first+'</env>');
+   await new Promise(resolve=>window.finishNovel=resolve);
+   emit('message_stream_delta','<say>'+last+'</say>');
+   emit('message_stream_end');
+   return {dream_id,scene_card:card,reply:first+last,segments:[{type:'env',text:first},{type:'say',text:last}]};
+ }
+` : process.argv.includes('--home') ? `
  if(cmd==='dream_get_state'){
    if(window.offline)throw Error('offline');
    if(window.branch)return {status:'DREAM_ACTIVE',dream_id:'sleep_b741c593',dream_mode:'sandbox',scene_label:'湖畔的树',
@@ -196,7 +222,78 @@ try {
  check(!await page.locator('.dream-afterglow').count(),'Afterglow on idle');
  await page.locator('.dream-entry__button').click();
  await page.locator('.dream-cover__enter').waitFor();
- if(process.argv.includes('--home')){
+ if(process.argv.includes('--novel')){
+   const enter=page.locator('.dream-cover__enter'),chat=page.locator('.dream-chat__textarea');
+   const top=name=>page.locator('.dream-bookbar__actions').getByRole('button',{name,exact:true}).click();
+   const reader=page.locator('.dream-reader__page'), novel=page.locator('.dream-novel');
+   const paragraph=novel.locator('.dream-novel__body p[data-role]');
+   const body=page.locator('.dream-msg__segments');
+   const turns=()=>page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_chat'||c.cmd==='dream_scene_action').length);
+   const say=async text=>{await chat.fill(text);await page.locator('.dream-chat__send-btn').click();};
+   const complete=text=>text.split('灯塔亮了').length===2&&text.split('水面映着灯影').length===101&&text.split('记得把车票带上').length===2;
+   await enter.click();
+   const assets=page.locator('.dream-scene-assets');
+   await assets.locator('summary').click();
+   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+   for(const label of ['背景','服装立绘']){
+     await assets.getByLabel(label,{exact:true}).setInputFiles({name:label+'.png',mimeType:'image/png',buffer:png});
+     await assets.getByText(label+'.png',{exact:true}).waitFor();
+   }
+   await assets.locator('select').selectOption('happy');
+   await assets.locator('summary').click();
+   await say('出发');
+   await body.getByText(/灯塔亮了/).first().waitFor();
+   await top('小说');
+   await paragraph.filter({hasText:'灯塔亮了'}).waitFor();
+   await top('立绘');
+   await reader.filter({hasText:'灯塔亮了'}).waitFor();
+   await page.locator('img.dream-reader__model[src^="blob:"]').waitFor();
+   check(await page.locator('.dream-reader__backdrop').evaluate(el=>el.style.backgroundImage.includes('blob:')),'missing scene background');
+   await top('阅读');
+   check((await body.innerText()).includes('灯塔亮了'),'stream missing in chat');
+   await page.evaluate(()=>window.finishNovel());
+   await body.getByText(/记得把车票带上/).first().waitFor();
+   check(complete(await body.innerText()),'chat lost or duplicated a segment');
+   await chat.fill('留在草稿');
+   await top('小说');
+   const input=novel.locator('textarea');
+   check(await input.inputValue()==='留在草稿'&&complete((await paragraph.allTextContents()).join('')),'novel draft or content mismatch');
+   await novel.locator('h2').first().waitFor();
+   await input.dispatchEvent('keydown',{isComposing:true,key:'Enter',code:'Enter',bubbles:true});
+   check(await input.inputValue()==='留在草稿'&&await turns()===1,'IME submitted a draft');
+   await paragraph.filter({hasText:'记得把车票带上'}).click();
+   await top('立绘');
+   await reader.filter({hasText:'记得把车票带上'}).waitFor();
+   check(await page.locator('.dream-portrait-input input').inputValue()==='留在草稿','portrait draft missing');
+   const read=name=>page.locator('.dream-reader').getByRole('button',{name,exact:true}).click();
+   await read('上一句');
+   await read('显示全文');
+   check((await reader.innerText()).split('水面映着灯影').length===101,'portrait skipped content');
+   await read('自动');
+   await read('暂停');
+   await read('最新');
+   await page.locator('.dream-scene-card > summary').click();
+   for(const name of ['车票','前往站台','返回正文'])await page.locator('.dream-card-template').getByRole('button',{name,exact:true}).click();
+   await page.locator('.dream-scene-card > summary').click();
+   await top('阅读');
+   check(await chat.inputValue()==='留在草稿'&&await turns()===1,'reader sent a turn or lost draft');
+   await say('断网');
+   await page.getByText(/这句话没能送达/).first().waitFor();
+   check(complete(await body.innerText()),'offline text lost');
+   await say('下一站');
+   await page.waitForFunction(()=>!!window.releaseLate);
+   await top('直接退出');
+   await page.locator('.dream-theme').waitFor({state:'detached'});
+   await page.locator('.dream-entry__button').click();
+   await enter.click();
+   await chat.waitFor();
+   await page.evaluate(()=>window.releaseLate());
+   await top('小说');
+   await novel.waitFor();
+   check(!/灯塔亮了|迟到的消息/.test(await novel.innerText())&&await turns()===3,'late reply contaminated new session');
+   check(!errors.length,errors.join(';'));
+   console.log('PASS novel: one long turn across three views, offline and late reply probes',await turns());
+ }else if(process.argv.includes('--home')){
    const home=page.locator('.dream-home'), nav=name=>home.getByRole('button',{name,exact:true});
    const entry=page.locator('.dream-entry__button');
    const close=async()=>{

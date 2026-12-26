@@ -13,17 +13,20 @@ import { wsClient } from './ws';
  * the same WS connection. Call disarm() once the awaited HTTP response settles
  * (success or error) so frames from unrelated activity can't leak into a later call.
  */
-export function armHttpPseudoStream(onDelta: (delta: string) => void): () => void {
+export function armHttpPseudoStream(onDelta: (delta: string) => void, dreamCharacter?: string): () => void {
   let matchedMsgId: string | null = null;
   let disarmed = false;
 
-  const unsubStart = wsClient.on('message_stream_start', ({ msg_id, char_id, round_id }) => {
+  const unsubStart = wsClient.on('message_stream_start', ({ msg_id, char_id, round_id, domain }) => {
     if (disarmed || matchedMsgId !== null) return;
-    if (!char_id || round_id) return;
+    if (!char_id || round_id || !msg_id) return;
+    if (dreamCharacter !== undefined && (char_id !== dreamCharacter || domain === 'reality')) return;
     matchedMsgId = msg_id;
   });
-  const unsubDelta = wsClient.on('message_stream_delta', ({ msg_id, delta }) => {
-    if (disarmed || msg_id !== matchedMsgId) return;
+  const unsubDelta = wsClient.on('message_stream_delta', ({ msg_id, delta, domain, char_id, round_id }) => {
+    if (disarmed || !matchedMsgId || msg_id !== matchedMsgId) return;
+    if (dreamCharacter !== undefined && (domain === 'reality' || round_id ||
+        (char_id !== undefined && char_id !== dreamCharacter))) return;
     onDelta(delta);
   });
 

@@ -36,6 +36,7 @@ import {
 import { Icon } from '../../../shared/ui/UIKit';
 import { DreamBackgroundCropper } from '../../../shared/images/DreamBackgroundCropper';
 import { useI18n } from '../../../shared/i18n';
+import { dreamHomeMessages } from '../../../shared/i18n/dreamHomeMessages';
 import { type DreamPresentationMode } from '../dreamPresentation';
 import { MEMORY_ACCESS_LABELS, BOUNDARY_LEVEL_LABELS, LUCID_MODE_LABELS, SaveState, SettingRow, SelectPref, DynamicSelectPref, StatusItem } from './dreamPrefsShared';
 import { scenarioValue, formatDreamMode, getScenarioState, getMirrorState, MirrorStateGroup, ScenarioStateGroup, BackgroundImportCard } from './dreamStatusGroups';
@@ -130,7 +131,8 @@ export function DreamPrefsPane({
   const [backgroundError, setBackgroundError] = useState<string | null>(null);
   const backgroundFileRef = useRef<HTMLInputElement>(null);
   const backgroundFileToneRef = useRef<DreamBackgroundTone>('day');
-  const presentationMode = currentPresentation === 'live2d' ? 'live2d' : 'text';
+  const novel = dreamHomeMessages[useI18n().language].novel;
+  const presentationMode = currentPresentation === 'live2d' || currentPresentation === 'novel' ? currentPresentation : 'text';
   const choosePresentationMode = (next: DreamPresentationMode) => onPresentation(next);
 
   const isDreamActive = dreamState?.status === 'DREAM_ACTIVE' || dreamState?.status === 'DREAM_EXIT_REQUESTED';
@@ -352,8 +354,8 @@ export function DreamPrefsPane({
 
           {tab === 'system' && (
             <SettingRow label={t('v5.dream.presentationMode')} deferred={false}>
-              <SelectPref value={presentationMode} options={["text", "live2d"]} onChange={choosePresentationMode} labels={{
-                live2d: t('v5.dream.mode.live2d'), text: t('v5.dream.mode.text'),
+              <SelectPref value={presentationMode} options={["text", "novel", "live2d"]} onChange={choosePresentationMode} labels={{
+                novel, live2d: t('v5.dream.mode.live2d'), text: t('v5.dream.mode.text'),
               }} />
             </SettingRow>
           )}
