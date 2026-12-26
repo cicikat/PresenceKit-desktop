@@ -61,3 +61,14 @@ it('offers only bounded manual slots from complete, restorable archives',()=>{
   expect(locked?.saves).toBeUndefined();
   expect(locked?.branchable_turns).toBeUndefined();
 });
+
+it('projects presentation only on a live interactive card and ignores unknown instructions',()=>{
+  const raw = {...card,presentation:'station-v1',mvu:{external:'never'}};
+  expect(sceneCard(raw,'station')).toMatchObject({presentation:'station-v1',ignoredMvu:true});
+  expect(sceneCard(raw,'station')).not.toHaveProperty('mvu');
+  expect(sceneCard(raw)).not.toHaveProperty('presentation');
+  const fallback = sceneCard({...raw,presentation:'<script>'},'station');
+  expect(fallback?.unsupportedTemplate).toBe(true);
+  expect(fallback?.presentation).toBeUndefined();
+  expect(fallback?.choices).toEqual(raw.choices);
+});

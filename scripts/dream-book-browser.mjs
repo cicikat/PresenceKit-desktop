@@ -2,7 +2,26 @@
 import fs from 'node:fs';
 const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').replaceAll('\r\n', '\n');
 const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
-const fixture = process.argv.includes('--ending') ? `
+const fixture = process.argv.includes('--station') ? `
+ const stationCard = () => {
+   const turn = window.stationTurn || 1;
+   return {version:1,dream_id:'station',turn,token:(window.stationExpiry ||= Math.floor(Date.now()/1000)+480)+'.'+String(turn).repeat(64),
+     presentation:turn===3?'unknown-v9':'station-v1',chapter:'雨夜车站',location:'候车厅',time:'夜晚',
+     status:[{label:'验票',value:turn===1?'未检':'已检'}],
+     choices:turn===1?[{id:'ask',action:'fill',label:'询问班次',text:'几点开车？'},{id:'var_check',action:'state',label:'检票',text:''}]:
+       turn===2?[{id:'go',action:'send',label:'登车',text:'走进车厢。'}]:[{id:'ask',action:'fill',label:'找座位',text:'我的座位在哪里？'}]};
+ };
+ if(cmd==='dream_get_state')return window.entered?{status:'DREAM_ACTIVE',dream_id:'station',dream_mode:'sandbox',scene_card:stationCard()}:{status:'REALITY_CHAT'};
+ if(cmd==='dream_enter'){window.entered=true;return {ok:true,dream_id:'station',dream_mode:'sandbox',scene_card:stationCard()};}
+ if(cmd==='dream_scene_action'){
+   const card=stationCard(),choice=args.body.choice;
+   if(args.fork||args.body.dream_id!=='station'||choice.turn!==card.turn||choice.token!==card.token||
+      choice.id!==(card.turn===1?'var_check':'go'))throw Error('wrong station choice');
+   if(card.turn===1)await new Promise(resolve=>{window.finishCheck=resolve;});
+   window.stationTurn=card.turn+1;
+   return {dream_id:'station',reply:card.turn===1?'闸机亮了。':'车窗上蒙着雾。',scene_card:stationCard()};
+ }
+` : process.argv.includes('--ending') ? `
  const ending={id:'return',kind:'normal',title:'晨雾散去',text:'山路尽头是家。',art:'dawn'};
  const pace=window.pace||{mode:'guided',paused:false,version:1};
  const scenario={script_id:'rain',current_stage_id:'hall',graph:{version:1,pace,clues:['袖口有墨迹'],read:true,items:['badge'],ending:window.concluded?ending:undefined}};
@@ -193,6 +212,43 @@ try {
    check(fork.fork && fork.body.scenario_graph_version===1 && fork.body.fork.dream_id==='old1' && fork.body.fork.turn===1,'graph fork mismatch');
    check(!errors.length,errors.join(';'));
    console.log('PASS ending');
+ }else if(process.argv.includes('--station')){
+   await page.locator('.dream-cover__enter').click();
+   const card=page.locator('.dream-scene-card'),rich=card.locator('.dream-card-template');
+   const open=name=>rich.getByRole('button',{name,exact:true}).click();
+   const writes=()=>page.evaluate(()=>window.calls.filter(c=>['dream_scene_action','dream_chat'].includes(c.cmd)));
+   const draft=page.locator('.dream-chat__textarea');
+   await page.locator('.dream-scene-card > summary').click();
+   await open('车票');
+   await open('前往站台');
+   await open('返回正文');
+   await open('再看车票');
+   await open('前往站台');
+   await rich.getByRole('button',{name:/询问班次/}).click();
+   check(await draft.inputValue()==='几点开车？'&&!(await writes()).length,'station navigation or draft sent a turn');
+   const elapsed=await card.locator('.dream-card-duration').first().innerText();
+   check(/[0-9]/.test(elapsed),'missing station timing');
+   const start=performance.now();
+   const old=await rich.getByRole('button',{name:/检票/}).elementHandle();
+   await old.dblclick();
+   await page.waitForFunction(()=>!!window.finishCheck);
+   check((await writes()).length===1,'double submission');
+   await page.evaluate(()=>window.finishCheck());
+   await page.locator('.dream-msg').getByText('闸机亮了。',{exact:true}).first().waitFor();
+   await old.evaluate(node=>node.click());
+   check((await writes()).length===1,'retired station button still active');
+   await card.getByRole('button',{name:'关闭富文本'}).click();
+   await card.getByText(/已关闭富文本/).waitFor();
+   check(!await rich.isVisible(),'rich station still visible');
+   await card.getByRole('button',{name:'开启富文本'}).click();
+   await card.getByRole('button',{name:/登车/}).click();
+   await page.locator('.dream-msg').getByText('车窗上蒙着雾。',{exact:true}).first().waitFor();
+   await card.getByText(/未知模板/).waitFor();
+   check(!await rich.isVisible(),'unknown template rendered');
+   await card.getByRole('button',{name:/找座位/}).click();
+   check(await draft.inputValue()==='我的座位在哪里？'&&(await writes()).length===2,'native fallback failed');
+   check(!errors.length,errors.join(';'));
+   console.log('PASS station',elapsed,'interaction and fallback',Math.round(performance.now()-start),'ms');
  }else if(process.argv.includes('--save')){
    await page.locator('.dream-cover__enter').click();
    await page.locator('.dream-scene-card > summary').click();

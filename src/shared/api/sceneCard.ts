@@ -4,6 +4,7 @@ import type { DreamEnterResponse, DreamChatResponse } from './dream-types';
 
 export type SceneChoice = { id: string; action: 'fill' | 'send' | 'state'; label: string; text: string };
 export type SceneCard = { version: 1; dream_id?: string; turn: number; token?: string; can_save?: boolean;
+  presentation?: 'journal-v1' | 'station-v1'; unsupportedTemplate?: true; ignoredMvu?: true;
   chapter: string; time: string; location: string;
   status: { label: string; value: string }[]; choices: SceneChoice[] };
 export type SceneAction = { dream_id: string; choice: { turn: number; token: string; id: string } };
@@ -21,6 +22,11 @@ export function sceneCard(raw: unknown, session?: string): SceneCard | undefined
   if (c.dream_id !== session || typeof c.token !== 'string' || !/^\d{1,12}\.[a-f0-9]{64}$/.test(c.token)
     || !Array.isArray(c.choices) || c.choices.length > 8 ||
     c.choices.some(i => !i || ![i.id,i.label,i.text].every(text) || !['fill','send','state'].includes(i.action))) return;
+  if (c.choices.length) {
+    if (c.presentation === 'journal-v1' || c.presentation === 'station-v1') view.presentation = c.presentation;
+    else if (c.presentation !== undefined) view.unsupportedTemplate = true;
+    if ('mvu' in c) view.ignoredMvu = true;
+  }
   return {...view, ...(canSave ? {can_save:true} : {}), dream_id:session, token:c.token, choices:c.choices.map(({id,label,text,action})=>({id,label,text,action}))};
 }
 export const forkDream = (dream_id:string, char_id:string, turn:number, slot?:number, graphVersion?:1) =>
