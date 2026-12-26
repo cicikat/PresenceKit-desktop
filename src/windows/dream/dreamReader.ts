@@ -11,7 +11,7 @@ export function passages(session: string, messages: DreamMessage[]): Passage[] {
   for (const [message, m] of byId) {
     const segments = m.segments?.length ? m.segments : [{ type: 'say', text: m.segmentedContent || m.text }];
     segments.forEach((segment, part) => {
-      if (segment.text.trim()) result.push({
+      if (segment.text.trim() || (part === 0 && m.originalText)) result.push({
         session, message, part, speaker: m.speakerId, text: segment.text,
         role: m.role === 'her' && segment.type !== 'say' ? 'narrator' : m.role,
       });

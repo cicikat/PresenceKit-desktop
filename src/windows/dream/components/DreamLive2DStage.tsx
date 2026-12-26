@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { DreamOriginal } from './DreamOriginal';
 import type { DreamMessage, DreamState } from '../../../shared/api/dream-types';
 import { useLive2DStage } from '../../../shared/live2d/useLive2DStage';
 import { backendMoodToFrontend } from '../../../shared/state/mood-mapping';
@@ -120,6 +121,8 @@ export function DreamLive2DStage({
             {chars.slice(0, count).join('')}
             <span aria-hidden>{complete ? canNext ? '  ▸' : '' : '  ▍'}</span>
           </button>
+          <DreamOriginal key={page.message} message={messages.find(m => (m.wsMsgId || m.id) === page.message)}
+            onRead={() => setAuto(false)} />
           <button type="button" className="dream-reader__next" disabled={complete && !canNext} onClick={advance}>
             {!complete ? t('v5.dream.stage.finish') : canNext ? t('v5.dream.stage.next') : streaming ? '…' : t('v5.dream.stage.caughtUp')}
           </button>

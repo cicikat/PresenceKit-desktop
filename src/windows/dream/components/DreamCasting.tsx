@@ -3,6 +3,8 @@ import { getActiveCharacterInfo } from '../../../shared/activeCharacter';
 import { getUIPref, setUIPref } from '../../../shared/uiPreferences';
 import { useI18n } from '../../../shared/i18n';
 import { defaultLore, validLore } from '../lorePreview';
+import { TransformPreview } from './TransformPreview';
+import { drafts, type Rule } from '../transforms';
 import { LorePreview } from './LorePreview';
 import { loreMessages } from '../../../shared/i18n/loreMessages';
 import { castMessages } from '../../../shared/i18n/castMessages';
@@ -22,7 +24,11 @@ export function DreamCasting({ reports }: { reports: ResourceReport[] }) {
   const [preview, setPreview] = useState<CastPreview>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const plan = castPlan(label, rows, interactive, enhanced ? config : undefined);
+  const [rules, setRules] = useState(() => drafts(reports));
+  const transforms: Rule[] = rules.flatMap(r => r.enabled && r.pattern && r.replacement !== undefined
+    ? [{stage: r.stage, pattern: r.pattern, replacement: r.replacement}] : []);
+  const plan = { ...castPlan(label, rows, interactive, enhanced ? config : undefined),
+    ...(transforms.length ? {transforms} : {}) };
   const tooLarge = plan.entries.length > 128 || plan.entries.reduce((n,r) => n + [...r.text].length, 0) > 24000;
   const badKeys = plan.entries.some(r => r.keys.length > 24 || r.keys.some(k => !k.trim() || k !== k.trim() || [...k].length > 64));
   const loreInvalid = enhanced && (!validLore(config) || tooLarge || badKeys);
@@ -58,6 +64,7 @@ export function DreamCasting({ reports }: { reports: ResourceReport[] }) {
         <input type="checkbox" checked={enhanced} onChange={e => setEnhanced(e.target.checked)}/> {lore.enhance}
       </label></div>}
       {enhanced && <LorePreview rows={rows} config={config} change={setConfig} invalid={loreInvalid}/>}
+      {!!rules.length && <TransformPreview rows={rules} change={setRules} rules={transforms}/>}
       {rows.map(row => {
         const unresolved = bindings(row.text,row.names);
         return <div key={row.ref} style={{paddingBlock:8,borderBottom:'1px solid var(--dt-border-soft)'}}>
@@ -80,7 +87,7 @@ export function DreamCasting({ reports }: { reports: ResourceReport[] }) {
       {failed && <div role="alert">{m.error}</div>}
       {preview?.saved ? <strong>{m.saved}</strong> : <button className="dream-prefs__toggle" disabled={!!invalid}
         onClick={() => void submit()}>{busy ? m.busy : preview ? m.save : m.preview}</button>}
-      <button className="dream-prefs__toggle" onClick={() => {setRows(fragments(reports));setPreview(undefined);setEnhanced(false);setConfig(defaultLore);}}>{m.reset}</button>
+      <button className="dream-prefs__toggle" onClick={() => {setRows(fragments(reports));setPreview(undefined);setEnhanced(false);setConfig(defaultLore);setRules(drafts(reports));}}>{m.reset}</button>
     </fieldset>
   </details>;
 }

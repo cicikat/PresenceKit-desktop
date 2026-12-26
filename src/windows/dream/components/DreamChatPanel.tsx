@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, memo, type CSSProperties, type ReactNode } from 'react';
+import { DreamOriginal } from './DreamOriginal';
 import type { DreamMessage } from '../../../shared/api/dream-types';
 import type { NarrativeSegment } from '../../../shared/api/types';
 import { sendKey } from '../dreamReader';
@@ -184,6 +185,7 @@ const DreamMsgRow = memo(function DreamMsgRow({
         ) : (
           <DreamGlowBubble side="right" speaker="YOU"><AssistantMarkdown allowTags={false} normalizeActions text={displayText} /></DreamGlowBubble>
         )}
+        <DreamOriginal message={msg} />
       </div>
     </div>
   );

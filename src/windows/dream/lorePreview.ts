@@ -1,3 +1,4 @@
+import { inspectRule } from './transforms';
 import type { Draft } from './castPlan';
 import type { ResourceEntry } from './resourceInspector';
 
@@ -12,6 +13,7 @@ export function validLore(config: LoreSettings) {
 }
 
 export function compatibility(e: ResourceEntry) {
+  if (e.kind === 'regex' && !inspectRule(e).error) return 'converted';
   if (e.features.some(k => ['host','dom','script','request','remote'].includes(k)) || e.kind === 'asset') return 'dependency';
   if (e.unsupported.length || e.features.length || !e.text.trim() || /[<>]/.test(e.text)
     || ['extension','system_prompt','post_history_instructions','regex','preset'].includes(e.kind)) return 'unsupported';

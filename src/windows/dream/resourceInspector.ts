@@ -6,6 +6,7 @@ type Group = "ready" | "convert" | "host" | "unknown";
 export type ResourceEntry = {
   path: string; id: string; kind: string; label: string; text: string; enabled: boolean;
   order: number; keys: string[]; constant: boolean; depth: number | null;
+  transform?: { pattern: string; replacement: string };
   macros: string[]; assets: string[]; tags: string[]; features: string[]; unsupported: string[];
 };
 export type ResourceReport = {
@@ -70,6 +71,8 @@ function classify(parsed: unknown, report: ResourceReport) {
     if (kind === "script" && !features.includes("script")) features.push("script");
     if (kind === "regex" || features.length) unsupported.push("display");
     report.entries.push({
+      ...(kind === "regex" && typeof source.findRegex === "string" && typeof source.replaceString === "string"
+        ? { transform: { pattern: source.findRegex, replacement: source.replaceString } } : {}),
       kind, path, id: report.fingerprint + ":" + path, text, keys, constant,
       label: str(source.comment || source.scriptName || source.name).slice(0, 120),
       enabled: inherited && source.enabled !== false && source.disabled !== true && source.disable !== true,
