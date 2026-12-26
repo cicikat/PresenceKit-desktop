@@ -8,8 +8,9 @@ import type { DreamMessage } from '../../../shared/api/dream-types';
 import { DreamChatPanel } from './DreamChatPanel';
 import { RpgDreamPanel } from './RpgDreamPanel';
 
-export function DreamTextStage({ isRpg, messages, loading, streamingActive, inputDisabled, herDataUrl, mode, roster, speakerName, onSend, endedMessage, draft, onDraft, position }: {
+export function DreamTextStage({ isRpg, onRpgRefresh, messages, loading, streamingActive, inputDisabled, herDataUrl, mode, roster, speakerName, onSend, endedMessage, draft, onDraft, position }: {
   isRpg: boolean;
+  onRpgRefresh?: () => void;
   messages: DreamMessage[];
   loading: boolean;
   streamingActive: boolean;
@@ -24,7 +25,7 @@ export function DreamTextStage({ isRpg, messages, loading, streamingActive, inpu
   onDraft: (draft: string) => void;
   position: { current: number | null };
 }) {
-  if (isRpg) return <RpgDreamPanel disabled={inputDisabled} />;
+  if (isRpg) return <RpgDreamPanel disabled={inputDisabled} onSettled={onRpgRefresh} />;
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 760, margin: '0 auto' }}>
       <DreamChatPanel

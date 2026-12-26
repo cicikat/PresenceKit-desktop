@@ -261,7 +261,9 @@ export function DreamWindow({
     if (groupMode && !groupId) return;
     if (!groupMode && entryMode === "sandbox" && cast && getActiveCharacterInfo().id !== castCharacter) return;
     const scriptId = scenarioScriptId.trim();
-    const points = !groupMode && entryMode === "rpg" ? catalog.stories?.find(s => s.id === scriptId)?.rpg_points : undefined;
+    const module = !groupMode && entryMode === "rpg" ? catalog.stories?.find(s => s.id === scriptId) : undefined;
+    const points = module?.rpg_points;
+    if (module?.rpg_rules === 'unsupported' || (module?.rpg_rules && points === undefined)) return;
     if (points !== undefined && (!party || !partyReady(party, points) || getActiveCharacterInfo().id !== castCharacter)) return;
     if (!groupMode && (entryMode === "scenario" || entryMode === "rpg") &&
         (!catalog.stories?.some(s => s.id === scriptId) || (entryMode === "rpg" && !catalog.rpg))) {
@@ -606,7 +608,7 @@ export function DreamWindow({
 
           {!replayActive && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
-              {!groupMode && active && isRpgDream && <PartyRoster party={dreamState?.rpg_party} name={dreamCharacterName}/>}
+              {!groupMode && active && isRpgDream && <PartyRoster rules={dreamState?.rpg_rules} party={dreamState?.rpg_party} name={dreamCharacterName}/>}
               {!groupMode && active && dreamState?.scenario?.graph &&
                 <StoryProgress key={sessionId} graph={dreamState.scenario.graph} session={sessionId ?? ''}
                   refresh={refreshState} disabled={inputDisabled || chatLoading || !!retentionText} />}
@@ -626,7 +628,7 @@ export function DreamWindow({
                   onSend={sendMessage}
                 />
               ) : (
-                <DreamTextStage draft={draft} onDraft={setDraft} position={readingPosition}
+                <DreamTextStage onRpgRefresh={refreshState} draft={draft} onDraft={setDraft} position={readingPosition}
                   isRpg={isRpgDream}
                   messages={messages}
                   loading={chatLoading}

@@ -24,7 +24,7 @@ function failureMessage(code: string) {
   }
 }
 
-export function RpgDreamPanel({ disabled = false }: { disabled?: boolean }) {
+export function RpgDreamPanel({ disabled = false, onSettled }: { disabled?: boolean; onSettled?: () => void }) {
   const { t } = useI18n();
   const [state, setState] = useState<RpgState | null>(null);
   const [entries, setEntries] = useState<RpgTranscriptEntry[]>([]);
@@ -113,7 +113,7 @@ export function RpgDreamPanel({ disabled = false }: { disabled?: boolean }) {
         setReadOnly(['RPG_SESSION_UNCERTAIN','RPG_DREAM_ID_MISMATCH','RPG_COMMIT_UNCERTAIN'].includes(code ?? ''));
         setError('提交失败，请检查当前场景。');
       }
-    } finally { sending.current = false; setBusy(false); }
+    } finally { sending.current = false; setBusy(false); onSettled?.(); }
   };
   const recovering = !!pending && pending.dream_id === state?.dream_id;
   const laneEntries = (name: string) => entries.filter(entry => entry.lane === name);

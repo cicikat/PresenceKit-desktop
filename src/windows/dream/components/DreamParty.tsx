@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { RpgParty, RpgCard } from '../../../shared/api/dream-types';
+import type { RpgParty, RpgCard, RpgRules } from '../../../shared/api/dream-types';
 import { useI18n } from '../../../shared/i18n';
 import { partyMessages } from '../../../shared/i18n/partyMessages';
 import './dreamParty.css';
@@ -33,15 +33,36 @@ export function partyReady(party: RpgParty, points: number) {
   });
 }
 
-export function PartyWizard({ points, name, onEnter }: {
+const packs = {
+  light: { direction: 'high', damage: 1 },
+  d100: { direction: 'low', damage: 2 },
+  d20: { direction: 'high', damage: 2 },
+  survival: { direction: 'low', damage: 3 },
+} as const;
+
+export function RuleNote({ rules }: { rules?: RpgRules }) {
+  const m = partyMessages[useI18n().language];
+  if (!rules) return null;
+  if (rules === 'unsupported') return <div role="alert">{m.unsupported}</div>;
+  const { direction, damage } = rules.id === 'custom' ? rules : packs[rules.id];
+  return <div data-party-rules={rules.id}>
+    <strong>{m[rules.id]}</strong> · {direction && damage
+      ? m[direction] + ' · ' + m.damage.replace('{amount}', String(damage)) : m.module}
+    <div><small>{m.order}</small></div>
+  </div>;
+}
+
+export function PartyWizard({ points, name, onEnter, rules }: {
+  rules?: RpgRules;
   points: number; name: string; onEnter: (party: RpgParty) => void;
 }) {
   const { language, t } = useI18n();
   const m = partyMessages[language];
   const [party, setParty] = useState(() => startingParty(points, m));
   const [confirmed, confirm] = useState(false);
-  const valid = partyReady(party, points);
+  const valid = rules !== 'unsupported' && partyReady(party, points);
   return <section className="dream-party">
+    <RuleNote rules={rules}/>
     <div className="dream-party__pair">{actors.map(actor => {
       const card = party[actor];
       const values = { ...card.attributes, ...card.skills };
@@ -83,11 +104,12 @@ export function PartyWizard({ points, name, onEnter }: {
   </section>;
 }
 
-export function PartyRoster({ party, name }: { party?: RpgParty; name: string }) {
+export function PartyRoster({ party, name, rules }: { party?: RpgParty; name: string; rules?: RpgRules }) {
   const m = partyMessages[useI18n().language];
-  if (!party || party.version !== 1) return <small className="dream-roster">{m.missing}</small>;
+  if (!party || party.version !== 1) return <div className="dream-roster"><RuleNote rules={rules}/>{m.missing}</div>;
   return <details data-party-roster="" className="dream-roster">
     <summary>{m.roster}</summary>
+    <RuleNote rules={rules}/>
     <div className="dream-party__pair">{actors.map(actor => {
       const card = party[actor];
       const values = { ...card.attributes, ...card.skills };

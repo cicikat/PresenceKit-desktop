@@ -1,4 +1,4 @@
-import { PartyWizard } from './DreamParty';
+import { PartyWizard, RuleNote } from './DreamParty';
 import { EndingShelf } from './DreamGallery';
 import type { Gallery } from '../../../shared/api/dreamGallery';
 import { StoryPicker, type DreamCatalog } from './DreamCatalog';
@@ -28,7 +28,10 @@ export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mo
   const { rpg, stories } = catalog;
   const chooseStory = !group && (mode === 'scenario' || mode === 'rpg');
   const unavailable = chooseStory && ((mode === 'rpg' && (!rpg || stories?.some(s => s.id === script && s.graph_version === 1))) || !stories?.some(s => s.id === script));
-  const points = !group && mode === 'rpg' && rpg ? stories?.find(s => s.id === script)?.rpg_points : undefined;
+  const story = !group && mode === 'rpg' && rpg ? stories?.find(s => s.id === script) : undefined;
+  const points = story?.rpg_points;
+  const rules = story?.rpg_rules;
+  const blocked = rules === 'unsupported' || (!!rules && points === undefined);
   return <div className="dream-cover">
     <div className="dream-cover__page">
       <div className="dream-cover__moon" aria-hidden="true" />
@@ -48,8 +51,10 @@ export function DreamBookCover({ gallery, catalog, cast, onCast, name, group, mo
       {!group && mode === 'scenario' && stories?.some(s => s.id === script && s.graph_version === 1) &&
         gallery && <EndingShelf key={script} gallery={gallery} />}
       {error && <div role="alert">{error}</div>}
-      {points !== undefined ? <PartyWizard key={script + ':' + points} points={points} name={name} onEnter={onEnter}/> :
-        <button className="dream-cover__enter" type="button" disabled={unavailable} onClick={() => onEnter()}>{t('v5.dream.ui.enter')}</button>}
+      {blocked && <RuleNote rules="unsupported"/>}
+      {!blocked && points !== undefined ?
+        <PartyWizard key={JSON.stringify([script, points, rules])} points={points} rules={rules} name={name} onEnter={onEnter}/> :
+        <button className="dream-cover__enter" type="button" disabled={unavailable || blocked} onClick={() => onEnter()}>{t('v5.dream.ui.enter')}</button>}
     </div>
   </div>;
 }

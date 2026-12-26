@@ -33,6 +33,9 @@ export interface DreamMirrorCoreState {
   symbolic_hints?: string[];
 }
 
+export type RpgRules = {version: 1; id: 'light' | 'd100' | 'd20' | 'survival' | 'custom';
+  direction?: 'low' | 'high'; damage?: number} | 'unsupported';
+
 export interface RpgCard {
   job: string;
   trait: string;
@@ -46,6 +49,7 @@ export interface RpgCard {
 export interface RpgParty { version: 1; player: RpgCard; character: RpgCard }
 
 export interface DreamState {
+  rpg_rules?: RpgRules;
   rpg_party?: RpgParty;
   galleries?: Record<string, import('./dreamGallery').Gallery>;
   scene_card?: import('./sceneCard').SceneCard;
@@ -340,6 +344,7 @@ export interface DreamPresetOption {
 }
 
 export interface DreamScenarioOption {
+  rpg_rules?: RpgRules;
   graph_version?: 1;
   rpg_points?: number;
   id: string;
