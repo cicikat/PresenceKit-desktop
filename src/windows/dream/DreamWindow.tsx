@@ -12,6 +12,7 @@ import { useDreamState } from "./hooks/useDreamState";
 import { useDreamChat } from "./hooks/useDreamChat";
 import { useGroupDreamChat } from "./hooks/useGroupDreamChat";
 import { DreamSidePane } from "./components/DreamSidePane";
+import { useDreamCatalog } from "./components/DreamCatalog";
 import { DreamPrefsPane } from "./components/DreamPrefsPane";
 import { DreamHelpPanel } from "./components/DreamHelpPanel";
 import { DreamReplayTranscript } from "./components/DreamReplayTranscript";
@@ -72,8 +73,9 @@ export function DreamWindow({
   const [entryMode, setEntryMode] = useState<DreamEntryMode>(() =>
     getUIPref<DreamEntryMode>("dream.entryMode", "sandbox"),
   );
+  const catalog = useDreamCatalog(groupMode, openModal === "prefs", entryMode);
   const [cast, setCast] = useState<import('../../shared/api/worldCast').CastChoice>();
-  const [scenarioScriptId, setScenarioScriptId] = useState(() => getUIPref("dream.scenarioScriptId", "prison_demo"));
+  const [scenarioScriptId, setScenarioScriptId] = useState(() => getUIPref("dream.scenarioScriptId", ""));
   const [appearance, setAppearance] = useState<DreamAppearance>(() => loadDreamAppearance());
   const [backgrounds, setBackgrounds] = useState(() => avatarStore.get().dreamBackgrounds);
   const [defaultHerAvatarDataUrl, setDefaultHerAvatarDataUrl] = useState(() => avatarStore.get().her.dataUrl);
@@ -248,8 +250,9 @@ export function DreamWindow({
   const handleEnter = async () => {
     if (groupMode && !groupId) return;
     const scriptId = scenarioScriptId.trim();
-    if (!groupMode && entryMode === "scenario" && !scriptId) {
-      setPhaseError("剧本模式需要填写剧本 ID。");
+    if (!groupMode && (entryMode === "scenario" || entryMode === "rpg") &&
+        (!catalog.stories?.some(s => s.id === scriptId) || (entryMode === "rpg" && !catalog.rpg))) {
+      setPhaseError("请重新选择可用的模式与剧本。");
       return;
     }
     exitQueued.current = false;
@@ -571,7 +574,7 @@ export function DreamWindow({
           )}
 
           {!replayActive && phase === 'ready' && (
-            <DreamBookCover cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
+            <DreamBookCover catalog={catalog} cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
               error={phaseError} onMode={setMode} onScript={setScript} onEnter={() => void runOnce(handleEnter)} />
           )}
 
@@ -671,7 +674,7 @@ export function DreamWindow({
         </div>
       )}
 
-      <DreamPrefsPane
+      <DreamPrefsPane catalog={catalog}
         open={openModal === "prefs"}
         dreamState={dreamState}
         mode={mode}
