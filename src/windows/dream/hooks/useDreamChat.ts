@@ -8,6 +8,8 @@ import type { NarrativeSegment } from '../../../shared/api/types';
 import { getActiveCharacterInfo } from '../../../shared/activeCharacter';
 import { armHttpPseudoStream } from '../../../shared/api/pseudoStreamText';
 import { parseIncremental } from '../../../shared/api/incrementalNarrativeParser';
+import { mergeTail, type Handoff } from '../handoff';
+import { dreamHomeMessages } from '../../../shared/i18n/dreamHomeMessages';
 import { dreamReply } from '../dreamReply';
 import { normalizeDreamText } from '../../../shared/dream/dreamMessage';
 
@@ -23,7 +25,10 @@ const appendCapped = <T,>(items: T[], item: T) => [...items, item].slice(-MAX_DR
 // apart from Stage/1v1 traffic on the same connection. Canonical
 // `channel_message`/`message_segments` are still NOT subscribed here — the
 // dream pipeline never pushes those over WS (backend invariant unchanged).
-export function useDreamChat(onExited: () => void, session = '') {
+export function useDreamChat(onExited: () => void, session: string, handoff: Handoff|undefined,
+  restoreDraft: (text:string)=>void, refresh:()=>void) {
+  const synced = useRef<number>(-1);
+  const [pending,setPending] = useState<Handoff>();
   const [latestCard, setCard] = useState<SceneCard>();
   const [messages, setMessages] = useState<DreamMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -45,6 +50,8 @@ export function useDreamChat(onExited: () => void, session = '') {
   useLayoutEffect(() => {
     if (previous.current && session && previous.current !== session) setMessages([]);
     if (session) previous.current = session;
+    synced.current = -1;
+    setPending(undefined);
     setCard(undefined);
     setLoadingState(false);
     setStreamingActive(false);
@@ -57,6 +64,12 @@ export function useDreamChat(onExited: () => void, session = '') {
       pendingStream.current = { text: '', id: null };
     };
   }, [session]);
+
+  useLayoutEffect(() => {
+    if (loading || !handoff || !session || handoff.revision<=synced.current) return;
+    synced.current = handoff.revision;
+    setMessages(local=>mergeTail(local,handoff));
+  }, [session,handoff,loading]);
 
   const addSystemMsg = useCallback((text: string) => {
     setMessages(prev => appendCapped(prev, { id: newId(), role: 'system', text }));
@@ -81,6 +94,7 @@ export function useDreamChat(onExited: () => void, session = '') {
     const trimmed = normalizeDreamText(text.trim());
     if ((!trimmed && !action) || loadingRef.current || (action && action.dream_id !== session)) return;
 
+    if (handoff && (handoff === pending || handoff.revision < synced.current)) return;
     const userId = newId();
     if (trimmed) setMessages(prev => appendCapped(prev, { id: userId, role: 'user', text: trimmed }));
     setLoadingState(true);
@@ -107,16 +121,22 @@ export function useDreamChat(onExited: () => void, session = '') {
 
     disarm.current = disarmStream;
     try {
-      const resp = action ? await chooseScene(action) : await dreamChat(trimmed);
+      const resp = action ? await chooseScene(action) : await dreamChat(trimmed,
+        handoff ? {dream_id:session,expected_revision:handoff.revision} : undefined);
       if (request !== generation.current) return;
       if (session && resp.dream_id && session !== resp.dream_id) {
-        setMessages(prev => prev.filter(m => m.id !== streamId));
+        setMessages(prev => prev.filter(m => m.id !== streamId && m.id !== userId));
+        if (!action) restoreDraft(trimmed);
         return;
       }
       if (streamTimer.current) { clearTimeout(streamTimer.current); streamTimer.current = null; const batch = pendingStream.current; if (batch.id) setMessages(prev => prev.map(m => m.id === batch.id ? { ...m, text: batch.text, segments: parseIncremental(batch.text) } : m)); streamId = batch.id; }
       disarmStream();
       setCard(sceneCard(resp.scene_card,session));
       if (resp.error) {
+        if (handoff && !action) {
+          restoreDraft(trimmed);
+          setMessages(prev=>prev.filter(m=>m.id!==userId));
+        }
         if (streamId) {
           const id: string = streamId;
           setMessages(prev => prev.filter(m => m.id !== id));
@@ -153,11 +173,13 @@ export function useDreamChat(onExited: () => void, session = '') {
       const m = msg.match(/\bHTTP (\d+)/);
       const status = m ? parseInt(m[1], 10) : null;
       let errText: string;
-      if (action) {
+      if (action || handoff) {
+        if (handoff && !action) restoreDraft(trimmed);
         setMessages(prev => prev.filter(m => m.id !== userId));
         setCard(undefined);
       }
       if (action && status === 409) errText = sceneMessages[getLanguage()].stale;
+      else if (handoff) errText = dreamHomeMessages[getLanguage()][status===409?'conflict':'lost'];
       else if (status === 409) errText = '（状态错误：当前不在梦境中）';
       else if (status === 503) errText = '（服务暂不可用）';
       else errText = '这句话没能送达。';
@@ -168,11 +190,15 @@ export function useDreamChat(onExited: () => void, session = '') {
         if (streamTimer.current) clearTimeout(streamTimer.current);
         streamTimer.current = null;
         disarm.current = null;
+        if (handoff) {
+          setPending(handoff);
+          refresh();
+        }
         setLoadingState(false);
         setStreamingActive(false);
       }
     }
-  }, [session]);
+  }, [session,handoff,pending,restoreDraft,refresh]);
 
-  return { messages, loading, streamingActive, send, save, addSystemMsg, latestCard };
+  return { synchronizing: !!handoff && (handoff===pending || handoff.revision<synced.current), messages, loading, streamingActive, send, save, addSystemMsg, latestCard };
 }

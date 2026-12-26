@@ -7,6 +7,8 @@ export function useDreamState(mode: 'single' | 'group' = 'single', groupId: stri
   const [dreamState, setDreamState] = useState<DreamState | null>(null);
   const sequence = useRef(0);
   const writing = useRef(false);
+  const local = useRef<string|undefined>(undefined);
+  const [legacy,setLegacy] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -19,7 +21,12 @@ export function useDreamState(mode: 'single' | 'group' = 'single', groupId: stri
     try {
       const next = mode === 'group' && groupId ? await dreamGroupGetState(groupId) : await dreamGetState();
       if (!next?.status) throw new Error('dream_state_unavailable');
-      if (read === sequence.current) setDreamState(next);
+      if (read === sequence.current) {
+        if (local.current === '' && next.dream_id) local.current = next.dream_id;
+        if (next.handoff !== undefined || next.dream_id !== local.current) local.current = undefined;
+        setLegacy(!!local.current && local.current === next.dream_id);
+        setDreamState(next);
+      }
     } catch (error) {
       if (read === sequence.current) throw error;
     }
@@ -34,14 +41,16 @@ export function useDreamState(mode: 'single' | 'group' = 'single', groupId: stri
     if (alive.current) retryNow();
   };
   const entered = (ack: DreamEnterResponse) => {
+    local.current = ack.dream_id ?? '';
+    setLegacy(false);
     setDreamState(previous => previous && ack.dream_id ? {
-      ...previous, scenario: undefined, scene_card: ack.scene_card, status: 'DREAM_ACTIVE', dream_id: ack.dream_id, dream_mode: ack.dream_mode,
+      ...previous, handoff: undefined, scenario: undefined, scene_card: ack.scene_card, status: 'DREAM_ACTIVE', dream_id: ack.dream_id, dream_mode: ack.dream_mode,
       active: true, dream_state: 'dreaming', blocks_chat: true,
     } : null);
   };
   const resumed = useCallback((id: string) => {
     setDreamState(prev => prev?.dream_id === id ? { ...prev, status: 'DREAM_ACTIVE' } : prev);
   }, []);
-  return { dreamState, stateError: error?.message ?? null, refresh: retryNow,
+  return { dreamState, legacy, stateError: error?.message ?? null, refresh: retryNow,
     beginWrite, endWrite, entered, resumed, alive };
 }
