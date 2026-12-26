@@ -81,6 +81,7 @@ function normalizeMessage(value: unknown): DreamArchiveMessage | null {
   if (typeof raw.kind === 'string') message.kind = raw.kind;
   if (typeof raw.correlation_id === 'string') message.correlation_id = raw.correlation_id;
   if (raw.role === 'assistant') {
+    if (typeof raw.display_content === 'string') message.display_content = raw.display_content;
     const view = sceneCard(raw.scene_view);
     if (view) message.scene_view = view;
     const hasSegments = raw.segments !== undefined;
@@ -90,12 +91,9 @@ function normalizeMessage(value: unknown): DreamArchiveMessage | null {
       if (typeof raw.segmented_content === 'string') {
         message.segmented_content = raw.segmented_content;
       }
-    } else if (hasSegments || raw.segment_parse_fallback === true) {
-      message.segmented_content = content;
-      message.segment_parse_fallback = true;
     }
-    if (raw.segment_parse_fallback === true) {
-      message.segmented_content = content;
+    if ((hasSegments && segments === null) || raw.segment_parse_fallback === true) {
+      message.segmented_content = message.display_content ?? content;
       delete message.segments;
       message.segment_parse_fallback = true;
     }

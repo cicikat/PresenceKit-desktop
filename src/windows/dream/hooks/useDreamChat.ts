@@ -7,7 +7,8 @@ import type { DreamMessage } from '../../../shared/api/dream-types';
 import type { NarrativeSegment } from '../../../shared/api/types';
 import { armHttpPseudoStream } from '../../../shared/api/pseudoStreamText';
 import { parseIncremental } from '../../../shared/api/incrementalNarrativeParser';
-import { mapCanonicalDreamMessage, normalizeDreamText } from '../../../shared/dream/dreamMessage';
+import { dreamReply } from '../dreamReply';
+import { normalizeDreamText } from '../../../shared/dream/dreamMessage';
 
 let _id = 0;
 function newId() { return `dm-${Date.now()}-${++_id}`; }
@@ -121,17 +122,11 @@ export function useDreamChat(onExited: () => void, session = '') {
         }
         setMessages(prev => [...prev, { id: newId(), role: 'system', text: '这句话没能送达。' }]);
       } else {
-        if (resp.reply) {
-          const finalMessage = mapCanonicalDreamMessage({
-            id: streamId || newId(),
-            role: 'her',
-            text: resp.reply,
-            segments: resp.segments,
-            segmentedContent: resp.segmented_content,
-          });
+        if (resp.reply || resp.original_reply) {
+          const finalMessage = dreamReply(streamId || newId(), resp);
           if (streamId) {
             const id: string = streamId;
-            setMessages(prev => prev.map(m => (m.id === id ? { ...m, ...finalMessage, id } : m)));
+            setMessages(prev => prev.map(m => (m.id === id ? finalMessage : m)));
           } else {
             setMessages(prev => appendCapped(prev, finalMessage));
           }

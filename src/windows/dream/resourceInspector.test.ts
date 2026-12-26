@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { drafts, previewTransforms } from './transforms';
 import { castPlan, fragments } from './castPlan';
 import { compatibility, defaultLore, traceLore, validLore } from './lorePreview';
 import { inspectResources } from "./resourceInspector";
@@ -129,4 +130,23 @@ it("does not read cancelled or over-budget sources", async () => {
   controller.abort();
   expect(await inspectResources([{ ...oversized, size: 1 }], controller.signal)).toEqual([]);
   expect(read).not.toHaveBeenCalled();
+});
+
+it('reviews only bounded plain replacements and keeps context separate from display', async () => {
+  const rows = drafts(await inspectResources([file([
+    {findRegex:'/^Alex/g',replaceString:'A'}, {findRegex:'(a+)+',replaceString:'x'},
+    {findRegex:'a',replaceString:'$1'}, {findRegex:'a',replaceString:'x',disabled:true},
+  ])]));
+  expect(rows.map(r => r.error)).toEqual([undefined,'patternError','replacementError','disabledSource']);
+  expect(rows.every(r => !r.enabled)).toBe(true);
+  expect(rows[0].pattern).toBe('^Alex');
+  expect(previewTransforms('{{char}} {{user}} {{time}} {{getvar::score}}', [
+    {stage:'input',pattern:'^Alex',replacement:'A'}, {stage:'context',pattern:'3$',replacement:'4'},
+    {stage:'display',pattern:'Alex',replacement:'Alex!'},
+  ],'Alex','Sam',{score:'3'},'00:22')).toEqual({
+    macroLimit:false, input:'A Sam 00:22 3', context:'A Sam 00:22 4', display:'Alex! Sam 00:22 3', skipped:[],
+  });
+  expect(previewTransforms('x'.repeat(65), [
+    {stage:'display',pattern:'x',replacement:'y'}, {stage:'display',pattern:'x$',replacement:'z'},
+  ],'','',{})).toMatchObject({display:'x'.repeat(64)+'z',skipped:[1]});
 });

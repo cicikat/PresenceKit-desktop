@@ -143,7 +143,15 @@ export interface DreamEnterOptions {
   script_id?: string;
 }
 
+export interface TransformWarning {
+  index: number;
+  reason: 'length' | 'matches' | 'invalid' | 'rules';
+  stage: 'input' | 'context' | 'display';
+}
+
 export interface DreamChatResponse {
+  original_reply?: string;
+  transform_warnings?: TransformWarning[];
   saved?: boolean;
   scene_card?: import('./sceneCard').SceneCard;
   reply: string;
@@ -291,6 +299,7 @@ export interface DreamArchiveListResponse {
 }
 
 export interface DreamArchiveMessage {
+  display_content?: string;
   scene_view?: import('./sceneCard').SceneCard;
   role: 'user' | 'assistant';
   content: string;
@@ -316,6 +325,8 @@ export interface DreamArchiveDetailResponse {
 }
 
 export interface DreamMessage {
+  originalText?: string;
+  transformWarnings?: TransformWarning[];
   id: string;
   role: 'her' | 'user' | 'system';
   text: string;

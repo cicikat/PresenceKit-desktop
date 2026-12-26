@@ -226,6 +226,33 @@ try {
    check(!await page.evaluate(()=>window.calls.some(c=>c.cmd==='dream_chat')),'unexpected chat');
    check(!errors.length,errors.join(';'));
    console.log('PASS save');
+ }else if(process.argv.includes('--transforms')){
+   await page.getByLabel('梦境设置',{exact:true}).click();
+   await page.locator('.dream-prefs__tab').filter({hasText:'世界'}).click();
+   const card={name:'Actor',first_mes:'月台有灯',extensions:{regex_scripts:[
+     {findRegex:'/^Alex/g',replaceString:'A!'}, {findRegex:'(a+)+',replaceString:'BLOCKED'},
+     {findRegex:'A',replaceString:'UNSELECTED'}]}};
+   await page.locator('.dream-modal__body input[type=file][multiple]').first().setInputFiles({
+     name:'rule.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(card))});
+   await page.locator('summary').filter({hasText:'选角与另存世界'}).click();
+   await page.getByLabel('世界名',{exact:true}).fill('月台');
+   await page.locator('summary').filter({hasText:'文本转换'}).click();
+   const rule=n=>page.getByRole('checkbox',{name:'rule.json · extensions.regex_scripts.'+n});
+   check(await rule(1).isDisabled(),'unsupported nested pattern');
+   await rule(0).check();
+   await page.getByLabel('本地试填消息').fill('{{char}} PRIVATE_SAMPLE');
+   await page.getByText('助手展示 · A! PRIVATE_SAMPLE',{exact:true}).waitFor();
+   await page.getByText('发给模型 · Alex PRIVATE_SAMPLE',{exact:true}).waitFor();
+   await rule(2).check(); await rule(2).uncheck();
+   const published=()=>page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_cast_world'&&c.args?.body).map(c=>c.args.body));
+   check((await published()).length===0,'local preview made a request');
+   await page.getByText('发送选中项并预览',{exact:true}).click();
+   await page.getByText('确认另存',{exact:true}).click();
+   await page.getByText('已保存，可在单人梦境封面选择',{exact:true}).waitFor();
+   const calls=await published(), rules=calls[1].plan.transforms;
+   check(rules.length===1&&rules[0].pattern==='^Alex'&&rules[0].stage==='display','rule selection');
+   check(!/BLOCKED|UNSELECTED|PRIVATE_SAMPLE/.test(JSON.stringify(calls)),'sent unselected text');
+   console.log('PASS transforms');
  }else if(process.argv.includes('--lore')){
    await page.getByLabel('梦境设置',{exact:true}).click();
    await page.locator('.dream-prefs__tab').filter({hasText:'世界'}).click();
