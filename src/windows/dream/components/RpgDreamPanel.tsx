@@ -3,6 +3,8 @@ import { dreamRpgState, dreamRpgTranscript, dreamRpgTurn, dreamRpgCorrection } f
 import type { RpgState, RpgTranscriptEntry } from '../../../shared/api/dream-types';
 import { useI18n } from '../../../shared/i18n';
 import { classifyHttpError } from '../../../shared/api/httpError';
+import { RpgViews, type ViewAction } from './RpgViews';
+import { rpgViewMessages } from '../../../shared/i18n/rpgViewMessages';
 import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 
 type Turn = { dream_id: string; request_id: string; lane: 'character' | 'kp'; message: string; expected_scene_revision: number };
@@ -25,7 +27,10 @@ function failureMessage(code: string) {
 }
 
 export function RpgDreamPanel({ disabled = false, onSettled }: { disabled?: boolean; onSettled?: () => void }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const [active, setActive] = useState<ViewAction | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const viewRequest = useRef<{ id: string; action: ViewAction } | null>(null);
   const [state, setState] = useState<RpgState | null>(null);
   const [entries, setEntries] = useState<RpgTranscriptEntry[]>([]);
   const [lane, setLane] = useState<'character' | 'kp'>('character');
@@ -44,6 +49,7 @@ export function RpgDreamPanel({ disabled = false, onSettled }: { disabled?: bool
       const nextState = await dreamRpgState();
       if (dreamId && nextState.dream_id !== dreamId) throw Error('场次已切换，请重新打开');
       setReadOnly(nextState.status !== 'active' || (!!nextState.session_health && nextState.session_health !== 'ok'));
+      if ((nextState.views as { together?: boolean } | undefined)?.together === false) setLane('kp');
       if (pending && pending.dream_id === nextState.dream_id) {
         setInput(pending.message);
         setLane(pending.lane);
@@ -64,10 +70,39 @@ export function RpgDreamPanel({ disabled = false, onSettled }: { disabled?: bool
     try { const page = await dreamRpgTranscript(nextCursor, 80, state?.dream_id); setEntries(current => [...current, ...(page.entries ?? [])]); setNextCursor(page.next_cursor ?? null); } catch (e) { setError(String(e)); } finally { setLoadingMore(false); }
   };
 
+  const act = async (action: ViewAction, message: string) => {
+    const previous = viewRequest.current;
+    const interrupt = action === 'stop' && previous?.action === 'auto';
+    if (!state?.dream_id || sending.current || (!interrupt && (previous || disabled || readOnly || pending?.dream_id === state.dream_id))) return;
+    const request = { id: crypto.randomUUID(), action };
+    viewRequest.current = request;
+    setActive(action); setError(null); setWaiting(false);
+    try {
+      const response = await dreamRpgTurn({ dream_id: state.dream_id, request_id: request.id,
+        expected_scene_revision: state.scene_revision, lane: 'kp', action, message });
+      if (viewRequest.current !== request) return;
+      await reload(state.dream_id);
+      if (viewRequest.current !== request) return;
+      if (response.error || response.status !== 'completed') setError(rpgViewMessages[language].failed);
+      else setWaiting(action === 'stop');
+    } catch {
+      if (viewRequest.current !== request) return;
+      await reload(state.dream_id);
+      if (viewRequest.current === request) setError(rpgViewMessages[language].failed);
+    } finally {
+      if (viewRequest.current === request) {
+        viewRequest.current = null;
+        setActive(null);
+        onSettled?.();
+      }
+    }
+  };
+
   const submit = async () => {
     const text = input.trim();
-    if (!text || sending.current || disabled || readOnly || !state?.dream_id) return;
+    if (!text || viewRequest.current || sending.current || disabled || readOnly || !state?.dream_id) return;
     sending.current = true;
+    setWaiting(false);
     setBusy(true); setError(null); setNeedsConfirm(false);
     const id = state.dream_id;
     const previous = pending?.dream_id === id ? pending : undefined;
@@ -119,15 +154,17 @@ export function RpgDreamPanel({ disabled = false, onSettled }: { disabled?: bool
   const laneEntries = (name: string) => entries.filter(entry => entry.lane === name);
   const renderEntry = (entry: RpgTranscriptEntry, index: number) => <div key={String(entry.entry_id ?? index)} style={{ padding: '7px 10px', borderBottom: '1px solid var(--dt-border-soft)' }}><AssistantMarkdown normalizeActions text={String(entry.content ?? entry.text ?? '')} /></div>;
   return <div className="dream-rpg" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', minHeight: 0, flex: 1 }}>
+    {state?.views !== undefined && <RpgViews key={state.dream_id} views={state.views} active={active}
+      disabled={busy || disabled || recovering || readOnly} waiting={waiting} act={act}/>}
     <section><div className="mono" style={{ padding: 10 }}>{t('dream.rpg.character')}</div>{laneEntries('character').map(renderEntry)}</section>
     <section><div className="mono" style={{ padding: 10 }}>{t('dream.rpg.kp')}</div>{laneEntries('kp').map(renderEntry)}</section>
     <section><div className="mono" style={{ padding: 10 }}>{t('dream.rpg.shared')}</div>{laneEntries('shared').map(renderEntry)}</section>
     {nextCursor && <button type="button" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? t('dream.rpg.loading') : t('dream.rpg.loadMore')}</button>}
     <div style={{ gridColumn: '1 / -1', padding: 10, borderTop: '1px solid var(--dt-border-soft)' }}>
-      <select value={lane} onChange={e => setLane(e.target.value as 'character' | 'kp')} disabled={busy || recovering || readOnly}><option value="character">Character</option><option value="kp">KP</option></select>
+      <select value={lane} onChange={e => setLane(e.target.value as 'character' | 'kp')} disabled={busy || recovering || readOnly}><option value="character" disabled={(state?.views as { together?: boolean } | undefined)?.together === false}>Character</option><option value="kp">KP</option></select>
       <button type="button" onClick={() => setCorrection(value => !value)} disabled={busy || recovering || readOnly} style={{ marginLeft: 8 }}>{correction ? '修正中' : '修正'}</button>
-      <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void submit(); }} readOnly={recovering} disabled={busy || disabled || readOnly || !state} placeholder="提交回合" style={{ marginLeft: 8, width: '65%' }} />
-      <button type="button" onClick={() => void submit()} disabled={busy || disabled || readOnly || !state || !input.trim()} style={{ marginLeft: 8 }}>{busy ? '发送中' : recovering ? '核对回合' : needsConfirm ? '确认重发' : '发送'}</button>
+      <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void submit(); }} readOnly={recovering} disabled={busy || !!active || disabled || readOnly || !state} placeholder="提交回合" style={{ marginLeft: 8, width: '65%' }} />
+      <button type="button" onClick={() => void submit()} disabled={busy || !!active || disabled || readOnly || !state || !input.trim()} style={{ marginLeft: 8 }}>{busy ? '发送中' : recovering ? '核对回合' : needsConfirm ? '确认重发' : '发送'}</button>
       {readOnly && <button type="button" onClick={() => void reload(state?.dream_id)}>刷新场景</button>}
       {error && <span className="mono" style={{ color: 'var(--dt-danger)', marginLeft: 8 }}>{error}</span>}
       {needsConfirm && <span className="mono" style={{ color: 'var(--dt-danger)', marginLeft: 8 }}>场景已变化，当前进度为第 {state?.scene_revision} 步，请确认后重新提交</span>}

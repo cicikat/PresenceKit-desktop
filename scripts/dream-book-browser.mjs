@@ -44,12 +44,31 @@ const fixture = process.argv.includes('--ending') ? `
  if(cmd==='dream_get_capabilities')return {supported_modes:['scenario','rpg'],rpg:{available:true}};
  if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜庄园',rpg_rules:${process.argv.includes('--party') ? "{version:2,id:'d100'}" : 'undefined'}},...(window.deleted?[]:[{id:'snow',title:'雪山来信',rpg_points:${process.argv.includes('--party') ? 9 : 'undefined'},rpg_rules:${process.argv.includes('--party') ? "{version:1,id:'d100'}" : 'undefined'}}])]};
  if(cmd==='dream_enter'){window.entered=true;return {ok:true,dream_id:'snow1',dream_mode:'rpg'};}
- if(cmd==='dream_rpg_state')return {session:{dream_id:'snow1',scene_revision:window.rev||3,status:'active'}};
+ if(${process.argv.includes('--views')}&&!window.views)window.views={version:1,place:'basement',together:false,auto_left:2,
+   places:['basement','attic'],private_facts:[{id:'p1',value:'地下室照片'},{id:'p2',value:'日记本'}],witnessed:[],other:'阁楼证明'};
+ if(cmd==='dream_rpg_state')return {session:{views:window.views,dream_id:'snow1',scene_revision:window.rev||3,status:'active'}};
  if(cmd==='dream_rpg_transcript')return {items:window.rows||[]};
  if(cmd==='dream_rpg_turn'){
    if(!args.body)throw Error('missing body');
    if(window.failure)return {status:'failed',request_id:args.body.request_id,error:window.failure};
    if(window.conflict){window.conflict=false;window.rev=5;throw Error('HTTP 409|code=RPG_REVISION_CONFLICT');}
+   if(window.views&&args.body.action){
+     const {action,message,lane,expected_scene_revision}=args.body;
+     const v=window.views;
+     if(lane!=='kp'||expected_scene_revision!==window.rev)throw Error('wrong view lane or revision');
+     if(action==='move'&&message==='attic'){v.place=message;v.together=true;}
+     else if(action==='share'&&v.together&&message==='p1'){v.witnessed=['地下室照片'];v.private_facts.shift();}
+     else if(action==='auto'&&message==='auto'&&v.auto_left){
+       if(!window.autoStarted){
+         window.autoStarted=true;
+         return new Promise(resolve=>{window.late=()=>resolve({status:'failed',error:'cancelled'});});
+       }
+       v.auto_left--;
+     }else if(action==='stop'&&message==='stop')return {status:'completed'};
+     else throw Error('invalid view command');
+     window.rev++;return {status:'completed'};
+   }
+   if(window.views)window.views.auto_left=2;
    if(!window.rows){
      window.rev=4;
      if(window.party)Object.assign(window.party.player,{hp:9,statuses:['擦伤']});
@@ -273,6 +292,38 @@ try {
      check(await input.inputValue()==='查看照片' && await input.isEditable(),'failed action lost');
    }
    check(await page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_rpg_turn'&&c.args.body.message==='查看照片').length)===3,'automatic retry');
+   check(!errors.length,errors.join(';'));
+   if(process.argv.includes('--views')){
+     await page.evaluate(()=>window.failure=null);
+     const views=page.locator('[data-rpg-views]');
+     const button=name=>views.getByRole('button',{name,exact:true});
+     check(await button('分享这条线索').first().isDisabled(),'remote share');
+     await button('同行者 · 同场目击').click();
+     check(!/地下室照片|阁楼证明/.test(await views.innerText()),'leaked private facts');
+     await button('我的调查').click();
+     await button('前往 attic').click();
+     await views.getByText('attic · 已会合').waitFor();
+     await button('分享这条线索').first().click();
+     await views.getByText('地下室照片').waitFor({state:'detached'});
+     await button('同行者 · 同场目击').click();
+     check((await views.locator('[data-witnessed]').innerText()).trim()==='地下室照片','shared more than selected');
+     const auto=button('让同行者行动一次');
+     await auto.click();
+     await page.waitForFunction(()=>!!window.late);
+     await button('中断并等待').click();
+     await views.getByText('同行者正在等待').waitFor();
+     await page.evaluate(()=>window.late());
+     check(await input.inputValue()==='查看照片','lost manual draft');
+     await auto.click();
+     await views.getByText('剩余次数 1').waitFor();
+     await auto.click();
+     await views.getByText('剩余次数 0').waitFor();
+     check(await auto.isDisabled()&&await input.isEditable(),'manual play blocked at cap');
+     await input.press('Enter');
+     await views.getByText('剩余次数 2').waitFor();
+     check(await page.evaluate(()=>window.calls.filter(c=>c.args?.body?.action==='auto').length)===3,'unexpected automatic turns');
+     check(!/阁楼证明|行动未确认/.test(await page.locator('.dream-rpg').innerText()),'late or private action rendered');
+   }
    check(!errors.length,errors.join(';'));
    console.log('PASS RPG');
  } else {
