@@ -9,6 +9,21 @@ type Turn = { dream_id: string; request_id: string; lane: 'character' | 'kp'; me
 // Keep only the unacknowledged turn in memory across panel remounts.
 let pending: Turn | undefined;
 
+function failureMessage(code: string) {
+  switch (code) {
+    case 'RPG_KP_TIMEOUT': return '主持人未及时回应，草稿已保留，可以重试。';
+    case 'RPG_KP_UNAVAILABLE': return '暂时联系不上主持人，请稍后重试。';
+    case 'RPG_KP_OUTPUT_INVALID': return '主持人的裁决格式有误，请重新提交。';
+    case 'RPG_INVALID_SCENE_REFERENCE':
+    case 'RPG_KNOWLEDGE_CONFLICT':
+      return '场景不允许这次行动，请调整后再提交。';
+    case 'RPG_COMMIT_UNCERTAIN':
+    case 'RPG_SESSION_UNCERTAIN':
+      return '暂时无法确认本轮结果，请刷新场景。';
+    default: return '本轮未完成，请检查场景。';
+  }
+}
+
 export function RpgDreamPanel({ disabled = false }: { disabled?: boolean }) {
   const { t } = useI18n();
   const [state, setState] = useState<RpgState | null>(null);
@@ -83,8 +98,8 @@ export function RpgDreamPanel({ disabled = false }: { disabled?: boolean }) {
       await reload(id);
       if (!response.error || response.status === 'partial') setInput('');
       if (response.error) {
-        setError(response.status === 'partial' ? '裁决已保存，角色回应未完成。' : '本轮未完成，请检查场景。');
-        if (response.error === 'RPG_KP_OUTPUT_INVALID') setReadOnly(true);
+        setError(response.status === 'partial' ? '裁决已保存，角色回应未完成。' : failureMessage(response.error));
+        if (['RPG_COMMIT_UNCERTAIN', 'RPG_SESSION_UNCERTAIN', 'RPG_LEDGER_INVALID'].includes(response.error)) setReadOnly(true);
       }
     } catch (err) {
       const { status, code } = classifyHttpError(err);
@@ -95,7 +110,7 @@ export function RpgDreamPanel({ disabled = false }: { disabled?: boolean }) {
       } else if (pending === body) {
         setError('暂未收到回执，再次发送可核对原回合。');
       } else {
-        setReadOnly(['RPG_SESSION_UNCERTAIN','RPG_DREAM_ID_MISMATCH','RPG_KP_OUTPUT_INVALID'].includes(code ?? ''));
+        setReadOnly(['RPG_SESSION_UNCERTAIN','RPG_DREAM_ID_MISMATCH','RPG_COMMIT_UNCERTAIN'].includes(code ?? ''));
         setError('提交失败，请检查当前场景。');
       }
     } finally { sending.current = false; setBusy(false); }
