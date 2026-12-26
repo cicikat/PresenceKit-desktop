@@ -2,7 +2,24 @@
 import fs from 'node:fs';
 const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').replaceAll('\r\n', '\n');
 const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
-const fixture = `
+const fixture = process.argv.includes('--rpg') ? `
+ if(cmd==='dream_get_state')return {status:window.entered?'DREAM_ACTIVE':'REALITY_CHAT',dream_mode:window.entered?'rpg':null,dream_id:window.entered?'snow1':null};
+ if(cmd==='dream_get_capabilities')return {supported_modes:['scenario','rpg'],rpg:{available:true}};
+ if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜庄园'},...(window.deleted?[]:[{id:'snow',title:'雪山来信'}])]};
+ if(cmd==='dream_enter'){window.entered=true;return {ok:true,dream_id:'snow1',dream_mode:'rpg'};}
+ if(cmd==='dream_rpg_state')return {session:{dream_id:'snow1',scene_revision:window.rev||3,status:'active'}};
+ if(cmd==='dream_rpg_transcript')return {items:window.rows||[]};
+ if(cmd==='dream_rpg_turn'){
+   if(!args.body)throw Error('missing body');
+   if(window.conflict){window.conflict=false;window.rev=5;throw Error('HTTP 409|code=RPG_REVISION_CONFLICT');}
+   if(!window.rows){
+     window.rev=4;
+     window.rows=[{lane:'shared',kind:'resolution',content:'门开了',correlation_id:args.body.request_id}];
+     throw Error('timeout');
+   }
+   return {status:'completed',request_id:args.body.request_id};
+ }
+` : `
  if(cmd==='dream_get_state') return {status:window.stageStatus||'REALITY_CHAT', dream_id:window.stageStatus?'sleep1':null,scene_label:'雨夜末班车',dream_mode:'sandbox'};
  if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜末班车'}]};
  if(cmd==='dream_get_capabilities')return {supported_modes:['scenario','sandbox','mirror'],rpg:{available:false}};
@@ -37,6 +54,34 @@ try {
  await page.locator('.dream-cover__enter').waitFor();
  await page.locator('.dream-cover select').first().selectOption('scenario');
  await page.locator('.dream-cover select').nth(1).selectOption('rain');
+ if(process.argv.includes('--rpg')){
+   const mode=page.locator('.dream-cover select').first(), story=page.locator('.dream-cover select').nth(1);
+   await mode.selectOption('rpg');
+   await story.selectOption('snow',{timeout:3000});
+   await page.evaluate(()=>window.deleted=true);
+   await mode.selectOption('scenario');
+   await page.waitForFunction(()=>document.querySelectorAll('.dream-cover select')[1]?.options.length===2);
+   check(await page.locator('.dream-cover__enter').isDisabled() && !await story.inputValue(),'deleted story fallback');
+   await page.evaluate(()=>window.deleted=false);
+   await mode.selectOption('rpg');
+   await page.locator('.dream-cover__enter').click();
+   const input=page.locator('.dream-rpg input');
+   await input.fill('敲门');await input.press('Enter');
+   await page.getByText('门开了',{exact:true}).waitFor();
+   const calls=await page.evaluate(()=>window.calls);
+   check(calls.find(c=>c.cmd==='dream_enter').args.scriptId==='snow','wrong script');
+   const turns=calls.filter(c=>c.cmd==='dream_rpg_turn');
+   check(turns[0].args.body.expected_scene_revision===3 && turns[0].args.body.dream_id==='snow1','session mismatch');
+   check(new Set(turns.map(c=>c.args.body.request_id)).size===1,'duplicate roll');
+   await page.evaluate(()=>window.conflict=true);
+   await input.fill('调查');await input.press('Enter');
+   await page.getByText(/场景已变化/).first().waitFor();
+   check(await input.inputValue()==='调查','lost draft');
+   await input.press('Enter');
+   await page.waitForFunction(()=>window.calls.some(c=>c.cmd==='dream_rpg_turn'&&c.args.body.expected_scene_revision===5));
+   check(!errors.length,errors.join(';'));
+   console.log('PASS RPG');
+ } else {
  await page.screenshot({path:'.tmp/dream-cover.png'});
  await page.locator('.dream-open-book').click();
  await page.getByText('海边的信',{exact:true}).click();
@@ -82,6 +127,7 @@ try {
  check(calls.filter(c=>c.cmd==='dream_wake').length===4,'duplicate wake');
  check(!errors.length,errors.join(';'));
  console.log('PASS',calls);
+ }
 } catch(error) {
  await page.screenshot({path:'.tmp/dream-failure.png'}); console.log(await page.locator('body').innerText(),errors,await page.evaluate(()=>window.calls.map(x=>x.cmd).slice(-30)));
  throw error;

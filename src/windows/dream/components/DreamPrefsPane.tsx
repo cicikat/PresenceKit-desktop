@@ -18,7 +18,6 @@ import {
 import {
   dreamGetSettings, dreamUpdateSettings, dreamGetStats,
   dreamGroupGetSettings, dreamGroupUpdateSettings, dreamListPresets, dreamListWorlds,
-  dreamListScenarios, dreamGetCapabilities,
 } from '../../../shared/api/dream';
 import { getPromptAssets } from '../../../shared/api/backend';
 import type { PromptAssetOption } from '../../../shared/api/types';
@@ -75,7 +74,9 @@ function normalizeDreamSettings(raw: DreamSettings): DreamSettings {
   };
 }
 
+import type { DreamCatalog } from './DreamCatalog';
 interface DreamPrefsPaneProps {
+  catalog: DreamCatalog;
   open: boolean;
   dreamState: DreamState | null;
   mode?: 'single' | 'group';
@@ -94,6 +95,7 @@ interface DreamPrefsPaneProps {
 // ── Dream color editor ───────────────────────────────────────────────────────
 
 export function DreamPrefsPane({
+  catalog,
   open,
   dreamState,
   mode = 'single',
@@ -119,8 +121,6 @@ export function DreamPrefsPane({
   const [backgrounds, setBackgrounds] = useState(() => avatarStore.get().dreamBackgrounds);
   const [availablePresets, setAvailablePresets] = useState<PromptAssetOption[]>([]);
   const [availableWorldCards, setAvailableWorldCards] = useState<PromptAssetOption[]>([]);
-  const [availableScenarios, setAvailableScenarios] = useState<DreamScenarioOption[]>([]);
-  const [rpgAvailable, setRpgAvailable] = useState(false);
   const [backgroundCropSrc, setBackgroundCropSrc] = useState<string | null>(null);
   const [backgroundCropTone, setBackgroundCropTone] = useState<DreamBackgroundTone | null>(null);
   const [backgroundSaving, setBackgroundSaving] = useState(false);
@@ -132,10 +132,7 @@ export function DreamPrefsPane({
 
   const isDreamActive = dreamState?.status === 'DREAM_ACTIVE' || dreamState?.status === 'DREAM_EXIT_REQUESTED';
 
-  useEffect(() => {
-    if (!open || mode === 'group') return;
-    dreamGetCapabilities().then(cap => setRpgAvailable(cap.rpg?.available === true && (cap.supported_modes ?? []).includes('rpg'))).catch(() => setRpgAvailable(false));
-  }, [open, mode]);
+
 
   const loadSettings = useCallback(async () => {
     setSettingsLoading(true);
@@ -197,7 +194,6 @@ export function DreamPrefsPane({
     getPromptAssets()
       .then(data => setAvailableWorldCards(data.world_cards ?? []))
       .catch(() => {});
-    dreamListScenarios().then(setAvailableScenarios).catch(() => setAvailableScenarios([]));
   }, [mode, open]);
 
   const patch = useCallback(async (update: Partial<DreamSettings>) => {
@@ -364,7 +360,7 @@ export function DreamPrefsPane({
           )}
 
           {tab === 'world' && settings && (
-            <DreamWorldAssetsSection availablePresets={availablePresets} availableScenarios={availableScenarios} availableWorldCards={availableWorldCards} dreamState={dreamState} entryMode={entryMode} groupRoster={groupRoster} isDreamActive={isDreamActive} mode={mode} onEntryModeChange={onEntryModeChange} onScenarioScriptIdChange={onScenarioScriptIdChange} patch={patch} rpgAvailable={rpgAvailable} scenarioScriptId={scenarioScriptId} settings={settings} t={t} />
+            <DreamWorldAssetsSection availablePresets={availablePresets} catalog={catalog} availableWorldCards={availableWorldCards} dreamState={dreamState} entryMode={entryMode} groupRoster={groupRoster} isDreamActive={isDreamActive} mode={mode} onEntryModeChange={onEntryModeChange} onScenarioScriptIdChange={onScenarioScriptIdChange} patch={patch} scenarioScriptId={scenarioScriptId} settings={settings} t={t} />
           )}
 
           {tab === 'world' && settingsLoading && !settings && (

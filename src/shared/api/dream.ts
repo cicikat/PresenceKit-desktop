@@ -43,10 +43,14 @@ export async function dreamGetState(): Promise<DreamState> {
 }
 
 export const dreamGetCapabilities = () => invokeGated<DreamCapabilities>('dream_get_capabilities');
-export const dreamRpgState = () => invokeGated<RpgState>('dream_rpg_state');
+export const dreamRpgState = async () => {
+  const { session } = await invokeGated<{ session: RpgState | null }>('dream_rpg_state');
+  if (!session?.dream_id || !Number.isInteger(session.scene_revision)) throw Error('当前跑团已结束');
+  return session;
+};
 export const dreamRpgTranscript = async (before?: string | null, limit = 50, dreamId?: string | null): Promise<RpgTranscript> => normalizeRpgTranscript(await invokeGated<unknown>('dream_rpg_transcript', { before: before ?? null, limit, dreamId: dreamId ?? null }));
-export const dreamRpgTurn = (body: Record<string, unknown>) => invokeGated<RpgTurnResponse>('dream_rpg_turn', body);
-export const dreamRpgCorrection = (body: Record<string, unknown>) => invokeGated<RpgTurnResponse>('dream_rpg_correction', body);
+export const dreamRpgTurn = (body: Record<string, unknown>) => invokeGated<RpgTurnResponse>('dream_rpg_turn', { body });
+export const dreamRpgCorrection = (body: Record<string, unknown>) => invokeGated<RpgTurnResponse>('dream_rpg_correction', { body });
 
 export async function dreamEnter(options: DreamEnterOptions & { cast?: import('./worldCast').CastChoice } = {}): Promise<DreamEnterResponse> {
   return invokeGated<DreamEnterResponse>('dream_enter', {

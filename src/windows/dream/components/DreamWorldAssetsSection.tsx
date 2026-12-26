@@ -1,4 +1,5 @@
 // World-assets tab section extracted from DreamPrefsPane.tsx (Phase 3).
+import { StoryPicker, type DreamCatalog } from './DreamCatalog';
 import {
   type DreamEntryMode,
   type DreamScenarioOption,
@@ -14,7 +15,7 @@ import { JailbreakMultiPicker } from "./JailbreakMultiPicker";
 
 interface DreamWorldAssetsSectionProps {
   availablePresets: PromptAssetOption[];
-  availableScenarios: DreamScenarioOption[];
+  catalog: DreamCatalog;
   availableWorldCards: PromptAssetOption[];
   dreamState: DreamState | null;
   entryMode: DreamEntryMode;
@@ -24,7 +25,6 @@ interface DreamWorldAssetsSectionProps {
   onEntryModeChange: (mode: DreamEntryMode) => void;
   onScenarioScriptIdChange: (scriptId: string) => void;
   patch: (update: Partial<DreamSettings>) => Promise<void>;
-  rpgAvailable: boolean;
   scenarioScriptId: string;
   settings: DreamSettings;
   t: ReturnType<typeof useI18n>["t"];
@@ -33,7 +33,7 @@ interface DreamWorldAssetsSectionProps {
 export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
   const {
     availablePresets,
-    availableScenarios,
+    catalog,
     availableWorldCards,
     dreamState,
     entryMode,
@@ -43,7 +43,6 @@ export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
     onEntryModeChange,
     onScenarioScriptIdChange,
     patch,
-    rpgAvailable,
     scenarioScriptId,
     settings,
     t,
@@ -59,7 +58,7 @@ export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
           <SettingRow label="模式" deferred={isDreamActive}>
             <SelectPref<DreamEntryMode>
               value={entryMode}
-              options={rpgAvailable ? ["sandbox", "scenario", "mirror", "rpg"] : ["sandbox", "scenario", "mirror"]}
+              options={catalog.rpg ? ["sandbox", "scenario", "mirror", "rpg"] : ["sandbox", "scenario", "mirror"]}
               labels={{
                 sandbox: "沙盒",
                 scenario: "剧本",
@@ -70,25 +69,12 @@ export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
               disabled={isDreamActive}
             />
           </SettingRow>
-          {entryMode === "scenario" && (
+          {(entryMode === "scenario" || entryMode === "rpg") && (
             <SettingRow
               label={t("dream.prefs.scenarioId")}
               deferred={isDreamActive}
             >
-              <select
-                className="dream-prefs__text-input"
-                value={scenarioScriptId}
-                disabled={isDreamActive}
-                onChange={(event) => onScenarioScriptIdChange(event.target.value)}
-              >
-                <option value="">{t("dream.prefs.scenarioEmpty")}</option>
-                {availableScenarios.map((scenario) => (
-                  <option key={scenario.id} value={scenario.id}>
-                    {scenario.title} · {scenario.id}
-                    {scenario.source === "legacy" ? ` · ${t("dream.prefs.scenarioLegacy")}` : ""}
-                  </option>
-                ))}
-              </select>
+              <StoryPicker catalog={catalog} script={scenarioScriptId} disabled={isDreamActive} change={onScenarioScriptIdChange} />
             </SettingRow>
           )}
           {entryMode === "mirror" && (
