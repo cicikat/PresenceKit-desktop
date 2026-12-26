@@ -23,6 +23,15 @@ const fixture = process.argv.includes('--rpg') ? `
 ` : `
  if(cmd==='dream_get_state') return {status:window.stageStatus||'REALITY_CHAT', dream_id:window.stageStatus?'sleep1':null,scene_label:'雨夜末班车',dream_mode:'sandbox'};
  if(cmd==='dream_list_scenarios')return {scenarios:[{id:'rain',title:'雨夜末班车'}]};
+ if(cmd==='dream_cast_world' && !args?.body){
+   const performances=['self','role','immersive','full','npc'].map((id,i)=>({
+     id,identity:i===4?'庄园守夜人':'访客',memory:i<2,relationship:i<2?'familiar':'stranger',
+     capabilities:['choices','status'],lucid:i<2,recall:i<2,
+   }));
+   const world={world:'manor',label:'雨夜庄园',openings:[{ref:'door',text:'轻轻敲门'}],
+     traits:[{ref:'quiet',text:'轻声细语'}],capabilities:['choices','status']};
+   return {worlds:[{...world,performances},{...world,world:'cabin',label:'旧雪屋'}]};
+ }
  if(cmd==='dream_get_capabilities')return {supported_modes:['scenario','sandbox','mirror'],rpg:{available:false}};
  if(cmd==='dream_enter'){window.stageStatus='DREAM_ACTIVE';return {ok:true};}
  if(cmd==='dream_chat')return {reply:'雨水沿着车窗淌下来。你想坐靠窗的位置吗？',segments:[
@@ -53,6 +62,41 @@ try {
  check(!await page.locator('.dream-afterglow').count(),'Afterglow on idle');
  await page.locator('.dream-entry__button').click();
  await page.locator('.dream-cover__enter').waitFor();
+ if(process.argv.includes('--cast')){
+   const world=page.getByLabel('选角与另存世界'), performance=page.getByLabel('出演方式');
+   await world.selectOption('manor');
+   await performance.selectOption('role',{timeout:2000});
+   await page.getByText(/熟人.*保留现实记忆/).waitFor();
+   await performance.selectOption('npc');
+   await page.getByText(/庄园守夜人/).waitFor();
+   await page.getByText(/陌生人.*不读取现实记忆/).waitFor();
+   await page.getByText(/不知梦.*醒后不回忆/).waitFor();
+   await page.getByText(/可用互动.*选项.*状态/).waitFor();
+   await page.getByLabel('轻声细语').check();
+   await page.getByRole('button',{name:'保存选角'}).click();
+   await world.selectOption('cabin');
+   check(!await performance.count(),'legacy version exposed performance controls');
+   await world.selectOption('manor');
+   check(await performance.inputValue()==='npc' && await page.getByLabel('轻声细语').isChecked(),'choice not restored');
+   const switchTo=async id=>page.evaluate(async id=>{
+     const {setActiveCharacterInfo}=await import('/src/shared/activeCharacter.ts');
+     setActiveCharacterInfo({id,name:id,avatarRevision:0});
+   },id);
+   await switchTo('visitor');
+   await page.waitForFunction(()=>document.querySelector('.dream-cover select:nth-of-type(1)[aria-label="选角与另存世界"]')?.value==='');
+   await world.selectOption('manor');
+   check(!await performance.inputValue() && !await page.getByLabel('轻声细语').isChecked(),'character leak');
+   await switchTo('fixture-character');
+   await world.selectOption('manor');
+   await page.screenshot({path:'.tmp/cast.png'});
+   await page.locator('.dream-cover__enter').click();
+   await page.waitForFunction(()=>window.calls.some(c=>c.cmd==='dream_enter'));
+   const {cast}=await page.evaluate(()=>window.calls.find(c=>c.cmd==='dream_enter').args);
+   check(Object.keys(cast).sort().join(',')==='opening,performance,traits,world','unexpected cast fields');
+   check(cast.world==='manor' && cast.performance==='npc' && cast.opening==='door' && cast.traits.join()==='quiet','wrong cast');
+   check(!errors.length,errors.join(';'));
+   console.log('PASS cast');
+ }else{
  await page.locator('.dream-cover select').first().selectOption('scenario');
  await page.locator('.dream-cover select').nth(1).selectOption('rain');
  if(process.argv.includes('--rpg')){
@@ -135,6 +179,7 @@ try {
  check(calls.filter(c=>c.cmd==='dream_wake').length===4,'duplicate wake');
  check(!errors.length,errors.join(';'));
  console.log('PASS',calls);
+ }
  }
 } catch(error) {
  await page.screenshot({path:'.tmp/dream-failure.png'}); console.log(await page.locator('body').innerText(),errors,await page.evaluate(()=>window.calls.map(x=>x.cmd).slice(-30)));

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { getActiveCharacterInfo } from '../../../shared/activeCharacter';
+import { getUIPref, setUIPref } from '../../../shared/uiPreferences';
 import { useI18n } from '../../../shared/i18n';
 import { castMessages } from '../../../shared/i18n/castMessages';
 import { listCasts, publishCast, type CastOption, type CastChoice, type CastPreview } from '../../../shared/api/worldCast';
@@ -70,8 +72,27 @@ export function DreamCasting({ reports }: { reports: ResourceReport[] }) {
   </details>;
 }
 
+function choiceKey(world: string) {
+  const id = getActiveCharacterInfo().id;
+  return id ? 'dream.cast.' + encodeURIComponent(id) + '.' + world : '';
+}
+
+function restoreChoice(world: CastOption): CastChoice {
+  const fallback = { world: world.world, opening: world.openings[0]?.ref ?? '', traits: [] };
+  const key = choiceKey(world.world);
+  if (!key || !world.performances?.length) return fallback;
+  const saved = getUIPref<CastChoice | null>(key, null);
+  if (!saved || saved.world !== world.world || !Array.isArray(saved.traits)
+      || !saved.traits.every(ref => world.traits.some(t => t.ref === ref))
+      || (saved.opening !== '' && !world.openings.some(o => o.ref === saved.opening))
+      || (saved.performance && !world.performances.some(p => p.id === saved.performance))) return fallback;
+  return { world: world.world, opening: saved.opening, traits: saved.traits,
+    ...(saved.performance ? { performance: saved.performance } : {}) };
+}
+
 export function CastMenu({ choice, change, name }: {choice?: CastChoice; change: (c?: CastChoice) => void; name: string}) {
   const m = castMessages[useI18n().language];
+  const [saved, setSaved] = useState<CastChoice>();
   const [worlds,setWorlds] = useState<CastOption[]>([]);
   const [failed,setFailed] = useState(false);
   useEffect(() => {
@@ -83,16 +104,34 @@ export function CastMenu({ choice, change, name }: {choice?: CastChoice; change:
   if (failed) return <small>{m.missing}</small>;
   if (!worlds.length) return null;
   const active = worlds.find(w => w.world === choice?.world);
+  const selected = active?.performances?.find(p => p.id === choice?.performance);
+  const key = active && choiceKey(active.world);
   const show = (s:string) => s.replace(/{{\s*char\s*}}/gi, () => name);
-  return <div style={{display:'grid',gap:8,maxHeight:'25vh',overflowY:'auto',fontSize:13}}>
+  return <div style={{display:'grid',gap:8,maxWidth:'100%',maxHeight:'40vh',overflowY:'auto',fontSize:13,overflowWrap:'anywhere'}}>
     <select aria-label={m.title} value={active?.world || ''} onChange={e => {
       const w = worlds.find(v => v.world === e.target.value);
-      change(w ? {world:w.world,opening:w.openings[0]?.ref || '',traits:[]} : undefined);
+      change(w ? restoreChoice(w) : undefined);
     }}>
       <option value="">{m.choose}</option>
       {worlds.map(w => <option key={w.world} value={w.world}>{w.label} · {w.world.slice(5,11)}</option>)}
     </select>
     {active && choice && <>
+      {!!active.performances?.length && <>
+        <select aria-label={m.performance} value={selected?.id ?? ''} onChange={event => {
+          const performance = active.performances?.find(p => p.id === event.target.value);
+          const { performance: previous, ...base } = choice;
+          change(performance ? { ...base, performance: performance.id } : base);
+        }}>
+          <option value="">{m.defaultPerformance}</option>
+          {active.performances.map(p => <option key={p.id} value={p.id}>{m['as_' + p.id]}</option>)}
+        </select>
+        {selected && <div aria-live="polite" style={{lineHeight:1.65}}>
+          <strong>{show(selected.identity)}</strong>
+          <div>{m[selected.relationship]} · {selected.memory ? m.memoryOn : m.memoryOff}</div>
+          <div>{selected.lucid ? m.lucid : m.unaware} · {selected.recall ? m.recallOn : m.recallOff}</div>
+          <div>{m.abilities} · {selected.capabilities.map(k => m[k]).filter(Boolean).join(' / ') || m.textOnly}</div>
+        </div>}
+      </>}
       {active.openings.length > 0 && <select aria-label={m.open} value={choice.opening}
         onChange={e => change({...choice,opening:e.target.value})}>
         <option value="">{m.free}</option>
@@ -102,6 +141,13 @@ export function CastMenu({ choice, change, name }: {choice?: CastChoice; change:
       {active.traits.map(t => <label key={t.ref}><input type="checkbox" checked={choice.traits.includes(t.ref)}
         onChange={e => change({...choice,traits:e.target.checked ? [...choice.traits,t.ref] : choice.traits.filter(v => v !== t.ref)})} />
         {show(t.text)}</label>)}
+      {!!active.performances?.length && <button type="button" disabled={!key || saved === choice}
+        style={{borderColor:'var(--dt-border-soft)'}} onClick={() => {
+          if (key && key === choiceKey(active.world)) {
+            setUIPref(key, choice);
+            setSaved(choice);
+          }
+        }}>{!key ? m.noCharacter : saved === choice ? m.savedChoice : m.saveChoice}</button>}
     </>}
   </div>;
 }
