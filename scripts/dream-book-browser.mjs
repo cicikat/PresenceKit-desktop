@@ -46,6 +46,9 @@ const fixture = process.argv.includes('--ending') ? `
  if(cmd==='dream_enter'){window.entered=true;return {ok:true,dream_id:'snow1',dream_mode:'rpg'};}
  if(${process.argv.includes('--views')}&&!window.views)window.views={version:1,place:'basement',together:false,auto_left:2,
    places:['basement','attic'],private_facts:[{id:'p1',value:'地下室照片'},{id:'p2',value:'日记本'}],witnessed:[],other:'阁楼证明'};
+ if(${process.argv.includes('--map')}&&window.views&&!window.views.map)window.views.map={
+   version:1,visited:['basement'],routes:[{to:'attic',locked:false}],supplies:1,ground:[],offers:[],
+   inventory:[{id:'ration',label:'口粮',kind:'food',equipped:false,tradable:false}],quests:[{id:'q',label:'寻找出口',done:0,total:2}]};
  if(cmd==='dream_rpg_state')return {session:{views:window.views,dream_id:'snow1',scene_revision:window.rev||3,status:'active'}};
  if(cmd==='dream_rpg_transcript')return {items:window.rows||[]};
  if(cmd==='dream_rpg_turn'){
@@ -56,7 +59,25 @@ const fixture = process.argv.includes('--ending') ? `
      const {action,message,lane,expected_scene_revision}=args.body;
      const v=window.views;
      if(lane!=='kp'||expected_scene_revision!==window.rev)throw Error('wrong view lane or revision');
-     if(action==='move'&&message==='attic'){v.place=message;v.together=true;}
+     const map=v.map;
+     if(action==='move'&&message==='attic'){
+       v.place=message;v.together=true;
+       if(map){
+         map.supplies--;map.visited.push(message);map.quests[0].done++;
+         map.routes=[{to:'basement',locked:true}];map.ground=[{id:'coat',label:'外套'}];map.offers=[{id:'key',label:'铜钥匙'}];
+       }
+     }
+     else if(map&&action==='pickup'&&message==='coat')map.inventory.push({...map.ground.pop(),kind:'gear',equipped:false,tradable:false});
+     else if(map&&action==='equip'&&message==='coat'){
+       const coat=map.inventory.find(i=>i.id==='coat');coat.equipped=!coat.equipped;
+     }
+     else if(map&&action==='consume'&&message==='ration'){map.supplies+=3;map.inventory=map.inventory.filter(i=>i.id!==message);}
+     else if(map&&action==='take'&&message==='key'){
+       map.inventory.push({...map.offers.pop(),kind:'key',equipped:false,tradable:true});map.routes[0].locked=false;
+     }
+     else if(map&&action==='give'&&message==='key'){
+       map.inventory=map.inventory.filter(i=>i.id!==message);map.offers=[{id:'key',label:'铜钥匙'}];map.routes[0].locked=true;
+     }
      else if(action==='share'&&v.together&&message==='p1'){v.witnessed=['地下室照片'];v.private_facts.shift();}
      else if(action==='auto'&&message==='auto'&&v.auto_left){
        if(!window.autoStarted){
@@ -325,6 +346,32 @@ try {
      check(!/阁楼证明|行动未确认/.test(await page.locator('.dream-rpg').innerText()),'late or private action rendered');
    }
    check(!errors.length,errors.join(';'));
+   if(process.argv.includes('--map')){
+     const turns=()=>page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_rpg_turn').length);
+     const before=await turns();
+     const map=page.locator('[data-rpg-map]');
+     const action=name=>map.getByRole('button',{name,exact:true});
+     check(!await map.count(),'inventory visible on companion tab');
+     await page.getByRole('button',{name:'我的调查',exact:true}).click();
+     await map.locator('summary').click();
+     await map.getByText('寻找出口 1/2',{exact:false}).waitFor();
+     check(await turns()===before,'browsing caused a turn');
+     check(await action('前往 basement · 已上锁').isDisabled(),'missing gate');
+     await action('收下 铜钥匙').click();
+     await action('交给同行者 铜钥匙').waitFor();
+     check(await action('前往 basement').isDisabled(),'no supplies gate');
+     await action('食用（补给 +3） 口粮').click();
+     await map.getByText('补给 3',{exact:true}).waitFor();
+     check(await action('前往 basement').isEnabled(),'route still blocked');
+     await action('交给同行者 铜钥匙').click();
+     await action('收下 铜钥匙').waitFor();
+     check(await action('前往 basement · 已上锁').isDisabled()&&!await action('交给同行者 铜钥匙').count(),'key duplicated');
+     await action('拾取 外套').click();
+     await action('装备 外套').click();
+     await action('卸下 外套').click();
+     await action('装备 外套').waitFor();
+     check(await turns()===before+6,'unexpected item turns');
+   }
    console.log('PASS RPG');
  } else {
  await page.screenshot({path:'.tmp/dream-cover.png'});

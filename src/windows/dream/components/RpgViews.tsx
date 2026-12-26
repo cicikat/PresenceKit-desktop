@@ -1,11 +1,12 @@
+import { RpgMap } from './RpgMap';
 import { useState } from 'react';
 import { useI18n } from '../../../shared/i18n';
 import { rpgViewMessages } from '../../../shared/i18n/rpgViewMessages';
 
-export type ViewAction = 'move' | 'share' | 'auto' | 'stop';
+export type ViewAction = 'move' | 'share' | 'auto' | 'stop' | 'pickup' | 'take' | 'give' | 'equip' | 'consume';
 type Views = {
   version: 1; place: string; together: boolean; auto_left: number;
-  places: string[]; private_facts: { id: string; value: string }[]; witnessed: string[];
+  map?: unknown; places: string[]; private_facts: { id: string; value: string }[]; witnessed: string[];
 };
 
 function validViews(raw: unknown): raw is Views {
@@ -41,8 +42,8 @@ export function RpgViews({ views, active, disabled, waiting, act }: {
     </div> : <>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBlock: 8 }}>
         <strong>{views.place} · {views.together ? m.together : m.apart}</strong>
-        {views.places.filter(p => p !== views.place).map(p =>
-          <button type="button" key={p} disabled={locked} onClick={() => act('move', p)}>{m.move} {p}</button>)}
+        <RpgMap map={views.map} places={views.places.filter(p => p !== views.place)}
+          together={views.together} disabled={locked} act={act}/>
       </div>
       {!views.together && <small>{m.hint}</small>}
       {views.private_facts.map(f => <div key={f.id} style={{ overflowWrap: 'anywhere' }}>
