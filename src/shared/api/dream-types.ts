@@ -49,6 +49,7 @@ export interface RpgCard {
 export interface RpgParty { version: 1; player: RpgCard; character: RpgCard }
 
 export interface DreamState {
+  long_home_id?: string;
   handoff?: unknown;
   rpg_rules?: RpgRules;
   rpg_party?: RpgParty;

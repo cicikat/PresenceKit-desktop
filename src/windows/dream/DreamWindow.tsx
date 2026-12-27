@@ -29,6 +29,8 @@ import { DreamNovel } from './components/DreamNovel';
 import { useSceneAssets } from './components/SceneAssets';
 import { DreamHome } from './components/DreamHome';
 import { dreamHomeMessages } from '../../shared/i18n/dreamHomeMessages';
+import { LongHome } from './components/LongHome';
+import type { CastChoice } from '../../shared/api/worldCast';
 import { DreamBookCover } from "./components/DreamBookCover";
 import type { Bookmark } from "./dreamReader";
 import { type DreamPresentationMode } from "./dreamPresentation";
@@ -278,17 +280,19 @@ function CharacterDreamWindow({
     }
   }, [dreamState]);
 
-  const handleEnter = async (party?: RpgParty, improvId?: string) => {
+  const handleEnter = async (party?: RpgParty, improvId?: string, residence?: CastChoice) => {
+    const requestedMode = residence ? 'sandbox' : entryMode;
+    const requestedCast = residence ?? cast;
     if (groupMode && !groupId) return;
-    if (!groupMode && entryMode === "sandbox" && cast && getActiveCharacterInfo().id !== castCharacter) return;
+    if (!groupMode && requestedMode === "sandbox" && requestedCast && getActiveCharacterInfo().id !== castCharacter) return;
     if (improvId !== undefined && (groupMode || entryMode !== 'rpg' || !catalog.rpg || !validImprovId(improvId))) return;
     const scriptId = improvId ?? scenarioScriptId.trim();
-    const module = !groupMode && entryMode === "rpg" ? catalog.stories?.find(s => s.id === scriptId) : undefined;
+    const module = !groupMode && requestedMode === "rpg" ? catalog.stories?.find(s => s.id === scriptId) : undefined;
     const points = improvId ? 9 : module?.rpg_points;
     if (module?.rpg_rules === 'unsupported' || (module?.rpg_rules && points === undefined)) return;
     if (points !== undefined && (!party || !partyReady(party, points) || getActiveCharacterInfo().id !== castCharacter)) return;
-    if (!improvId && !groupMode && (entryMode === "scenario" || entryMode === "rpg") &&
-        (!catalog.stories?.some(s => s.id === scriptId) || (entryMode === "rpg" && !catalog.rpg))) {
+    if (!improvId && !groupMode && (requestedMode === "scenario" || requestedMode === "rpg") &&
+        (!catalog.stories?.some(s => s.id === scriptId) || (requestedMode === "rpg" && !catalog.rpg))) {
       setPhaseError("请重新选择可用的模式与剧本。");
       return;
     }
@@ -300,12 +304,12 @@ function CharacterDreamWindow({
       const resp = groupMode
         ? await dreamGroupEnter(groupId!)
         : await dreamEnter({
-            dream_mode: entryMode,
+            dream_mode: requestedMode,
             ...(party && points !== undefined ? { rpg_party: party } : {}),
-            scenario_graph_version: entryMode === 'scenario'
+            scenario_graph_version: requestedMode === 'scenario'
               ? catalog.stories?.find(s => s.id === scriptId)?.graph_version : undefined,
-            cast: entryMode === "sandbox" ? cast : undefined,
-            script_id: entryMode === "scenario" || entryMode === "rpg" ? scriptId : undefined,
+            cast: requestedMode === "sandbox" ? requestedCast : undefined,
+            script_id: requestedMode === "scenario" || requestedMode === "rpg" ? scriptId : undefined,
           });
       if (!alive.current) return;
       if (!resp.ok) {
@@ -628,7 +632,8 @@ function CharacterDreamWindow({
           )}
 
           {!replayActive && phase === 'ready' && (
-            <DreamBookCover prefsOpen={openModal === 'world' || openModal === 'prefs'} links={links} key={castCharacter} gallery={dreamState?.galleries?.[scenarioScriptId]} catalog={catalog} cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
+            <DreamBookCover onHome={choice=>void runOnce(()=>handleEnter(undefined,undefined,choice))}
+              prefsOpen={openModal === 'world' || openModal === 'prefs'} links={links} key={castCharacter} gallery={dreamState?.galleries?.[scenarioScriptId]} catalog={catalog} cast={cast} onCast={setCast} name={dreamCharacterName} group={groupMode} mode={entryMode} script={scenarioScriptId}
               error={phaseError} onMode={setMode} onScript={setScript} onEnter={(party, id) => void runOnce(() => handleEnter(party, id))} />
           )}
 
@@ -660,6 +665,8 @@ function CharacterDreamWindow({
               {!groupMode && active && currentCard && (!currentCard.dream_id || currentCard.dream_id === sessionId) &&
                 <DreamSceneCard key={"scene-"+sessionId} messages={singleChat.messages} session={sessionId ?? ''} card={currentCard} disabled={inputDisabled || chatLoading || !!retentionText}
                   save={a => singleChat.save(a).finally(refreshState)} fill={setDraft} act={(s,a) => void singleChat.send(s,a).finally(refreshState)} />}
+              {active && !groupMode && dreamState?.dream_mode === 'sandbox' && dreamState.long_home_id &&
+                <LongHome key={dreamState.long_home_id} current={dreamState.long_home_id} disabled={inputDisabled}/>}
               {active && !isRpgDream && !groupMode && assets.panel}
               {presentationMode === 'novel' && !isRpgDream ? (
                 <DreamNovel key={"novel-"+sessionId} session={sessionId || ''} messages={messages} bookmark={bookmark}

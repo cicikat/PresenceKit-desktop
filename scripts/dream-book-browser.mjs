@@ -2,7 +2,53 @@
 import fs from 'node:fs';
 const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').replaceAll('\r\n', '\n');
 const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
-const fixture = process.argv.includes('--handoff') ? `
+const fixture = process.argv.includes('--seaside') ? `
+ const homes=JSON.parse(sessionStorage.getItem('fixture.seaside')||'[]');
+ const state=()=>window.stay ? {status:'DREAM_ACTIVE',dream_mode:'sandbox',dream_id:window.stay,
+    long_home_id:window.resident,handoff:{version:1,revision:1,messages:[]}} : {status:'REALITY_CHAT'};
+ if(cmd==='dream_get_state')return state();
+ if(cmd==='dream_cast_world'){
+   if(!args?.body)return {worlds:[],homes_version:1,homes};
+   const request=args.body.home;
+   if(!request)throw Error('missing instance action');
+   let home=homes.find(h=>h.id===request.id);
+   if(request.action==='create'){
+     if(!request.request_id||!request.idea||window.lastCreate===request.request_id)throw Error('invalid create');
+     window.lastCreate=request.request_id;
+     home={id:'home_'+String(homes.length+1).repeat(32),version:1,revision:1,idea:request.idea,
+       world:'cast_'+'1'.repeat(24),identity:'灯塔守望员',day:1,weather:'晴',house:'木屋',furniture:[],
+       plant:'空地',neighbor:0,schedule:'码头散步',paused:false,offline:'pause',openings:['晨风','潮声']};
+     homes.push(home);
+   }else{
+     if(!home||home.revision!==request.revision||window.stay&&window.resident!==home.id)throw Error('HTTP 409');
+     switch(request.action){
+       case 'plant':home.plant='向日葵种子';break;
+       case 'furnish':home.furniture.push('藤椅');break;
+       case 'move':home.house='白塔小楼';break;
+       case 'visit':home.neighbor++;break;
+       case 'advance':home.day++;home.plant='向日葵新芽';break;
+       case 'daily':home.offline='daily';break;
+       case 'freeze':home.offline='pause';break;
+       case 'pause':home.paused=true;break;
+       case 'resume':home.paused=false;break;
+       default:throw Error('unknown home action');
+     }
+     home.revision++;
+   }
+   sessionStorage.setItem('fixture.seaside',JSON.stringify(homes));
+   return {home};
+ }
+ if(cmd==='dream_enter'){
+   const selected=args.cast?.home;
+   const home=homes.find(h=>h.id===selected?.id);
+   if(!home||home.paused||args.cast.world!==home.world||selected.revision!==home.revision||
+      ![0,1].includes(selected.opening)||args.cast.opening!==''||args.cast.traits.length)throw Error('unsafe home selection');
+   window.resident=home.id;
+   window.stay=crypto.randomUUID();
+   return {ok:true,...state()};
+ }
+ if(cmd==='dream_exit'){window.stay=null;return {closed_now:true,archive_ok:true};}
+` : process.argv.includes('--handoff') ? `
  if(cmd==='dream_get_state'&&window.remote){
    window.reads=(window.reads||0)+1;
    return {status:'DREAM_ACTIVE',dream_id:'remote',dream_mode:'sandbox',handoff:structuredClone(window.remote)};
@@ -278,7 +324,64 @@ try {
  check(!await page.locator('.dream-afterglow').count(),'Afterglow on idle');
  await page.locator('.dream-entry__button').click();
  await page.locator('.dream-cover__enter').waitFor();
- if(process.argv.includes('--handoff')){
+ if(process.argv.includes('--seaside')){
+   const panel=page.locator('.dream-long-home');
+   const expand=async()=>{
+     await panel.locator('summary').waitFor();
+     if(!await panel.evaluate(el=>el.open))await panel.locator('summary').click();
+   };
+   const btn=name=>panel.getByRole('button',{name,exact:true});
+   const homes=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('fixture.seaside')||'[]'));
+   const create=async idea=>{
+     await panel.getByLabel('一句话创建').fill(idea);
+     await btn('创建新家').click();
+     await btn('回家').waitFor();
+   };
+   const visit=async opening=>{
+     await panel.getByLabel('开场',{exact:true}).selectOption(String(opening));
+     await btn('回家').click();
+     await page.locator('.dream-chat__textarea').waitFor();
+     await btn('回家').waitFor({state:'detached'});
+     await expand();
+     check(await page.evaluate(()=>window.calls.findLast(c=>c.cmd==='dream_enter').args.cast.home.opening)===opening,'wrong opening');
+   };
+   const leave=async()=>{
+     await page.getByRole('button',{name:'直接退出',exact:true}).click();
+     await page.locator('.dream-theme').waitFor({state:'detached'});
+     await page.reload();
+     await page.locator('.dream-entry__button').click();
+     await expand();
+   };
+   await expand();
+   await create('我住在灯塔旁。');
+   await visit(1);
+   for(const name of ['种花','搬家','添置家具','拜访邻居'])await btn(name).click();
+   const [first]=await homes();
+   check(first.offline==='pause'&&first.neighbor===1&&first.day===1&&first.furniture.length===1,'incorrect initial stay');
+   await leave();
+   await visit(0);
+   const restored=await panel.innerText();
+   for(const value of ['白塔小楼','藤椅','向日葵种子','灯塔守望员'])check(restored.includes(value),'missing '+value);
+   await btn('推进一天').dblclick();
+   await panel.getByText(/向日葵新芽/).first().waitFor();
+   check((await homes())[0].day===2,'duplicate settlement');
+   await btn('离线计时').click();
+   await btn('离线暂停').click();
+   await btn('暂停世界').click();
+   await btn('恢复世界').waitFor();
+   check((await homes())[0].paused,'pause not saved');
+   await btn('恢复世界').click();
+   await leave();
+   await create('我住在海湾。');
+   await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('fixture.seaside')).length===2);
+   const [old,fresh]=await homes();
+   check(old.id!==fresh.id&&old.world===fresh.world&&old.neighbor===1&&old.day===2&&
+     fresh.day===1&&fresh.neighbor===0&&!fresh.furniture.length&&fresh.plant==='空地','instance leak');
+   await panel.getByLabel('选择住处').selectOption(old.id);
+   await panel.getByText(/向日葵新芽/).first().waitFor();
+   check(!errors.length,errors.join(';'));
+   console.log('PASS seaside: two homes, two openings, persistent furniture, offline policy and day settlement');
+ }else if(process.argv.includes('--handoff')){
    await page.locator('.dream-bookbar > button').click();
    await page.locator('.dream-theme').waitFor({state:'detached'});
    await page.evaluate(()=>window.remote={version:1,revision:7,messages:[

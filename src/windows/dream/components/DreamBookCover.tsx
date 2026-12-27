@@ -1,3 +1,4 @@
+import { LongHome } from './LongHome';
 import { DreamHome, type HomeLinks } from './DreamHome';
 import { useRef, useState } from 'react';
 import { DreamImprov } from './DreamImprov';
@@ -13,6 +14,7 @@ import { CastMenu } from './DreamCasting';
 import type { CastChoice } from '../../../shared/api/worldCast';
 
 interface CoverProps {
+  onHome: (choice:CastChoice)=>void;
   prefsOpen: boolean;
   links: HomeLinks;
   catalog: DreamCatalog;
@@ -29,7 +31,7 @@ interface CoverProps {
   onEnter: (party?: RpgParty, improvId?: string) => void;
 }
 
-export function DreamBookCover({ prefsOpen, links, gallery, catalog, cast, onCast, name, group, mode, script, error, onMode, onScript, onEnter }: CoverProps) {
+export function DreamBookCover({ onHome, prefsOpen, links, gallery, catalog, cast, onCast, name, group, mode, script, error, onMode, onScript, onEnter }: CoverProps) {
   const { t, language } = useI18n();
   const modeRef = useRef<HTMLSelectElement>(null);
   const [showCast, setShowCast] = useState(false);
@@ -53,6 +55,7 @@ export function DreamBookCover({ prefsOpen, links, gallery, catalog, cast, onCas
       <h1>{group ? t('v5.dream.ui.group') : <>{t('v5.dream.ui.entry')} <em>{name}</em></>}</h1>
       {!group && <DreamHome links={links} start={()=>choose('sandbox')} cast={()=>choose('sandbox',true)}
         stories={()=>choose('scenario')}/>}
+      {!group && !prefsOpen && !improv && <LongHome enter={onHome}/>}
       {!group && rpg && mode === 'rpg' && improv ?
         <DreamImprov name={name} enter={onEnter} back={() => setImprov(false)}/> : <>
       {!group && <div className="dream-cover__choices">
