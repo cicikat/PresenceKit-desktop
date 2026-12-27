@@ -12,25 +12,10 @@ import { checkTokenStatus, resolveStartupTokenGate, TokenCheckTimeoutError, type
 
 type GateState = 'checking' | 'blocked' | 'error' | 'ok';
 
-let startupCheck: Promise<StartupTokenGateResult> | undefined;
-let startupResult: StartupTokenGateResult | undefined;
+import { startupCheck, startupResult } from './startupCheck';
 
-/** Check local configuration and probe saved token once before mounting chat. */
-export function prepareOnboarding(): void {
-  if (startupCheck) return;
-  // Register once in the main WebView, before any child can subscribe. The
-  // onboarding form can replace the connection while chat is unmounted.
-  onClientConfigChange(clearActiveCharacter);
-  startupCheck = resolveStartupTokenGate(
-    () => checkTokenStatus(getTokenStatus),
-    () => startupProbe(verifySavedToken),
-  ).then(result => {
-    startupResult = result;
-    return result;
-  });
-  // The mounted gate presents timeout/failure and its existing retry action.
-  void startupCheck.catch(() => {});
-}
+// Register before chat can subscribe to connection changes.
+onClientConfigChange(clearActiveCharacter);
 
 // 首启 token 引导门禁（cc-tasks/34 §1, 35 §1）：
 // - 启动检测：get_token_status 判空/占位符（Rust 侧已修正，见 client_config.rs），

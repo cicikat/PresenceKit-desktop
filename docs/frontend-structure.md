@@ -60,6 +60,8 @@ activity / presence-nag）是独立 webview，没有共享的 JS 单例，所以
 
 ## ChatWindow
 
+主窗口在加载 AppRoot 和 OnboardingGate 时并行启动凭据校验。ChatWindow 在同一角色头像刷新失败时保留上次成功的图片，切换角色或服务端明确返回无头像时清空。CharacterAvatar 有图即渲染，仅在无图或加载失败时显示首字。
+
 文件：`src/features/app/ChatWindow.tsx`
 
 相关组件：

@@ -22,13 +22,15 @@ const bundle = await build({
     const engine={get:()=>({mood:'平静'})};
     function Chat() {
       const [avatar,setAvatar]=useState(null);
+      const [reply,setReply]=useState(0);
+      window.remountReply=()=>setReply(value=>value+1);
       window.selectRole=(id,name,photo)=>{
         setAvatar(photo);
         setActiveCharacterInfo({id,name,avatarRevision:0});
       };
       const chat=useChatDraftState({t,messages});
       const rootRef=useRef(null);
-      return <><div id="chat"><ChatPanelView {...chat} t={t} engine={engine} headerVisible
+      return <><div id="chat"><ChatPanelView key={reply} {...chat} t={t} engine={engine} headerVisible
         state={{presence:'active',mood:'平静'}} avatars={{her:{},you:{name:'NEVER USER'}}}
         characterAvatarDataUrl={avatar} chatFontSize={14}
         mainLayout="stack" rootRef={rootRef} messages={messages} historyStatus={{kind:'ready'}}
@@ -69,6 +71,20 @@ try {
   await check('叶');
   await select('role1','叶瑄',photo);
   await page.waitForFunction(()=>document.querySelectorAll('#chat [data-character-avatar=image]').length===2);
+  // Inspect the first DOM commit, before img.onload can hide a fallback flash.
+  const firstFrame=await page.evaluate(()=>new Promise(resolve=>{
+    const root=document.querySelector('#chat');
+    const start=performance.now();
+    const observer=new MutationObserver(()=>{
+      observer.disconnect();
+      resolve({ms:performance.now()-start, portraits:[...root.querySelectorAll('[data-character-avatar]')]
+        .map(node=>node.dataset.characterAvatar)});
+    });
+    observer.observe(root,{childList:true});
+    window.remountReply();
+  }));
+  assert.deepEqual(firstFrame.portraits,['image','image']);
+  console.log('Chat remount to DOM commit (ms)',firstFrame.ms);
   await select('role2','claire','data:image/png;base64,AA==');
   await check('C');
   await select('role3','e\u0301toile');

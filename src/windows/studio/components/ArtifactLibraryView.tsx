@@ -7,11 +7,44 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NewStudioItem, StudioLibrary, StudioLibraryArtifact } from '../../../shared/api/studio';
 import {fileKind,textMode,type TextPreview} from '../../../shared/filePreview';
-import {FileDocument} from '../../../shared/chat/FileDocument';
+import {FileDocument, staticDocument} from '../../../shared/chat/FileDocument';
 import {PreviewDialog, PreviewDownload} from '../../../shared/chat/PreviewDialog';
 import {save} from '@tauri-apps/plugin-dialog';
 import { previewChatImage, readChatArtifactSource, downloadChatArtifact } from '../../../shared/api/chatArtifacts';
 import { useI18n } from '../../../shared/i18n';
+
+// Keep full interactive sessions exclusive to the expanded preview.
+function HtmlThumbnail({ artifact }: { artifact: StudioLibraryArtifact }) {
+  const { t } = useI18n();
+  const host = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [html, setHtml] = useState<string | null>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(host.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    void readChatArtifactSource(artifact.id).then(source => {
+      if (!cancelled) setHtml(staticDocument(source, true).html);
+    }).catch(() => {
+      if (!cancelled) setHtml('');
+    });
+    return () => { cancelled = true; setHtml(null); };
+  }, [visible, artifact.id]);
+
+  return <div ref={host} style={{ position: 'relative', width: '100%', height: '100%', display: 'grid', placeItems: 'center' }}>
+    {visible && (html ? (
+      <iframe title={artifact.filename} sandbox="" referrerPolicy="no-referrer" tabIndex={-1}
+        srcDoc={html} style={{ position: 'absolute', inset: 0, width: '400%', height: '400%',
+          transform: 'scale(0.25)', transformOrigin: 'top left', border: 0, background: 'white', pointerEvents: 'none' }} />
+    ) : <span>{t(html === null ? 'common.loading' : 'chat.artifacts.previewFailed')}</span>)}
+  </div>;
+}
 
 function LibraryFileActions({artifact,active}:{artifact:StudioLibraryArtifact;active:boolean}) {
   const {t}=useI18n();
@@ -110,12 +143,13 @@ export function ArtifactLibraryView({ library, active, loading, failed, currentS
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
                 {library.artifacts.map(artifact => {
                   const thumb = thumbs.get(artifact.id);
-                  const isImage = fileKind(artifact)==='image';
+                  const kind = fileKind(artifact);
                   return (
                     <div key={artifact.id} style={{ background: 'var(--paper)', border: '1px solid var(--paper-edge)', borderRadius: 13, padding: 15, display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{ height: 110, borderRadius: 9, background: 'var(--paper-2)', border: '1px solid var(--paper-edge)', display: 'grid', placeItems: 'center', color: 'var(--ink-2)', fontSize: 12, overflow: 'hidden' }}>
-                        {thumb ? <img src={thumb} alt={artifact.filename} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          : isImage && !thumbFailed.has(artifact.id)
+                        {kind === 'html' ? active && <HtmlThumbnail key={artifact.revision} artifact={artifact} />
+                          : thumb ? <img src={thumb} alt={artifact.filename} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          : kind === 'image' && !thumbFailed.has(artifact.id)
                             ? <button type="button" onClick={() => void loadThumb(artifact.id)} style={{ background: 'transparent', border: 'none', color: 'var(--ink-2)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>{t('v5.studio.widget.openPreview')}</button>
                             : <span>{artifact.mime}</span>}
                       </div>

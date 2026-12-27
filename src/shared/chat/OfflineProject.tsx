@@ -24,15 +24,23 @@ type Action = {op: 'frame'} | {op: 'key'; key: string} |
 const allowedKeys = new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',
   'PageUp','PageDown','Home','End','Backspace']);
 
+function decodeFrame(jpeg: string) {
+  // WebView2 can decode in native code. Older installations still use atob.
+  const arrays = Uint8Array as typeof Uint8Array & { fromBase64?: (text: string) => Uint8Array<ArrayBuffer> };
+  if (arrays.fromBase64) return arrays.fromBase64(jpeg);
+  const binary = atob(jpeg);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; ++i) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
 // Decoding never creates a host document, URL handler or scripting bridge.
 async function paint(canvas: HTMLCanvasElement, frame: Frame, current: () => boolean) {
   if (typeof frame.jpeg !== 'string' || frame.jpeg.length > 1_398_104 ||
       frame.width !== canvas.width || frame.height !== canvas.height || !frame.jpeg.startsWith('/9j/')) {
     throw new Error('invalid_preview_frame');
   }
-  const binary = atob(frame.jpeg);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; ++i) bytes[i] = binary.charCodeAt(i);
+  const bytes = decodeFrame(frame.jpeg);
   const image = await createImageBitmap(new Blob([bytes], {type: 'image/jpeg'}));
   try {
     if (!current()) return;
@@ -55,7 +63,7 @@ export function OfflineProject({entry, files, onFailure}: Props) {
     const node = canvas.current;
     if (!node) return;
     let stopped = false, opening = false, busy = false, session = '';
-    let timer = 0;
+    let timer = 0, unchanged = 0, lastJpeg = '';
     const role = getActiveCharacterInfo().id;
     const pending: Action[] = [];
     setLoaded(false);
@@ -69,6 +77,7 @@ export function OfflineProject({entry, files, onFailure}: Props) {
       stopped = true;
       window.clearTimeout(timer);
       pending.length = 0;
+      lastJpeg = '';
       release(session);
       if (node) node.width = 1;
       if (failed) onError.current();
@@ -77,18 +86,30 @@ export function OfflineProject({entry, files, onFailure}: Props) {
     function schedule() {
       window.clearTimeout(timer);
       if (active() && !document.hidden) {
-        timer = window.setTimeout(pump, pending.length ? 0 : 165);
+        // Input bypasses polling. Back off when the page has settled.
+        const delay = unchanged >= 4 ? 500 : unchanged ? 150 : 40;
+        if (pending.length) void pump();
+        else timer = window.setTimeout(pump, delay);
       }
     }
     async function pump() {
       if (!node || !active() || !session || busy || document.hidden) return;
+      window.clearTimeout(timer);
       busy = true;
       try {
         const event = pending.shift() ?? {op: 'frame'};
         const frame = await invokeGated<Frame>('offline_preview_event', {session, event});
         if (!active()) return;
         if (frame.session !== session) return fail();
+        // A queued gesture supersedes this snapshot, never the input itself.
+        if (event.op === 'frame' && pending.length) return;
+        if (frame.jpeg === lastJpeg && frame.width === node.width && frame.height === node.height) {
+          unchanged = event.op === 'frame' ? unchanged + 1 : 0;
+          return;
+        }
+        unchanged = 0;
         await paint(node, frame, active);
+        if (active()) lastJpeg = frame.jpeg;
       } catch { fail(); }
       finally { busy = false; schedule(); }
     }
@@ -144,7 +165,7 @@ export function OfflineProject({entry, files, onFailure}: Props) {
         if (!active()) return release(frame.session);
         session = frame.session;
         await paint(node, frame, active);
-        if (active()) { setLoaded(true); schedule(); }
+        if (active()) { lastJpeg = frame.jpeg; setLoaded(true); schedule(); }
       } catch { fail(); }
     };
     const onVisibility = () => { if (!document.hidden) { if (session) schedule(); else void open(); } };
@@ -171,7 +192,7 @@ export function OfflineProject({entry, files, onFailure}: Props) {
   }, [entry, files]);
   return <div style={{position:'relative',width:'100%',height:'100%',minHeight:0}}>
     <canvas tabIndex={0} aria-label={entry} ref={canvas} data-offline-preview={loaded ? 'ready' : 'starting'}
-      style={{width:'100%',height:'100%',objectFit:'contain',display:'block',opacity: loaded ? 1 : 0}}/>
+      style={{width:'100%',height:'100%',objectFit:'contain',touchAction:'manipulation',display:'block',opacity: loaded ? 1 : 0}}/>
     {!loaded && <div role="status" style={{position:'absolute',inset:0,display:'grid',placeItems:'center'}}>{t('common.loading')}</div>}
   </div>;
 }

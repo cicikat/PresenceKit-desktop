@@ -11,7 +11,7 @@ import { readStudioSpaceFile, saveStudioFileOriginal, type StudioItem, type Stud
 import {readChatArtifactSource, previewChatImage, downloadChatArtifact} from '../../../shared/api/chatArtifacts';
 import {save} from '@tauri-apps/plugin-dialog';
 import {fileKind,textMode,pageCursor,type TextMode} from '../../../shared/filePreview';
-import {FileDocument, OfflineProjectPreview} from '../../../shared/chat/FileDocument';
+import {FileDocument, OfflineProjectPreview, PreviewFallback} from '../../../shared/chat/FileDocument';
 import {PreviewDialog, PreviewDownload} from '../../../shared/chat/PreviewDialog';
 import { AssistantMarkdown } from '../../../shared/chat/AssistantMarkdown';
 import { useI18n } from '../../../shared/i18n';
@@ -372,7 +372,7 @@ export function MuseCanvas(props: MuseCanvasProps) {
         </div>
       )}
 
-      {projectFailed && display === 'designed' && <div className="file-preview-status" role="status">{t('filePreview.liveUnavailable')}</div>}
+      {projectFailed && display === 'designed' && <PreviewFallback onRetry={() => setFailedRevision(null)} />}
       {project && showProject ? (
         <div className="studio-project-view" key={project.revision}>
           <Suspense fallback={<div className="file-preview-status" role="status">{t('common.loading')}</div>}>

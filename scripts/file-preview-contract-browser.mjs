@@ -90,7 +90,20 @@ try {
           if(offset!==Array.from(pageOne).length) throw Error('wrong cursor');
           return {content:pageTwo,truncated:false,item:spaceFile};
         }
-        case 'offline_preview_open': window.openings.push(args); throw Error('Synthetic runtime failure');
+        case 'offline_preview_open': {
+          window.openings.push(args);
+          if (!window.workerReady) throw Error('Synthetic runtime failure');
+          const canvas=document.createElement('canvas');
+          canvas.width=args.width; canvas.height=args.height;
+          window.frame={session:'retry-session',width:args.width,height:args.height,
+            jpeg:canvas.toDataURL('image/jpeg').split(',')[1]};
+          return window.frame;
+        }
+        case 'offline_preview_event':
+          window.previewEvents=(window.previewEvents??0)+1;
+          if (args.event.op==='click') window.clicked=args;
+          return window.frame;
+        case 'offline_preview_close': window.workerReady=false; return;
         case 'save_studio_file_original':window.saved.push(args.itemId);return true;
         case 'plugin:dialog|save': return 'synthetic-download';
         case 'download_chat_artifact':window.saved.push(args.artifactId);return;
@@ -151,6 +164,9 @@ try {
   await fileButton.click();
   const fileDialog=page.getByRole('dialog',{name:'Star exhibition'});
   await fileDialog.getByRole('status').filter({hasText:'Interactive preview unavailable'}).waitFor();
+  const attempts = await page.evaluate(()=>window.openings.length);
+  await fileDialog.getByRole('button',{name:'Retry'}).click();
+  await page.waitForFunction(before=>window.openings.length===before+1, attempts);
   const staticFallback=fileDialog.frameLocator('iframe');
   await staticFallback.getByText('STARS TAIL').waitFor();
   const fallbackBody=staticFallback.locator('body');
@@ -167,9 +183,23 @@ try {
   assert.equal(await download.locator('svg').count(),1);
   await download.click();
   assert.deepEqual(await page.evaluate(()=>window.saved),['space-file']);
+  await page.evaluate(()=>{
+    window.workerReady=true;
+    const decode=window.createImageBitmap;
+    window.decodeCount=0;
+    window.createImageBitmap=(...args)=>{window.decodeCount++;return decode(...args);};
+  });
+  await fileDialog.getByRole('button',{name:'Retry'}).click();
+  await fileDialog.locator('canvas[data-offline-preview=ready]').click();
+  await page.waitForFunction(()=>window.clicked?.session==='retry-session');
+  assert.equal(await fileDialog.locator('iframe').count(),0);
+  await page.waitForFunction(()=>window.previewEvents>=3);
+  assert.equal(await page.evaluate(()=>window.decodeCount),1,'identical frames decoded again');
   await page.mouse.click(2,2);
   await fileDialog.waitFor({state:'detached'});
   assert.equal(await focused(fileButton),true);
+  await page.waitForFunction(()=>!window.workerReady);
+  const closedAt=await page.evaluate(()=>window.previewEvents);
 
   const widgetButton=openStudio('Morning card');
   await widgetButton.click();
@@ -179,6 +209,8 @@ try {
   await page.keyboard.press('Escape');
   await widgetDialog.waitFor({state:'detached'});
   assert.equal(await focused(widgetButton),true);
+  await page.waitForTimeout(550);
+  assert.equal(await page.evaluate(()=>window.previewEvents),closedAt,'preview kept polling after exit');
   assert.deepEqual(requests,[]);
   assert.deepEqual(errors,[]);
   console.log('PASS: chat/Studio entry, scroll to end in Markdown and static/paginated HTML, dialog dismissal and focus restoration, download icon, native fallback and project payload gates.');

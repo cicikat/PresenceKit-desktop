@@ -876,7 +876,7 @@ reply. Backend `/dream/exit` and duplicate `/dream/wake` responses expose
 
 ### HTTP：只读 Dream archive 回放
 
-DreamSceneCard 通过 dream_scene_action 发送选项，回放页只按服务端给出的可恢复点另开分支。字段及失效语义见 PresenceKit 的 docs/contracts/three-repo/world-casting.md。
+DreamSceneCard 通过 dream_scene_action 发送选项，场景卡允许时可手动保存。回放页按服务端给出的自动或手动存档另开分支，只读档显示原因。字段及失效语义见 PresenceKit 的 docs/contracts/three-repo/world-casting.md。
 
 DreamCasting 与 CastMenu 经 dream_cast_world 提交已选纯文本和读取可用世界。dream_enter 可携带本场选角。详见 PresenceKit 的 docs/contracts/three-repo/world-casting.md。
 

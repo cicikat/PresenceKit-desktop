@@ -1,3 +1,4 @@
+import { prepareOnboarding } from './features/onboarding/startupCheck';
 import { deferredComponent } from "./shared/ui/deferredComponent";
 import React, { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from "react";
 import ReactDOM from "react-dom/client";
@@ -52,7 +53,6 @@ const IncomingCallWindow = lazy(() =>
 );
 const { Component: OnboardingGate, preload: loadOnboarding } = deferredComponent<{ children: ReactNode }>(() =>
   import("./features/onboarding/OnboardingGate").then((module) => {
-    module.prepareOnboarding();
     return { default: module.OnboardingGate };
   }),
 );
@@ -118,6 +118,8 @@ initI18n();
 const preferencesReady = isSatelliteWindow ? Promise.resolve() : initUIPrefs();
 // Frontend readiness depends only on local code/preferences, never backend HTTP or WS.
 // Once mounted, ChatPanel starts connection/history concurrently and keeps settings usable.
+// Overlap the existing credential gate with the main bundle download.
+if (isMainWindow) prepareOnboarding();
 const roleReady = isMainWindow
   ? Promise.all([preferencesReady, loadApplication(), loadOnboarding()])
   : preferencesReady;

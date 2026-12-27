@@ -170,6 +170,8 @@ class Preview:
         self.page.on("filechooser", lambda _: self.fail("policy_denied"))
         self.page.goto(HOST_PAGE, wait_until="load", timeout=8_000)
         self.opened = True
+        # Allow initial layout and modules to settle once, never delay input frames.
+        self.page.wait_for_timeout(90)
 
     def console(self, message):
         if message.type == "error" and any(marker in message.text.lower() for marker in (
@@ -177,7 +179,6 @@ class Preview:
             self.fail("policy_denied")
 
     def frame(self):
-        self.page.wait_for_timeout(90)
         require(self.page.url == HOST_PAGE, "policy_denied")
         require(len(self.page.frames) == 2 and self.page.frames[1].url.startswith(PROJECT + "/"),
                 self.failed or "policy_denied")

@@ -56,6 +56,13 @@ try {
       switch (endpoint) {
         case 'load_ui_prefs': return '{"character.active":{"id":"fixture-character"}}';
         case 'save_ui_prefs': return;
+        case 'reality_connection_key': return 'studio-fixture';
+        case 'open_reality_session': return {session_id:'studio-session',char_id:args.charId,owner_id:'fixture',
+          domain:'reality',connection_key:'studio-fixture',expires_at:Date.now()/1000+3600};
+        case 'load_studio_library': return {artifacts:Array.from({length:47},(_,i)=>({
+          id:'work-'+i, filename:'work-'+i+'.html', mime:'text/html; charset=utf-8', previewable:true, revision:1,
+        })),self_items:[]};
+        case 'read_chat_artifact_source': return '<h1>'+args.artifactId+'</h1><script>window.pwned=1</script><img src="https://outside.invalid/card">';
         case 'list_studio_spaces': return list();
         case 'get_studio_space': {
           if (args.charId !== 'fixture-character') throw 'HTTP 403: wrong character';
@@ -153,6 +160,15 @@ try {
   await page.evaluate(() => { window.mode='valid'; });
   await page.getByRole('button',{name:'Retry',exact:true}).click();
   await design.waitFor();
+  await page.getByRole('button',{name:/All works & artifacts/}).click();
+  const card = page.locator('iframe[title="work-0.html"]');
+  await card.contentFrame().getByRole('heading',{name:'work-0',exact:true}).waitFor();
+  assert.equal(await card.getAttribute('sandbox'), '');
+  assert.equal(await card.contentFrame().locator('script').count(), 0);
+  assert.equal(await page.evaluate(()=>window.calls.some(([cmd,args])=>cmd==='read_chat_artifact_source' && args.artifactId==='work-46')),false);
+  await page.getByText('work-46.html',{exact:true}).scrollIntoViewIfNeeded();
+  await page.locator('iframe[title="work-46.html"]').contentFrame().getByRole('heading',{name:'work-46'}).waitFor();
+  await card.waitFor({state:'detached'});
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
   console.log('PASS: Studio entry IPC/role pinning, themed wide and narrow layout, keyboard envelope/full editable text, excerpts, native fallback, revoked/invalid/rolled back details, no external requests.');
