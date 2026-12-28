@@ -138,6 +138,7 @@ pub async fn conversation_request(session_id: String, connection_key: String, ap
         return Err("HTTP 422".into());
     }
     let (path, post) = match action.as_str() {
+        "moods" => ("/v1/chat/moods".to_string(), true),
         "tasks" => ("/v1/chat/tasks".to_string(), false),
         "task_ack" => ("/v1/chat/tasks/ack".to_string(), true),
         "state" => ("/conversation/state".to_string(), false),

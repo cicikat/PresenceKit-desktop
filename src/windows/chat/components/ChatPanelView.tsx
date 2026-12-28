@@ -164,6 +164,9 @@ export function ChatPanelView({ state, characterAvatarDataUrl, avatars, chatFont
       {/* 气泡右键菜单：cc-tasks/36，全局单例，onMouseDown stopPropagation 避免点击项时被外部关闭逻辑抢先卸载 */}
       {ctxMenu && (
         <BubbleContextMenu x={ctxMenu.x} y={ctxMenu.y}>
+          {ctxMenu.msg.role==='assistant' && document.getElementById('mood-'+ctxMenu.msg.id) &&
+            <button style={{display:'block',padding:8,color:'inherit',background:'transparent',border:0}}
+              onClick={()=>{document.getElementById('mood-'+ctxMenu.msg.id)?.click();setCtxMenu(null);}}>☺ 留下心情</button>}
           <button onClick={() => onReplyToMsg(ctxMenu.msg)} style={{
             display: 'block', width: '100%', textAlign: 'left',
             padding: '8px 10px', background: 'transparent', border: 'none', cursor: 'pointer',

@@ -1,3 +1,4 @@
+import { BubbleMood, useMoods } from './BubbleMood';
 import { memo } from 'react';
 import { useChatTasks } from '../hooks/useChatTasks';
 import type { TaskMessage } from '../chatTaskCards';
@@ -15,6 +16,7 @@ import { canResendChat } from '../chatReconciliation';
 
 export const ChatMessageList = memo(function ChatMessageList(props: any) {
   const { artifactNotice, avatars, chatOpacity, chatRequests, currentHue, engine, fontSizes, herDataUrl, hidden, historyRetryCountdown, historyStatus, init, isHud, isLoadingMore, loadMore, loadMoreError, loading, messages, onBubbleContextMenu, onDownloadArtifact, onPreviewArtifact, onScroll, preparing, reasoningCache, reasoningStarts, reasoningVisible, scrollRef, send, checkProgress, showEmotionAccent, showEmotionLabel, t, toolActivityVisible, ttsEnabled, typing, wakeLoading, youDataUrl, youVisible } = props;
+  const moods = useMoods(messages);
   const { projected, syncTasks } = useChatTasks(messages, historyStatus.kind !== 'loading');
   return (
 <ReplyRevealProvider><div
@@ -86,7 +88,7 @@ export const ChatMessageList = memo(function ChatMessageList(props: any) {
             if (visibleItems[i].role === 'user') { lastUserIndex = i; break; }
           }
           return visibleItems.map((m: TaskMessage, index: number) => (
-          <div key={m.renderKey ?? m.id} className={(m.role === 'user' || m.role === 'assistant') && !m.historyDate ? 'msg-enter' : undefined}>
+          <div key={m.renderKey ?? m.id} className={(m.role === 'user' || m.role === 'assistant') && !m.historyDate ? 'mood-host msg-enter' : 'mood-host'}>
             {reasoningVisible && reasoningStarts.has(m.id) && <TurnReasoningPanel turnId={m.turnId} pending={Boolean(m.wsMsgId && !m.turnId) || Boolean(m.isStreaming && !m.streamingDone)} cache={reasoningCache} />}
             {m.task ? <div className="tool-timeline" data-task-id={m.task.task_id} role="status">
               <button type="button" className="tool-timeline-toggle" onClick={syncTasks}>
@@ -108,6 +110,7 @@ export const ChatMessageList = memo(function ChatMessageList(props: any) {
               onDownloadArtifact={onDownloadArtifact}
               onPreviewArtifact={onPreviewArtifact}
             />}
+            {m.turnId && !m.task && !m.toolActivities && <BubbleMood data={moods} msg={m} siblings={visibleItems} />}
             {(m.taskCheckPending || m.delivery === 'unknown' || m.delivery === 'interrupted_unknown') && (
               <div style={{ textAlign:'right', marginBottom:8 }}>
                 <button type="button" style={{color:'var(--ink-3)',background:'none',border:0,cursor:'pointer'}}

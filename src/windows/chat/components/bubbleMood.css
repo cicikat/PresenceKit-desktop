@@ -1,0 +1,8 @@
+.mood-host { position: relative; }
+.bubble-mood, .bubble-response { position:absolute; bottom:2px; left:52px; padding:2px 7px; border-radius:16px; background:var(--paper); color:var(--ink); border:1px solid var(--paper-edge); }
+.bubble-response { left:auto; right:52px; }
+.bubble-mood { opacity:0; cursor:pointer; }
+.mood-host:hover .bubble-mood, .bubble-mood:focus-visible, .bubble-mood.selected { opacity:1; }
+.mood-palette { display:flex; flex-wrap:wrap; max-width:min(260px,80vw); max-height:60vh; overflow:auto; }
+.mood-palette button { border:none; background:transparent; font-size:20px; padding:5px; cursor:pointer; border-radius:50%; }
+.mood-palette button:hover, .mood-palette button[aria-pressed=true] { background:var(--paper-3); }

@@ -1304,3 +1304,7 @@ action 返回成功 ack，仅执行无副作用的兼容确认，不再发布前
 
 桌面不再注册 create_studio_space 或提供 POST /spaces 创建入口。空间创建/发布的产品归属为角色，
 用户保留已有空间的整理修改；后端创建 REST 仍存在，角色工具尚待注册联调，不能把 REST 可用视为角色已可创建。
+
+## 气泡心情
+
+POST /v1/chat/moods 使用 chat 与 X-Presence-Session。读取传 turns（最多 64 个稳定轮 ID），返回 rows 和 palette。写入传 turn、服务端 anchor、version、op、emoji（空串撤销）。409 刷新，conversation_changed 的 mood 只刷新当前态，断线重读。无锚点不操作。
