@@ -1,3 +1,4 @@
+import { parseIncremental } from '../../shared/api/incrementalNarrativeParser';
 import type { DreamMessage, DreamState } from '../../shared/api/dream-types';
 
 type Line = { role: 'user'|'assistant'; content: string };
@@ -30,6 +31,7 @@ export function mergeTail(local:DreamMessage[], remote:Handoff) {
   if (overlap===rows.length) return local;
   const incoming = rows.slice(overlap).map(({role,content},i):DreamMessage=>({
     id:'handoff-'+remote.revision+'-'+(i+overlap),role:role==='assistant'?'her':'user',text:content,
+    ...(role==='assistant' ? {segments:parseIncremental(content)} : {}),
   }));
   return [...local,...incoming].slice(-120);
 }

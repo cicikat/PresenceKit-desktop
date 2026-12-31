@@ -1,5 +1,5 @@
 import { expect,it,vi } from 'vitest';
-import { sceneHost,stationExample,dependencies } from './sceneHost';
+import { sceneHost,dependencies } from './sceneHost';
 import type { SceneCard } from '../../shared/api/sceneCard';
 import { inspectResources } from './resourceInspector';
 import { compileTemplate } from './components/SceneTemplate';
@@ -40,3 +40,10 @@ it('allows only fixed scene bindings and styles, flags external MVU instructions
   const [report] = await inspectResources([new File([JSON.stringify({name:'sample',description:'_.insert(42)'})],'mvu.json')]);
   expect(dependencies(report)).toContain('mvu');
 });
+
+const stationExample = {
+  spec:'chara_card_v2', spec_version:'2.0',
+  data:{name:'旅客',scenario:'雨夜车站，{{char}}和{{user}}一起等车。',first_mes:'广播响起，最后一班车即将到站。',
+    alternate_greetings:['检票口还亮着一盏小灯。'],
+    character_book:{entries:[{constant:true,content:'<menu>选择开场</menu><status>随身物品</status>'}]}}
+};

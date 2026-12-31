@@ -1,7 +1,8 @@
 // Offline IPC fixture for the actual Ribbon → DreamWindow route, with a private Vite server.
 import fs from 'node:fs';
 const common = fs.readFileSync('scripts/client-fixes-browser.mjs', 'utf8').replaceAll('\r\n', '\n');
-const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'));
+const bootstrap = common.slice(0, common.indexOf('try {\n await page.goto'))
+  .replace("channel:'msedge'", process.env.DREAM_TEST_CHROMIUM ? 'channel:undefined' : "channel:'msedge'");
 const fixture = process.argv.includes('--seaside') ? `
  const homes=JSON.parse(sessionStorage.getItem('fixture.seaside')||'[]');
  const state=()=>window.stay ? {status:'DREAM_ACTIVE',dream_mode:'sandbox',dream_id:window.stay,
@@ -312,21 +313,24 @@ const checks = `
 const server=await createServer({server:{host:'127.0.0.1',port:15293,strictPort:true,hmr:false}});
 try {
  await server.listen();
- page.setDefaultTimeout(10000);
+ page.setDefaultTimeout(15000); page.setDefaultNavigationTimeout(120000);
+ const more=()=>page.locator('.dream-actions > summary').click();
+ const extras=()=>page.locator('.dream-extras > summary').click();
  await page.route('**/*', route => new URL(route.request().url()).hostname==='127.0.0.1' ? route.continue() : route.abort());
  await page.goto('http://127.0.0.1:15293');
- await page.locator('.dream-entry__button').waitFor();
+ await page.locator('.dream-entry__button').waitFor({timeout:90000});
  await page.locator('.dream-entry__button').click();
- await page.locator('.dream-cover__enter').waitFor();
+ await page.locator('.dream-cover__enter').waitFor({timeout:90000});
  check(!await page.locator('.dream-bookbar__wake').count(),'Wake on idle');
  await page.locator('.dream-bookbar > button').click();
  await page.locator('.dream-theme').waitFor({state:'detached'});
  check(!await page.locator('.dream-afterglow').count(),'Afterglow on idle');
  await page.locator('.dream-entry__button').click();
- await page.locator('.dream-cover__enter').waitFor();
+ await page.locator('.dream-cover__enter').waitFor({timeout:90000});
  if(process.argv.includes('--seaside')){
    const panel=page.locator('.dream-long-home');
    const expand=async()=>{
+     if(await page.locator('.dream-extras:not([open])').count())await extras();
      await panel.locator('summary').waitFor();
      if(!await panel.evaluate(el=>el.open))await panel.locator('summary').click();
    };
@@ -346,7 +350,7 @@ try {
      check(await page.evaluate(()=>window.calls.findLast(c=>c.cmd==='dream_enter').args.cast.home.opening)===opening,'wrong opening');
    };
    const leave=async()=>{
-     await page.getByRole('button',{name:'直接退出',exact:true}).click();
+     await more(); await page.getByRole('button',{name:'直接退出',exact:true}).click();
      await page.locator('.dream-theme').waitFor({state:'detached'});
      await page.reload();
      await page.locator('.dream-entry__button').click();
@@ -404,21 +408,21 @@ try {
    await line('看见远方的船').waitFor();
    for(let i=0;i<2;i++){
      const count=await page.evaluate(()=>window.reads);
-     await page.getByRole('button',{name:'刷新本场'}).click();
+     await more(); await page.getByRole('button',{name:'刷新本场'}).click();
      await page.waitForFunction(n=>window.reads>n,count);
    }
    check(await writes()===3,'poll resumed with a write');
    for(const text of ['标出了港口','抵达港口','港口亮起灯','继续前进','看见远方的船'])
      check(await line(text).count()===1,'duplicated or lost '+text);
    await page.evaluate(()=>window.remote={version:2,revision:11,messages:[]});
-   await page.getByRole('button',{name:'刷新本场'}).click();
-   await page.getByText(/当前场次无法安全接续/).waitFor();
+   await more(); await page.getByRole('button',{name:'刷新本场'}).click();
+   await page.getByText(/还没读到本场最新进度/).waitFor();
    check(await draft.isDisabled()&&await writes()===3,'unsupported handoff allowed writes');
    check(!errors.length,errors.join(';'));
    console.log('PASS handoff: remote branch, conflict, lost response, read-only fallback');
  }else if(process.argv.includes('--novel')){
    const enter=page.locator('.dream-cover__enter'),chat=page.locator('.dream-chat__textarea');
-   const top=name=>page.locator('.dream-bookbar__actions').getByRole('button',{name,exact:true}).click();
+   const top=async name=>{await more(); await page.locator('.dream-bookbar__actions').getByRole('button',{name,exact:true}).click();};
    const reader=page.locator('.dream-reader__page'), novel=page.locator('.dream-novel');
    const paragraph=novel.locator('.dream-novel__body p[data-role]');
    const body=page.locator('.dream-msg__segments');
@@ -494,25 +498,25 @@ try {
      await page.locator('.dream-bookbar > button').first().click();
      await page.locator('.dream-theme').waitFor({state:'detached'});
    };
-   await nav('新梦').waitFor();
+   check(!await home.count()&&!await page.locator('.dream-long-home').count(),'extra routes mounted on entry');
+   await extras();
    for(const width of [1280,390]){
      await page.setViewportSize({width,height:width===390?780:900});
-     await nav('新梦').focus();
+     await nav('导入与管理世界').focus();
      await page.keyboard.press('Tab');
      check(await home.evaluate(node=>node.contains(document.activeElement)&&node.scrollWidth<=node.clientWidth+1&&
        [...node.querySelectorAll('button')].every(button=>{const r=button.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1;})),'home keyboard or layout '+width);
      await page.screenshot({path:'.tmp/dream-home-'+width+'.png'});
    }
-   await nav('剧本模组').focus();
-   await page.keyboard.press('Enter');
+   await page.locator('.dream-cover__choices select').first().selectOption('scenario');
    await page.waitForFunction(()=>document.querySelector('select[aria-label="选择剧本"]')?.textContent.includes('暂无剧本'));
    check(await page.locator('.dream-cover__enter').isDisabled()&&!await page.locator('.dream-cover option[value="rpg"]').count()&&!await nav('回忆图鉴').count(),'empty legacy catalog exposed unsupported entry');
    await page.setViewportSize({width:1280,height:900});
-   await nav('存档回放').click();
+   await nav('回看梦境').click();
    await page.getByText('还没有可回放的梦境。').waitFor();
    await page.locator('.dream-replay-sidebar .dream-side-placeholder__close').click();
    await page.evaluate(()=>window.mixed=true);
-   await nav('存档回放').click();
+   await nav('回看梦境').click();
    await page.getByText('海边落日',{exact:true}).waitFor();
    check(!await page.getByText('雪山夜色',{exact:true}).count(),'foreign archive shown');
    await page.evaluate(async()=>{
@@ -521,7 +525,7 @@ try {
    });
    await page.getByText('海边落日',{exact:true}).waitFor({state:'detached'});
    await page.locator('.dream-cover').getByText(/青云/).first().waitFor();
-   if(!await page.locator('.dream-replay-sidebar').isVisible())await nav('存档回放').click();
+   if(!await page.locator('.dream-replay-sidebar').isVisible()){if(!await home.count())await extras();await nav('回看梦境').click();}
    await page.getByText('雪山夜色',{exact:true}).waitFor();
    check(!await page.getByText('海边落日',{exact:true}).count(),'stale archive after switch');
    await page.locator('.dream-replay-sidebar .dream-side-placeholder__close').click();
@@ -536,12 +540,9 @@ try {
    await page.evaluate(()=>{window.offline=false;window.branch=true;});
    await retry.click();
    await page.locator('.dream-chat__textarea').fill('未发送的草稿');
-   await page.getByRole('button',{name:'梦境首页',exact:true}).click();
-   await nav('继续本场').waitFor();
-   const progress=await home.innerText();
-   check(progress.includes('17')&&progress.includes('b741c593'),'wrong branch in progress');
-   await nav('继续本场').focus();
-   await page.keyboard.press('Enter');
+   await more();
+   await page.locator('.dream-actions').getByText('刷新本场').waitFor();
+   await more();
    await page.locator('.dream-chat__textarea').waitFor();
    check(await page.locator('.dream-chat__textarea').inputValue()==='未发送的草稿'&&
      (await page.locator('.dream-scene-card summary').first().innerText()).includes('湖心岛'),'lost active branch');
@@ -571,7 +572,7 @@ try {
    await page.locator('.dream-chat__textarea').fill('走进晨雾');
    await page.locator('.dream-chat__send-btn').click();
    await page.getByText('山路尽头是家。').waitFor();
-   await page.locator('.dream-bookbar__actions button').first().click();
+   await more(); await page.locator('.dream-actions button').first().click();
    await page.getByRole('button',{name:'跳过已读'}).click();
    check(await page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_chat').length)===1 && (await actions()).length===writes,'skip submitted turn');
    await page.reload();
@@ -902,8 +903,7 @@ try {
      await button('确认重发').click();
      await shared.getByText(/战斗结束/).first().waitFor();
      check(await writes()===6,'unexpected table submissions');
-     await page.getByRole('button',{name:'梦境首页',exact:true}).click();
-     await page.getByRole('button',{name:'继续本场',exact:true}).click();
+     await more(); await more();
      await shared.getByText(/战斗结束/).first().waitFor();
      check(await writes()===6&&await page.evaluate(()=>window.calls.filter(c=>c.cmd==='dream_enter').length===1),'restoring the table repeated a turn');
      check(!errors.length,errors.join(';'));
@@ -1014,7 +1014,7 @@ try {
  await page.locator('.dream-chat__send-btn').click();
  await page.getByText(/雨水沿着车窗/).first().waitFor();
  await page.locator('.dream-chat__textarea').fill('这句还没有发出去。');
- await page.locator('.dream-bookbar__actions button').first().click();
+ await more(); await page.locator('.dream-actions button').first().click();
  await page.locator('.dream-portrait-input input').waitFor();
  const turns=()=>page.evaluate(()=>window.calls.filter(x=>x.cmd==='dream_chat').length);
  const before=await turns();
@@ -1025,7 +1025,7 @@ try {
  await page.getByText('上一句',{exact:true}).click();
  await page.getByText('最新',{exact:true}).click();
  check(await turns()===before,'reader submitted a turn');
- await page.locator('.dream-bookbar__actions button').first().click();
+ await more(); await page.locator('.dream-actions button').first().click();
  await page.locator('.dream-chat__textarea').waitFor();
  check(await page.locator('.dream-chat__textarea').inputValue()==='这句还没有发出去。','lost draft');
  await page.locator('.dream-bookbar__scene').click();

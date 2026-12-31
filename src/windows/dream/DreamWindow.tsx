@@ -27,7 +27,6 @@ import { validImprovId } from "../../shared/api/rpgImprov";
 import { snapshot } from './handoff';
 import { DreamNovel } from './components/DreamNovel';
 import { useSceneAssets } from './components/SceneAssets';
-import { DreamHome } from './components/DreamHome';
 import { dreamHomeMessages } from '../../shared/i18n/dreamHomeMessages';
 import { LongHome } from './components/LongHome';
 import type { CastChoice } from '../../shared/api/worldCast';
@@ -98,7 +97,6 @@ function CharacterDreamWindow({
   const [cast, setCast] = useState<import('../../shared/api/worldCast').CastChoice>();
   const [castCharacter] = useState(() => getActiveCharacterInfo().id);
   const home = dreamHomeMessages[useI18n().language];
-  const [homeSession,setHomeSession] = useState<string>();
   const links = {
     worlds: () => setOpenModal('world'),
     replay: () => { setSideTab('replay'); setSideOpen(true); },
@@ -468,10 +466,15 @@ function CharacterDreamWindow({
     await handleConfirmWake();
   }, [handleConfirmWake]);
 
-  const showHome = !!homeSession && sessionId === homeSession && phase === 'active' && !archiveFailed && retentionText === null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      const actions = document.querySelector<HTMLDetailsElement>('.dream-actions[open]');
+      if (actions) {
+        actions.open = false;
+        actions.querySelector('summary')?.focus();
+        return;
+      }
       if (openModal) {
         setOpenModal(null);
         return;
@@ -481,17 +484,15 @@ function CharacterDreamWindow({
         closeReplay();
         return;
       }
-      if (showHome) { setHomeSession(undefined); return; }
       if (phase === "entering" && !groupMode) queueExit();
       if ((phase === "ready" || phase === "loading") && !busy) onDismiss();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showHome, closeReplay, openModal, replayActive, sideOpen, phase, busy, groupMode, onDismiss]);
+  }, [closeReplay, openModal, replayActive, sideOpen, phase, busy, groupMode, onDismiss]);
 
   useEffect(() => {
     const requestReturn = () => {
-      if (showHome) { setHomeSession(undefined); return; }
       if (phase === "entering" && !groupMode) queueExit();
       else if (!busy && (phase === "ready" || phase === "loading" || archiveFailed)) onDismiss();
       else if (!busy && phase === "active" && retentionText === null) void runOnce(handleWake);
@@ -514,7 +515,7 @@ function CharacterDreamWindow({
   };
   const setScript = (id: string) => { setScenarioScriptId(id); setUIPref('dream.scenarioScriptId', id); };
   const assets = useSceneAssets(castCharacter, !active || groupMode || isRpgDream ? null : dreamState);
-  const backgroundDataUrl = active && !replayActive && !showHome && assets.background || backgrounds[tone].dataUrl;
+  const backgroundDataUrl = active && !replayActive && assets.background || backgrounds[tone].dataUrl;
   const herAvatarDataUrl = characterAvatarDataUrl ?? defaultHerAvatarDataUrl;
 
   return (
@@ -564,21 +565,28 @@ function CharacterDreamWindow({
                 <button type="button" disabled={exitPending} onClick={queueExit}>‹ {t('v5.dream.ui.return')}</button>
                 : <button type="button" disabled={busy} onClick={onDismiss}>‹ {t('v5.dream.ui.return')}</button>}
               <span className="dream-bookbar__actions">
-                {active && !showHome && !isRpgDream && <button type="button" onClick={() => switchPresentationMode(presentationMode === 'live2d' ? 'text' : 'live2d')}>
+                {active && <details className="dream-actions" onBlur={e=>{
+                  if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+                }}>
+                  <summary aria-label={home.more}>•••</summary>
+                  <div onClick={e=>{if ((e.target as Element).closest('button')) e.currentTarget.closest('details')?.removeAttribute('open');}}>
+                {active && !isRpgDream && <button type="button" onClick={() => switchPresentationMode(presentationMode === 'live2d' ? 'text' : 'live2d')}>
                   {presentationMode === 'live2d' ? t('v5.dream.ui.read') : t('v5.dream.ui.live')}
                 </button>}
-                {active && !showHome && !isRpgDream && <button type="button"
+                {active && !isRpgDream && <button type="button"
                   onClick={() => switchPresentationMode(presentationMode === 'novel' ? 'text' : 'novel')}>
                   {presentationMode === 'novel' ? t('v5.dream.ui.read') : home.novel}
                 </button>}
-                {active && !groupMode && sessionId && !showHome && retentionText === null &&
-                  <button type="button" disabled={busy} onClick={()=>setHomeSession(sessionId)}>{home.home}</button>}
-                {!groupMode && <button type="button" className="dream-open-book" onClick={() => {
+                {!groupMode && <button type="button" onClick={refreshState}>{home.sync}</button>}
+                {!groupMode && <button type="button" onClick={links.replay}>{t('v5.dream.ui.book')}</button>}
+                <button type="button" onClick={()=>setOpenModal('prefs')}>{t('v5.dream.settings')}</button>
+                {!groupMode && <button type="button" disabled={busy} onClick={()=>void runOnce(handleForceExit)}>{t('v5.dream.stage.exit')}</button>}
+                  </div>
+                </details>}
+                {!active && !groupMode && <button type="button" className="dream-open-book" onClick={() => {
                   setSideTab('replay'); setSideOpen(true);
                 }}>{t('v5.dream.ui.book')}</button>}
-                <button type="button" aria-label={t('v5.dream.settings')} onClick={() => setOpenModal('prefs')}>⚙</button>
-                {active && !groupMode && <button type="button" disabled={busy}
-                  onClick={() => void runOnce(handleForceExit)}>{t('v5.dream.stage.exit')}</button>}
+                {!active && <button type="button" aria-label={t('v5.dream.settings')} onClick={() => setOpenModal('prefs')}>⚙</button>}
                 {active && retentionText === null && <button type="button" className="dream-bookbar__wake"
                   disabled={busy} onClick={() => void runOnce(handleWake)}>{t('v5.dream.wake')}</button>}
               </span>
@@ -645,17 +653,11 @@ function CharacterDreamWindow({
             </div>
           )}
 
-          {!replayActive && showHome && dreamState && <div className="dream-cover">
-            <div className="dream-cover__page">
-              <DreamHome links={links} name={dreamCharacterName} session={{...dreamState,scene_card:currentCard}}
-                resume={()=>setHomeSession(undefined)}/>
-            </div>
-          </div>}
-
-          {!replayActive && !showHome && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
+          {!replayActive && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
-              {!groupMode && active && !isRpgDream && (handoff || handoffLocked) && <div className="dream-stage-line" role="status">
-                {handoffLocked && home.locked}
+              {!groupMode && active && !isRpgDream && handoffLocked && !chatLoading && retentionText === null &&
+                dreamState?.status === 'DREAM_ACTIVE' && (stateError || !singleChat.synchronizing || singleChat.stale) && <div className="dream-stage-line" role="status">
+                {stateError ? t('v5.dream.ui.offline') : home.locked}
                 <button type="button" disabled={chatLoading} onClick={refreshState}>{home.sync}</button>
               </div>}
               {!groupMode && active && isRpgDream && <PartyRoster rules={dreamState?.rpg_rules} party={dreamState?.rpg_party} name={dreamCharacterName}/>}

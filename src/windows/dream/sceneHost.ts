@@ -43,10 +43,3 @@ export function dependencies(report: ResourceReport) {
   if (report.kind === 'script') features.add('standalone');
   return [...features];
 }
-
-export const stationExample = {
-  spec:'chara_card_v2', spec_version:'2.0',
-  data:{name:'旅客',scenario:'雨夜车站，{{char}}和{{user}}一起等车。',first_mes:'广播响起，最后一班车即将到站。',
-    alternate_greetings:['检票口还亮着一盏小灯。'],
-    character_book:{entries:[{constant:true,content:'<menu>选择开场</menu><status>随身物品</status>'}]}}
-};

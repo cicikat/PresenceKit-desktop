@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../shared/i18n";
-import { dependencies, stationExample } from '../sceneHost';
+import { dependencies } from '../sceneHost';
 import { hostMessages } from '../../../shared/i18n/hostMessages';
 import { compatibility } from '../lorePreview';
 import { loreMessages } from '../../../shared/i18n/loreMessages';
@@ -43,8 +43,6 @@ export function DreamResourceInspector() {
         <input hidden type="file" multiple {...(type === "folder" ? { webkitdirectory: "" } : {})}
           onChange={e => { void read(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       </label>)}
-      <button className="dream-prefs__toggle" disabled={busy} onClick={() =>
-        void read([new File([JSON.stringify(stationExample)], 'station-example.json')])}>{host.example}</button>
       {(busy || reports.length > 0) && <button className="dream-prefs__toggle" onClick={clear}>{busy ? msg.cancel : msg.clear}</button>}
     </div>
     {!!reports.length && <DreamCasting reports={reports} />}

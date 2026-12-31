@@ -14,7 +14,6 @@ export const hostMessages: Record<string, Record<string, string>> = {
     supported: 'MVU 支持已定义变量的 set 和 add 操作。',
     mvu: '外部 MVU 指令仅供检查，未执行。可改用本局已定义变量的 set 和 add。',
 
-    "example": "试用「雨夜车站」",
     "intro": "原生组件替代方案",
     "menu": "开场菜单 → 在单人梦境封面选择",
     "status": "状态栏 → 选角时勾选章节与状态，局内展开",
@@ -50,7 +49,6 @@ export const hostMessages: Record<string, Record<string, string>> = {
     supported: 'MVU supports set and add on defined variables.',
     mvu: 'External MVU commands were ignored. Use set and add on defined scene variables.',
 
-    "example": "Try Rainy Station",
     "intro": "Native alternatives",
     "menu": "Menu → select on the solo cover",
     "status": "Status → opt in during casting, expand in the dream",

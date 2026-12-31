@@ -19,9 +19,8 @@ export function DreamCasting({ reports }: { reports: ResourceReport[] }) {
   const [config, setConfig] = useState(defaultLore);
   const lore = loreMessages[useI18n().language];
   const [rows, setRows] = useState(() => fragments(reports));
-  const example = reports.length === 1 && reports[0].name === 'station-example.json';
-  const [label, setLabel] = useState(example ? '雨夜车站' : '');
-  const [interactive, setInteractive] = useState(example);
+  const [label, setLabel] = useState('');
+  const [interactive, setInteractive] = useState(false);
   const [preview, setPreview] = useState<CastPreview>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -121,8 +120,13 @@ export function CastMenu({ choice, change, name, showEmpty }: {showEmpty?:boolea
   const [failed,setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    listCasts().then(r => { if (live && Array.isArray(r?.worlds)) {setWorlds(r.worlds);setLoaded(true);} else if (live) setFailed(true); })
-      .catch(() => {if (live) setFailed(true);});
+    listCasts().then(r => {
+      if (!live) return;
+      if (!Array.isArray(r?.worlds)) { setFailed(true); return; }
+      const homes = new Set(Array.isArray(r.homes) ? r.homes.map(h => h?.world) : []);
+      setWorlds(r.worlds.filter(w => !homes.has(w.world)));
+      setLoaded(true);
+    }).catch(() => { if (live) setFailed(true); });
     return () => {live = false;};
   }, []);
   const active = worlds.find(w => w.world === choice?.world);
@@ -146,7 +150,7 @@ export function CastMenu({ choice, change, name, showEmpty }: {showEmpty?:boolea
       change(w ? restoreChoice(w) : undefined);
     }}>
       <option value="">{m.choose}</option>
-      {worlds.map(w => <option key={w.world} value={w.world}>{w.label} · {w.world.slice(5,11)}</option>)}
+      {worlds.map(w => <option key={w.world} value={w.world}>{w.label}{worlds.filter(item => item.label === w.label).length > 1 ? ' · ' + w.world.slice(5,11) : ''}</option>)}
     </select>
     {active && choice && <>
       {!!active.performances?.length && <>

@@ -18,3 +18,19 @@ it('shows only current branch progress and hides new entry for active sessions',
   expect(html).not.toContain('private_');
   expect(html).not.toContain('New dream');
 });
+
+import { DreamBookCover } from './DreamBookCover';
+vi.mock('./DreamCasting', () => ({CastMenu: () => null}));
+it('starts with the mode and enter control, without mounting extra worlds or a second navigation bar',()=>{
+  const html = renderToStaticMarkup(<DreamBookCover
+    onHome={vi.fn()} links={links} prefsOpen={false} onCast={vi.fn()}
+    catalog={{rpg:false,stories:[],failed:false,refresh:vi.fn()}}
+    name="Alex" group={false} mode="sandbox" script="" error={null}
+    onMode={vi.fn()} onScript={vi.fn()} onEnter={vi.fn()}/>);
+  expect(html).toContain('dream-cover__enter');
+  expect(html).toContain('dream-cover__choices');
+  expect(html).toContain('dream-extras');
+  for (const route of ['dream-long-home','dream-home','New dream','Casting','Replays','World library']) {
+    expect(html).not.toContain(route);
+  }
+});

@@ -200,5 +200,6 @@ export function useDreamChat(onExited: () => void, session: string, handoff: Han
     }
   }, [session,handoff,pending,restoreDraft,refresh]);
 
-  return { synchronizing: !!handoff && (handoff===pending || handoff.revision<synced.current), messages, loading, streamingActive, send, save, addSystemMsg, latestCard };
+  const stale = !!handoff && handoff.revision < synced.current;
+  return { stale, synchronizing: stale || (!!handoff && handoff === pending), messages, loading, streamingActive, send, save, addSystemMsg, latestCard };
 }

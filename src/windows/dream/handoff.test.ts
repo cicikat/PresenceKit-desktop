@@ -26,3 +26,12 @@ it('keeps local IDs and segments, appends mobile turns once, and handles a slidi
   expect(current.map(m=>m.text).join('')).toEqual('ABABCD');
   expect(mergeTail(current,sliding)).toBe(current);
 });
+
+it('renders restored assistant markup and leaves user text literal',()=>{
+  const [user,her]=mergeTail([],{...handoff,messages:[
+    {role:'user',content:'<say>literal</say>'},
+    {role:'assistant',content:'<do>turns</do><say>hello</say>'},
+  ]});
+  expect(user.segments).toBeUndefined();
+  expect(her.segments?.map(s=>[s.type,s.text])).toEqual([['do','turns'],['say','hello']]);
+});

@@ -77,3 +77,19 @@
 .dream-theme .dream-chat__scroll .dream-glow-bubble__meta {
   font: 500 calc(14px * var(--dream-theme-font-scale, 1)) var(--font-serif); color: var(--dt-ink-2);
 }
+
+.dream-cover__hint { color: var(--dt-ink-2); max-width: 28em; margin: 12px auto; line-height: 1.7; font-size: .92em; }
+.dream-extras { margin-top: 18px; }
+.dream-extras summary, .dream-actions summary { cursor: pointer; color: var(--dt-ink-2); padding: 10px; }
+.dream-actions { position: relative; }
+.dream-actions summary { list-style: none; letter-spacing: 3px; }
+.dream-actions > div {
+  position: absolute; right: 0; top: 100%; display: grid; z-index: 20;
+  min-width: 10rem; max-height: 70vh; overflow: auto; padding: 6px;
+  background: var(--dt-surface-2); backdrop-filter: blur(28px);
+  border: 1px solid var(--dt-border-soft); border-radius: 16px;
+}
+.dream-theme .dream-chat__scroll .dream-msg--her .dream-glow-bubble__body {
+  background: var(--dt-surface-2); border-radius: 5px 18px 18px 18px;
+  padding: 12px 18px; line-height: 1.8; overflow-wrap: anywhere;
+}
