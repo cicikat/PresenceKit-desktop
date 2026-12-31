@@ -507,6 +507,8 @@ function CharacterDreamWindow({
     handoffLocked || busy || archiveFailed || phase !== "active" || chatLoading || retentionText !== null || dreamState?.status === "DREAM_EXIT_REQUESTED";
   const isRpgDream = (dreamState?.dream_mode ?? dreamState?.mode) === "rpg";
   const active = phase === "active" && !archiveFailed;
+  const showSyncRetry = active && handoffLocked && !chatLoading && retentionText === null &&
+    dreamState?.status === 'DREAM_ACTIVE' && (!!stateError || !singleChat.synchronizing || singleChat.stale);
   const sendMessage = !groupMode && !handoff && dreamState?.scenario?.graph
     ? (text: string) => send(text).finally(refreshState) : send;
   const closing = phase === "closing" && !archiveFailed;
@@ -577,7 +579,7 @@ function CharacterDreamWindow({
                   onClick={() => switchPresentationMode(presentationMode === 'novel' ? 'text' : 'novel')}>
                   {presentationMode === 'novel' ? t('v5.dream.ui.read') : home.novel}
                 </button>}
-                {!groupMode && <button type="button" onClick={refreshState}>{home.sync}</button>}
+                {!groupMode && !showSyncRetry && <button type="button" onClick={refreshState}>{home.sync}</button>}
                 {!groupMode && <button type="button" onClick={links.replay}>{t('v5.dream.ui.book')}</button>}
                 <button type="button" onClick={()=>setOpenModal('prefs')}>{t('v5.dream.settings')}</button>
                 {!groupMode && <button type="button" disabled={busy} onClick={()=>void runOnce(handleForceExit)}>{t('v5.dream.stage.exit')}</button>}
@@ -655,8 +657,7 @@ function CharacterDreamWindow({
 
           {!replayActive && (phase === 'active' || phase === 'ended' || closing || archiveFailed) && (
             <>
-              {!groupMode && active && !isRpgDream && handoffLocked && !chatLoading && retentionText === null &&
-                dreamState?.status === 'DREAM_ACTIVE' && (stateError || !singleChat.synchronizing || singleChat.stale) && <div className="dream-stage-line" role="status">
+              {showSyncRetry && <div className="dream-stage-line" role="status">
                 {stateError ? t('v5.dream.ui.offline') : home.locked}
                 <button type="button" disabled={chatLoading} onClick={refreshState}>{home.sync}</button>
               </div>}
