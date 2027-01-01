@@ -9,7 +9,6 @@ import {
 import type { PromptAssetOption } from "../../../shared/api/types";
 import { useI18n } from "../../../shared/i18n";
 import { SettingRow, SelectPref, DynamicSelectPref } from "./dreamPrefsShared";
-import { MirrorStateGroup, ScenarioStateGroup } from "./dreamStatusGroups";
 import { DreamResourceInspector } from "./DreamResourceInspector";
 import { JailbreakMultiPicker } from "./JailbreakMultiPicker";
 
@@ -53,9 +52,8 @@ export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
         <div className="dream-prefs__group">
           <div className="dream-prefs__group-head">
             <div className="dream-prefs__group-title">入梦模式</div>
-            <div className="dream-prefs__group-hint">选择下一次进入梦境时使用的模式 · 梦境进行中不可切换</div>
           </div>
-          <SettingRow label="模式" deferred={isDreamActive}>
+          <SettingRow label="模式">
             <SelectPref<DreamEntryMode>
               value={entryMode}
               options={catalog.rpg ? ["sandbox", "scenario", "mirror", "rpg"] : ["sandbox", "scenario", "mirror"]}
@@ -72,15 +70,9 @@ export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
           {(entryMode === "scenario" || entryMode === "rpg") && (
             <SettingRow
               label={t("dream.prefs.scenarioId")}
-              deferred={isDreamActive}
             >
               <StoryPicker catalog={catalog} script={scenarioScriptId} disabled={isDreamActive} change={onScenarioScriptIdChange} />
             </SettingRow>
-          )}
-          {entryMode === "mirror" && (
-            <div className="dream-prefs__mode-note">
-              镜像梦：根据现实状态与内在状态生成隐喻梦境。当前为 v0.1，只读，不写回长期状态。
-            </div>
           )}
         </div>
       )}
@@ -94,7 +86,7 @@ export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
           </div>
           <div className="dream-prefs__grid">
             {dreamState!.roster!.map((charId) => (
-              <SettingRow key={charId} label={groupRoster[charId]?.label ?? charId} deferred={isDreamActive}>
+              <SettingRow key={charId} label={groupRoster[charId]?.label ?? charId}>
                 <JailbreakMultiPicker
                   selected={settings.per_char?.[charId]?.jailbreak_presets ?? []}
                   available={availablePresets}
@@ -117,9 +109,8 @@ export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
       <div className="dream-prefs__group">
         <div className="dream-prefs__group-head">
           <div className="dream-prefs__group-title">梦境世界卡</div>
-          <div className="dream-prefs__group-hint">选择下一次入梦时使用的独立世界层</div>
         </div>
-        <SettingRow label="世界卡" deferred={isDreamActive}>
+        <SettingRow label="世界卡">
           <DynamicSelectPref
             value={settings.world_layer}
             options={availableWorldCards}
@@ -132,9 +123,8 @@ export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
       <div className="dream-prefs__group">
         <div className="dream-prefs__group-head">
           <div className="dream-prefs__group-title">梦境破限</div>
-          <div className="dream-prefs__group-hint">Dream 独立 D0 预设 · 不会写入 Reality prompt · 支持多选叠加</div>
         </div>
-        <SettingRow label="破限预设" deferred={isDreamActive}>
+        <SettingRow label="破限预设">
           <JailbreakMultiPicker
             selected={settings.jailbreak_presets}
             available={availablePresets}
@@ -144,8 +134,6 @@ export function DreamWorldAssetsSection(props: DreamWorldAssetsSectionProps) {
         </SettingRow>
       </div>
 
-      {dreamState && <ScenarioStateGroup dreamState={dreamState} />}
-      {dreamState && <MirrorStateGroup dreamState={dreamState} />}
     </div>
   );
 }

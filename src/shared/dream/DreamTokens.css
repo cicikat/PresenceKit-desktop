@@ -1519,12 +1519,6 @@
   font-weight: 600;
 }
 
-.dream-prefs__group-hint {
-  color: var(--dt-ink-3);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.9px;
-}
 
 .dream-prefs__grid {
   display: grid;
@@ -1587,37 +1581,9 @@
   line-height: 1.65;
 }
 
-.dream-prefs__status-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
 
-.dream-prefs__status-item {
-  min-height: 82px;
-  padding: 13px 14px;
-  box-sizing: border-box;
-  border: 1px solid var(--dt-border-soft);
-  border-radius: 9px;
-  background: var(--dt-surface-deep);
-}
 
-.dream-prefs__status-label {
-  color: var(--dt-ink-3);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 1.2px;
-}
 
-.dream-prefs__status-value {
-  margin-top: 8px;
-  color: var(--dt-ink);
-  font-family: var(--font-serif);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
 
 .dream-prefs__scenario-complete {
   width: fit-content;
@@ -1658,13 +1624,6 @@
   overflow-wrap: anywhere;
 }
 
-.dream-prefs__status-detail {
-  margin-top: 5px;
-  color: var(--dt-ink-4);
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.9px;
-}
 
 .dream-prefs__system-list {
   display: grid;
@@ -1916,10 +1875,6 @@
 .dream-modal__error { font-size: calc(9.5px * var(--dream-theme-font-scale, 1)); }
 .dream-prefs__tab { font-size: calc(12px * var(--dream-theme-font-scale, 1)); }
 .dream-prefs__group-title { font-size: calc(15px * var(--dream-theme-font-scale, 1)); }
-.dream-prefs__group-hint { font-size: calc(9.5px * var(--dream-theme-font-scale, 1)); }
-.dream-prefs__status-label { font-size: calc(9.5px * var(--dream-theme-font-scale, 1)); }
-.dream-prefs__status-value { font-size: calc(15px * var(--dream-theme-font-scale, 1)); }
-.dream-prefs__status-detail { font-size: calc(8.5px * var(--dream-theme-font-scale, 1)); }
 .dream-prefs__placeholder { font-size: calc(13.5px * var(--dream-theme-font-scale, 1)); }
 .dream-help__title { font-size: calc(15px * var(--dream-theme-font-scale, 1)); }
 .dream-help__kicker { font-size: calc(9px * var(--dream-theme-font-scale, 1)); }
@@ -2338,9 +2293,6 @@
     grid-template-columns: 1fr;
   }
 
-  .dream-prefs__status-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

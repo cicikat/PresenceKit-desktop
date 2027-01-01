@@ -50,10 +50,9 @@ export function DreamBehaviorSection(props: DreamBehaviorSectionProps) {
       <div className="dream-prefs__group">
         <div className="dream-prefs__group-head">
           <div className="dream-prefs__group-title">系统设置</div>
-          <div className="dream-prefs__group-hint">Dream UI 个性化 · 修改会立即保存并作用于当前 Dream 窗口</div>
         </div>
         <div className="dream-prefs__system-list">
-          <SettingRow label="聊天字体大小" deferred={false}>
+          <SettingRow label="聊天字体大小">
             <div className="dream-prefs__range-row">
               <input
                 type="range"
@@ -71,7 +70,7 @@ export function DreamBehaviorSection(props: DreamBehaviorSectionProps) {
             </div>
           </SettingRow>
 
-          <SettingRow label="主题字体大小" hint="控制聊天区域以外的 Dream 界面文字" deferred={false}>
+          <SettingRow label="主题字体大小">
             <div className="dream-prefs__range-row">
               <input
                 type="range"
@@ -89,7 +88,7 @@ export function DreamBehaviorSection(props: DreamBehaviorSectionProps) {
             </div>
           </SettingRow>
 
-          <SettingRow label="字体包" hint="动态读取 public/fonts/ 下的字体文件" deferred={false}>
+          <SettingRow label="字体包">
             <select
               className="dream-prefs__select"
               value={appearance.fontFile ?? ""}
@@ -105,7 +104,7 @@ export function DreamBehaviorSection(props: DreamBehaviorSectionProps) {
             {fontLoadError && <div className="dream-modal__error">字体目录读取失败：{fontLoadError}</div>}
           </SettingRow>
 
-          <SettingRow label="颜色方案" hint="选择 RGB 颜色并保存为自己的配色" deferred={false}>
+          <SettingRow label="颜色方案">
             <div className="dream-prefs__color-row">
               <input
                 type="color"
@@ -139,9 +138,6 @@ export function DreamBehaviorSection(props: DreamBehaviorSectionProps) {
       <div className="dream-prefs__group">
         <div className="dream-prefs__group-head">
           <div className="dream-prefs__group-title">聊天背景</div>
-          <div className="dream-prefs__group-hint">
-            日间与夜间分别导入 · 只作用于 Dream 聊天区域 · 图片与头像一同保存在运行时 AppData
-          </div>
         </div>
         <div className="dream-prefs__background-grid">
           <BackgroundImportCard
@@ -162,7 +158,7 @@ export function DreamBehaviorSection(props: DreamBehaviorSectionProps) {
           />
         </div>
         {backgroundError && <div className="dream-modal__error">背景保存失败：{backgroundError}</div>}
-        <SettingRow label="背景模糊度" hint="控制 Dream 聊天窗口中导入背景的模糊力度" deferred={false}>
+        <SettingRow label="背景模糊度">
           <div className="dream-prefs__range-row">
             <input
               type="range"
@@ -181,10 +177,9 @@ export function DreamBehaviorSection(props: DreamBehaviorSectionProps) {
         </SettingRow>
         {mode === "single" && settings && (
           <div className="dream-prefs__developer-row">
-            <span>开发者模式</span>
+            <span>生理唤醒指标</span>
             <button
               type="button"
-              title="开启后在 Dream 状态页显示生理唤醒指标"
               onClick={() =>
                 patch({
                   display: {
@@ -206,7 +201,7 @@ export function DreamBehaviorSection(props: DreamBehaviorSectionProps) {
             <div className="dream-prefs__group-title">{t("groupDream.prefs.shared.title")}</div>
           </div>
           <div className="dream-prefs__grid">
-            <SettingRow label={t("groupDream.prefs.boundary")} deferred={isDreamActive}>
+            <SettingRow label={t("groupDream.prefs.boundary")}>
               <SelectPref<BoundaryLevel>
                 value={settings.boundary_level}
                 options={["vague", "body_perceptible", "numbers_visible", "threshold_break"]}
@@ -214,7 +209,7 @@ export function DreamBehaviorSection(props: DreamBehaviorSectionProps) {
                 onChange={(boundary_level) => patch({ boundary_level })}
               />
             </SettingRow>
-            <SettingRow label={t("groupDream.prefs.lorebook")} deferred={isDreamActive}>
+            <SettingRow label={t("groupDream.prefs.lorebook")}>
               <button
                 type="button"
                 onClick={() =>

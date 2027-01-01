@@ -76,10 +76,7 @@ export function DreamBookCover({ onHome, prefsOpen, links, gallery, catalog, cas
         <summary>{copy.more}</summary>
         {extras && <>
           <DreamHome links={links}/>
-          {mode === 'sandbox' && !prefsOpen && <>
-            <p className="dream-cover__hint">{copy.residence}</p>
-            <LongHome enter={onHome}/>
-          </>}
+          {mode === 'sandbox' && !prefsOpen && <LongHome enter={onHome}/>}
         </>}
       </details>}
       </>}

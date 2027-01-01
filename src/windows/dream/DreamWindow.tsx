@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, type CSSProperties } from "react";
 import {
-  dreamEnter,
+  dreamEnter, retryDreamOpening,
   dreamExit,
   dreamWake,
   dreamResume,
@@ -13,6 +13,7 @@ import { useDreamChat } from "./hooks/useDreamChat";
 import { useGroupDreamChat } from "./hooks/useGroupDreamChat";
 import { DreamSidePane } from "./components/DreamSidePane";
 import { useDreamCatalog } from "./components/DreamCatalog";
+import { SessionChoices } from "./components/SessionChoices";
 import { DreamPrefsPane } from "./components/DreamPrefsPane";
 import { DreamHelpPanel } from "./components/DreamHelpPanel";
 import { DreamReplayTranscript } from "./components/DreamReplayTranscript";
@@ -51,11 +52,9 @@ import "./dreamBook.css";
 import { useI18n } from "../../shared/i18n";
 import { isConfirmedDreamClose, isDreamResumeSuccess } from "./dreamWakeTransition";
 import { useDreamLifecycle } from "./hooks/useDreamLifecycle";
-
 type DreamSideTab = "flow" | "status" | "subconscious" | "replay";
 type DreamModal = "world" | "prefs" | "help" | null;
 type DreamTone = "day" | "night";
-
 interface DreamWindowProps {
   mode?: "single" | "group";
   groupId?: string | null;
@@ -64,7 +63,6 @@ interface DreamWindowProps {
   onClose: () => void;
   onDismiss?: () => void;
 }
-
 export function DreamWindow(props: DreamWindowProps) {
   const [id, setId] = useState(() => getActiveCharacterInfo().id);
   useEffect(() => {
@@ -74,7 +72,6 @@ export function DreamWindow(props: DreamWindowProps) {
   }, []);
   return <CharacterDreamWindow key={props.mode === 'group' ? 'group' : id} {...props}/>;
 }
-
 function CharacterDreamWindow({
   mode = "single",
   groupId = null,
@@ -86,6 +83,7 @@ function CharacterDreamWindow({
   const { t } = useI18n();
   const groupMode = mode === "group" && !!groupId;
   const { dreamState, legacy, stateError, refresh: refreshState, beginWrite, endWrite, entered, resumed, alive } = useDreamState(mode, groupId);
+  const [sessionChoices, setSessionChoices] = useState<Record<string,string|boolean>>({});
   const [sideOpen, setSideOpen] = useState(false);
   const [sideTab, setSideTab] = useState<DreamSideTab>("flow");
   const [openModal, setOpenModal] = useState<DreamModal>(null);
@@ -121,7 +119,6 @@ function CharacterDreamWindow({
     const saved = getUIPref<unknown>('dream.presentationMode', 'text');
     return saved === 'live2d' || saved === 'novel' ? saved : 'text';
   });
-
   const [draft, setDraft] = useState('');
   const readingPosition = useRef<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -140,13 +137,11 @@ function CharacterDreamWindow({
     setNotice(null);
     try { await perform(); } finally { endWrite(); operation.current = false; setBusy(false); }
   };
-
   const switchPresentationMode = useCallback((next: DreamPresentationMode) => {
     setNotice(null);
     setPresentationMode(next);
     setUIPref('dream.presentationMode', next);
   }, []);
-
   const updateAppearance = useCallback((patch: Partial<DreamAppearance>) => {
     setAppearance((current) => {
       const next = { ...current, ...patch };
@@ -154,7 +149,6 @@ function CharacterDreamWindow({
       return next;
     });
   }, []);
-
   useEffect(
     () =>
       avatarStore.subscribe((config) => {
@@ -163,7 +157,6 @@ function CharacterDreamWindow({
       }),
     [],
   );
-
   useEffect(() => {
     if (!appearance.fontFile) {
       setLoadedFontFamily(null);
@@ -303,6 +296,8 @@ function CharacterDreamWindow({
         ? await dreamGroupEnter(groupId!)
         : await dreamEnter({
             dream_mode: requestedMode,
+            session_choices: Object.fromEntries(Object.entries(sessionChoices).filter(([key]) =>
+              dreamState?.session_fields?.some(field => field.key === key && field.modes.includes(requestedMode)))) ,
             ...(party && points !== undefined ? { rpg_party: party } : {}),
             scenario_graph_version: requestedMode === 'scenario'
               ? catalog.stories?.find(s => s.id === scriptId)?.graph_version : undefined,
@@ -318,6 +313,7 @@ function CharacterDreamWindow({
       }
       entered(resp);
       addSystemMsg(groupMode ? t("groupDream.system.entered") : "— 坠入梦中 —");
+      if (groupMode && resp.opening) groupChat.openWith(resp.opening);
       setPhase(resp.dream_id ? "active" : "loading");
       if (exitQueued.current && resp.dream_id && !groupMode) {
         await handleWake(resp.dream_id);
@@ -503,6 +499,13 @@ function CharacterDreamWindow({
 
   const handoffLocked = !groupMode && (dreamState?.dream_mode ?? dreamState?.mode) !== 'rpg' &&
     ((!handoff && !legacy) || singleChat.synchronizing || !!stateError);
+  useEffect(()=>{
+    if (dreamState?.opening_status !== 'pending' && !dreamState?.suggestion?.pending) return;
+    const timer = window.setTimeout(refreshState,750);
+    return ()=>window.clearTimeout(timer);
+  },[dreamState,refreshState]);
+  const suggestion = !groupMode && phase === "active" && !handoffLocked && !chatLoading && dreamState?.suggestion?.char_id === getActiveCharacterInfo().id
+    ? dreamState?.suggestion?.text : undefined;
   const inputDisabled =
     handoffLocked || busy || archiveFailed || phase !== "active" || chatLoading || retentionText !== null || dreamState?.status === "DREAM_EXIT_REQUESTED";
   const isRpgDream = (dreamState?.dream_mode ?? dreamState?.mode) === "rpg";
@@ -567,6 +570,13 @@ function CharacterDreamWindow({
                 <button type="button" disabled={exitPending} onClick={queueExit}>‹ {t('v5.dream.ui.return')}</button>
                 : <button type="button" disabled={busy} onClick={onDismiss}>‹ {t('v5.dream.ui.return')}</button>}
               <span className="dream-bookbar__actions">
+                {!groupMode && dreamState?.session_fields && (active || phase === 'ready') &&
+                  <SessionChoices key={dreamState.dream_id ?? castCharacter} state={dreamState}
+                    mode={active ? dreamState.dream_mode ?? entryMode : entryMode}
+                    preview={{dream_mode:entryMode,script_id:['rpg','scenario'].includes(entryMode)?scenarioScriptId:undefined,
+                      scenario_graph_version:entryMode==='scenario'?catalog.stories?.find(s=>s.id===scenarioScriptId)?.graph_version:undefined,
+                      cast:entryMode==='sandbox'?cast:undefined}}
+                    active={active} choices={sessionChoices} update={setSessionChoices} refresh={refreshState} />}
                 {active && <details className="dream-actions" onBlur={e=>{
                   if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
                 }}>
@@ -671,12 +681,14 @@ function CharacterDreamWindow({
               {active && !groupMode && dreamState?.dream_mode === 'sandbox' && dreamState.long_home_id &&
                 <LongHome key={dreamState.long_home_id} current={dreamState.long_home_id} disabled={inputDisabled}/>}
               {active && !isRpgDream && !groupMode && assets.panel}
+              {dreamState?.opening_status === 'retry' && dreamState.dream_id &&
+                <button onClick={()=>void retryDreamOpening(dreamState.dream_id!).finally(refreshState)}>{t('dream.session.retryOpening')}</button>}
               {presentationMode === 'novel' && !isRpgDream ? (
-                <DreamNovel key={"novel-"+sessionId} session={sessionId || ''} messages={messages} bookmark={bookmark}
+                <DreamNovel suggestion={suggestion} key={"novel-"+sessionId} session={sessionId || ''} messages={messages} bookmark={bookmark}
                   input={draft} setInput={setDraft} disabled={inputDisabled} send={sendMessage}
                   streaming={streamingActive} name={dreamCharacterName} roster={groupRoster}/>
               ) : presentationMode === 'live2d' && !isRpgDream ? (
-                <DreamLive2DStage appearance={assets} key={sessionId} input={draft} setInput={setDraft}
+                <DreamLive2DStage suggestion={suggestion} appearance={assets} key={sessionId} input={draft} setInput={setDraft}
                   bookmark={bookmark} paused={!!openModal || sideOpen || busy || retentionText !== null}
                   roster={groupRoster}
                   dreamState={dreamState}
@@ -688,7 +700,8 @@ function CharacterDreamWindow({
                   onSend={sendMessage}
                 />
               ) : (
-                <DreamTextStage key={"text-"+sessionId} session={sessionId ?? ""} onRpgRefresh={refreshState} draft={draft} onDraft={setDraft} position={readingPosition}
+                <DreamTextStage suggestion={suggestion} suggestionRevision={dreamState?.suggestion?.revision}
+                  openingPending={dreamState?.opening_status === 'pending'} key={"text-"+sessionId} session={sessionId ?? ""} onRpgRefresh={refreshState} draft={draft} onDraft={setDraft} position={readingPosition}
                   isRpg={isRpgDream}
                   messages={messages}
                   loading={chatLoading}

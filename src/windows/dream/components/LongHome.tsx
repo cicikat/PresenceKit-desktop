@@ -1,3 +1,4 @@
+import { dreamHomeMessages } from '../../../shared/i18n/dreamHomeMessages';
 import { useEffect, useRef, useState } from 'react';
 import { listCasts, updateHome, type CastChoice, type HomeCommand } from '../../../shared/api/worldCast';
 import { useI18n } from '../../../shared/i18n';
@@ -7,7 +8,8 @@ import { enterHome, homeActions, validHome, type Residence } from '../longHome';
 export function LongHome({current, enter, disabled}: {
   current?:string; enter?:(choice:CastChoice)=>void; disabled?:boolean;
 }) {
-  const m = longHomeMessages[useI18n().language];
+  const { language } = useI18n();
+  const m = longHomeMessages[language];
   const [homes,setHomes] = useState<Residence[]>();
   const [idea,setIdea] = useState('');
   const [selected,select] = useState('');
@@ -75,6 +77,7 @@ export function LongHome({current, enter, disabled}: {
     padding:'6px 12px',boxSizing:'border-box',color:'var(--dt-ink)',background:'var(--dt-surface-1)',
     maxHeight:current?'32vh':undefined,overflow:'auto',position:'relative',zIndex:2,fontSize:14,overflowWrap:'anywhere'}}>
     <summary style={{cursor:'pointer'}}>{m.title}{home && ' · '+m.day.replace('{n}',String(home.day))}</summary>
+    {!current && <p className="dream-cover__hint">{dreamHomeMessages[language].residence}</p>}
     <fieldset disabled={disabled||busy||failed} style={{minWidth:0,border:0,padding:6,display:'grid',gap:8}}>
       {enter && <>
         <small>{m.note}</small>

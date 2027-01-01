@@ -35,7 +35,7 @@ export function DreamResourceInspector() {
     onDrop={event => { event.preventDefault(); void read(Array.from(event.dataTransfer.files)); }}>
     <div className="dream-prefs__group-head">
       <div className="dream-prefs__group-title">{msg.title}</div>
-      <div className="dream-prefs__group-hint">{busy ? msg.reading : msg.scope}</div>
+      {busy && <div role="status">{msg.reading}</div>}
     </div>
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
       {["files", "folder"].map(type => <label className="dream-prefs__toggle" key={type}>
@@ -53,7 +53,6 @@ export function DreamResourceInspector() {
         {items.map((report, i) => <details key={i}>
           <summary style={{ cursor: "pointer" }}>{report.name} · {msg[report.kind]} {report.version}</summary>
           {report.notes.map(key => <div key={key}>{msg[key]}</div>)}
-          {report.fingerprint && <code>{report.fingerprint}</code>}
           {dependencies(report).length > 0 && <div style={{padding:8,background:'var(--dt-surface-2)'}}>
             <strong>{host.intro}</strong>
             {dependencies(report).map(key=><div key={key}>{host[key]}</div>)}

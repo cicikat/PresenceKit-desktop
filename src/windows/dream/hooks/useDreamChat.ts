@@ -18,13 +18,8 @@ function newId() { return `dm-${Date.now()}-${++_id}`; }
 const MAX_DREAM_MESSAGES = 120;
 const appendCapped = <T,>(items: T[], item: T) => [...items, item].slice(-MAX_DREAM_MESSAGES);
 
-// Dream chat is HTTP-primary: the reply text comes via the dreamChat() HTTP
-// response. Brief 84 added a server-side pseudo-stream typewriter replay that
-// plays over WS *before* that HTTP response resolves (same message_stream_*
-// frames 1v1 owner chat uses); see armHttpPseudoStream for how frames are told
-// apart from Stage/1v1 traffic on the same connection. Canonical
-// `channel_message`/`message_segments` are still NOT subscribed here — the
-// dream pipeline never pushes those over WS (backend invariant unchanged).
+// WS can deliver a readable prefix during generation. Only the HTTP result
+// commits the final text, including any display transformations.
 export function useDreamChat(onExited: () => void, session: string, handoff: Handoff|undefined,
   restoreDraft: (text:string)=>void, refresh:()=>void) {
   const synced = useRef<number>(-1);
@@ -95,6 +90,9 @@ export function useDreamChat(onExited: () => void, session: string, handoff: Han
     if ((!trimmed && !action) || loadingRef.current || (action && action.dream_id !== session)) return;
 
     if (handoff && (handoff === pending || handoff.revision < synced.current)) return;
+    const deliveryId = handoff && !action ? crypto.randomUUID() : undefined;
+    const mark = (phase:string) => performance.mark('dream.'+phase,{detail:{id:deliveryId}});
+    mark('input');
     const userId = newId();
     if (trimmed) setMessages(prev => appendCapped(prev, { id: userId, role: 'user', text: trimmed }));
     setLoadingState(true);
@@ -104,6 +102,7 @@ export function useDreamChat(onExited: () => void, session: string, handoff: Han
     let streamText = '';
     const disarmStream = armHttpPseudoStream(delta => {
       if (request !== generation.current) return;
+      if (!streamText) mark("first_delta");
       streamText += delta;
       const normalized = normalizeDreamText(streamText);
       // Recompute segments from the full accumulated buffer each delta (cc-tasks/33 §A):
@@ -114,16 +113,18 @@ export function useDreamChat(onExited: () => void, session: string, handoff: Han
         streamTimer.current = null;
         const batch = pendingStream.current;
         const segments = parseIncremental(batch.text);
-        if (batch.id === null) { const id = newId(); streamId = id; pendingStream.current.id = id; setStreamingActive(true); setMessages(prev => appendCapped(prev, { id, role: 'her', text: batch.text, segments })); }
+        if (batch.id === null) { requestAnimationFrame(()=>mark("first_visible")); const id = deliveryId ?? newId(); streamId = id; pendingStream.current.id = id; setStreamingActive(true); setMessages(prev => appendCapped(prev, { id, role: 'her', text: batch.text, segments })); }
         else setMessages(prev => prev.map(m => m.id === batch.id ? { ...m, text: batch.text, segments } : m));
       }, 40);
-    }, getActiveCharacterInfo().id);
+    }, getActiveCharacterInfo().id, deliveryId);
 
     disarm.current = disarmStream;
     try {
+      mark("ipc");
       const resp = action ? await chooseScene(action) : await dreamChat(trimmed,
-        handoff ? {dream_id:session,expected_revision:handoff.revision} : undefined);
+        handoff ? {dream_id:session,expected_revision:handoff.revision,msg_id:deliveryId} : undefined);
       if (request !== generation.current) return;
+      mark("http_final");
       if (session && resp.dream_id && session !== resp.dream_id) {
         setMessages(prev => prev.filter(m => m.id !== streamId && m.id !== userId));
         if (!action) restoreDraft(trimmed);
@@ -144,7 +145,7 @@ export function useDreamChat(onExited: () => void, session: string, handoff: Han
         setMessages(prev => [...prev, { id: newId(), role: 'system', text: '这句话没能送达。' }]);
       } else {
         if (resp.reply || resp.original_reply) {
-          const finalMessage = dreamReply(streamId || newId(), resp);
+          const finalMessage = dreamReply(streamId || deliveryId || newId(), resp);
           if (streamId) {
             const id: string = streamId;
             setMessages(prev => prev.map(m => (m.id === id ? finalMessage : m)));
@@ -186,6 +187,7 @@ export function useDreamChat(onExited: () => void, session: string, handoff: Han
       setMessages(prev => [...prev, { id: newId(), role: 'system', text: errText }]);
     } finally {
       disarmStream();
+      requestAnimationFrame(()=>mark("ready"));
       if (request === generation.current) {
         if (streamTimer.current) clearTimeout(streamTimer.current);
         streamTimer.current = null;

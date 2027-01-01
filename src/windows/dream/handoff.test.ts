@@ -35,3 +35,16 @@ it('renders restored assistant markup and leaves user text literal',()=>{
   expect(user.segments).toBeUndefined();
   expect(her.segments?.map(s=>[s.type,s.text])).toEqual([['do','turns'],['say','hello']]);
 });
+
+
+it('keeps an unpaired role opening across refresh and the first player turn',()=>{
+  const first = {opening:true,role:'assistant' as const,content:'Hello',msg_id:'opening'};
+  const initial = { ...handoff, messages:[first] };
+  expect(snapshot({...state,handoff:initial})).toEqual(initial);
+  const local = mergeTail([],initial);
+  const late = mergeTail(mergeTail([],handoff),{...handoff,revision:1,messages:[first,...pair]});
+  expect(late.map(m=>m.text)).toEqual(['Hello','A','B']);
+  expect(mergeTail(local,{...handoff,revision:1,messages:[first,...pair]}).map(m=>m.text))
+    .toEqual(['Hello','A','B']);
+  expect(snapshot({...state,handoff:{...handoff,messages:[{...first,opening:false}]}})).toBeUndefined();
+});

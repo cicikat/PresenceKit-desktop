@@ -22,10 +22,8 @@ export const LUCID_MODE_LABELS: Record<LucidMode, string> = {
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
-export function SettingRow({ label, hint, deferred, children }: {
+export function SettingRow({ label, children }: {
   label: string;
-  hint?: string;
-  deferred: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -34,17 +32,7 @@ export function SettingRow({ label, hint, deferred, children }: {
         <span className="mono" style={{ fontSize: 'calc(11px * var(--dream-theme-font-scale, 1))', letterSpacing: 1.2, color: 'var(--dt-ink-2)' }}>
           {label}
         </span>
-        {deferred && (
-          <span className="mono" style={{ fontSize: 'calc(9px * var(--dream-theme-font-scale, 1))', letterSpacing: 0.8, color: 'var(--dt-ink-4)', fontStyle: 'italic' }}>
-            下次入梦生效
-          </span>
-        )}
       </div>
-      {hint && (
-        <div style={{ fontSize: 'calc(10px * var(--dream-theme-font-scale, 1))', color: 'var(--dt-ink-4)', lineHeight: 1.4, marginBottom: 2 }}>
-          {hint}
-        </div>
-      )}
       {children}
     </div>
   );
@@ -125,16 +113,6 @@ export function DynamicSelectPref({
           读取中…
         </span>
       )}
-    </div>
-  );
-}
-
-export function StatusItem({ label, value, detail }: { label: string; value: string; detail?: string }) {
-  return (
-    <div className="dream-prefs__status-item">
-      <div className="dream-prefs__status-label">{label}</div>
-      <div className="dream-prefs__status-value">{value}</div>
-      {detail && <div className="dream-prefs__status-detail">{detail}</div>}
     </div>
   );
 }

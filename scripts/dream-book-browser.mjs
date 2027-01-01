@@ -353,7 +353,8 @@ try {
      await more(); await page.getByRole('button',{name:'直接退出',exact:true}).click();
      await page.locator('.dream-theme').waitFor({state:'detached'});
      await page.reload();
-     await page.locator('.dream-entry__button').click();
+     await page.locator('.dream-entry__button').click({timeout:90000});
+     await page.locator('.dream-extras > summary').waitFor({timeout:90000});
      await expand();
    };
    await expand();

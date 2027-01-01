@@ -15,6 +15,7 @@ interface DreamChatPanelProps {
   /** True once the pseudo-stream typewriter reply has produced a live bubble in `messages` (Brief 84/29). */
   streamingActive?: boolean;
   inputDisabled: boolean;
+  suggestion?:string;
   draft?: string;
   onDraft?: (draft: string) => void;
   position?: { current: number | null };
@@ -195,7 +196,7 @@ export function DreamChatPanel({
   messages,
   loading,
   streamingActive = false,
-  inputDisabled, draft, onDraft, position,
+  inputDisabled, draft, onDraft, position, suggestion,
   herDataUrl,
   mode = 'single',
   roster = {},
@@ -269,10 +270,10 @@ export function DreamChatPanel({
             onKeyDown={e => {
               if (sendKey(e.nativeEvent)) {
                 e.preventDefault();
-                handleSend();
+                if (!input && suggestion) setInput(suggestion); else handleSend();
               }
             }}
-            placeholder={inputDisabled ? '梦在进行' : '在这儿写点什么 …'}
+            placeholder={inputDisabled ? '梦在进行' : suggestion || '在这儿写点什么 …'}
             disabled={inputDisabled}
             rows={1}
           />

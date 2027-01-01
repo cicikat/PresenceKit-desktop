@@ -18,7 +18,6 @@ export function TransformPreview({ rows, change, rules }: {
   }
   return <details style={{overflowWrap:'anywhere'}}>
     <summary>{m.conversions} · {rules.length}/12</summary>
-    <p>{m.guide}</p>
     <code>{'{{char}} · {{user}} · {{time}} UTC · {{getvar::score}}'}</code>
     {rows.map((row,i) => <div key={i}>
       <label><input type="checkbox" checked={row.enabled} disabled={!!row.error || (!row.enabled && rules.length >= 12)}

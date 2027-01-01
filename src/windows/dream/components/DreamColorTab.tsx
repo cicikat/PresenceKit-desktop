@@ -61,7 +61,6 @@ export function DreamColorTab({
       <div className="dream-prefs__group">
         <div className="dream-prefs__group-head">
           <div className="dream-prefs__group-title">色彩自定义</div>
-          <div className="dream-prefs__group-hint">分别编辑日间 / 夜间的 Dream 配色 · 改动即时预览</div>
         </div>
 
         {/* Tone switcher */}
@@ -171,12 +170,6 @@ export function DreamColorTab({
           </div>
         ))}
 
-        <div style={{
-          fontSize: `calc(10px * var(--dream-theme-font-scale, 1))`,
-          color: 'var(--dt-ink-4)', lineHeight: 1.5, marginTop: 4,
-        }}>
-          调整颜色后立即生效 · 点击 ↺ 恢复单个 token 默认值
-        </div>
       </div>
     </div>
   );

@@ -10,9 +10,10 @@ import { locate, passages, sendKey, type Bookmark } from '../dreamReader';
 import './dreamReader.css';
 
 export function DreamLive2DStage({
-  dreamState, backgroundUrl, messages, streamingActive, speakerName, inputDisabled, onSend,
+  suggestion, dreamState, backgroundUrl, messages, streamingActive, speakerName, inputDisabled, onSend,
   input, setInput, bookmark, paused, roster, children, appearance,
 }: {
+  suggestion?:string;
   dreamState: DreamState | null;
   backgroundUrl: string | null;
   messages: DreamMessage[];
@@ -138,8 +139,8 @@ export function DreamLive2DStage({
         <div className="dream-portrait-input">
           <input value={input} disabled={inputDisabled} onChange={e => setInput(e.target.value)}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-            onKeyDown={e => { if (sendKey(e.nativeEvent)) { e.preventDefault(); handleSend(); } }}
-            placeholder={t('v5.dream.stage.inputPlaceholder')} />
+            onKeyDown={e => { if (sendKey(e.nativeEvent)) { e.preventDefault(); if(!input && suggestion) setInput(suggestion); else handleSend(); } }}
+            placeholder={suggestion || t('v5.dream.stage.inputPlaceholder')} />
           <button type="button" disabled={inputDisabled || !input.trim()} onClick={handleSend}>
             {t('v5.dream.stage.send')}
           </button>

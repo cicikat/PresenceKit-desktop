@@ -22,7 +22,6 @@ export function LorePreview({ rows, config, change, invalid }: {
     <label>{m.sample}
       <textarea rows={2} maxLength={6000} value={sample} style={{width:'100%'}} onChange={e => setSample(e.target.value)}/>
     </label>
-    <small>{m.notice}</small>
     {!result ? <p role="alert">{m.invalid}</p> : <>
       <div>{m.budget} {result.used}/{config.budget} · {m.limit} {result.hits.length}/{config.limit}</div>
       {!!result.hits.length && <div>{m.order} · {result.hits.map(r => r.path).join(' → ')}</div>}

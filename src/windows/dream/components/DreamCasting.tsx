@@ -56,7 +56,6 @@ export function DreamCasting({ reports }: { reports: ResourceReport[] }) {
 
   return <details style={{fontSize:12,lineHeight:1.7}}>
     <summary>{m.title}</summary>
-    <p>{m.intro}</p>
     <fieldset disabled={busy} style={{border:0,padding:0,minWidth:0}} onChange={() => setPreview(undefined)}>
       <input value={label} maxLength={48} placeholder={m.label} aria-label={m.label} onChange={e => setLabel(e.target.value)} />
       {!rows.length && <p>{m.unsupported}</p>}

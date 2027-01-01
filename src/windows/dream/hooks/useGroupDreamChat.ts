@@ -207,5 +207,9 @@ export function useGroupDreamChat(groupId: string | null, enabled = true) {
     }
   }, [addSystemMsg, enabled, finishAllRounds, groupId, recoverFromState, scheduleRecovery, t]);
 
-  return { messages, loading, streamingActive, send, addSystemMsg };
+  const openWith = (row:{speaker_id:string;turn_id:string;content:string}) => {
+    setMessages(prev => appendCapped<DreamMessage>(prev,{id:row.turn_id,role:'her',text:row.content,
+      segments:parseIncremental(row.content),speakerId:row.speaker_id}));
+  };
+  return { messages, loading, streamingActive, send, addSystemMsg, openWith };
 }

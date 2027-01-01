@@ -82,8 +82,23 @@ export const dreamRpgTranscript = async (before?: string | null, limit = 50, dre
 export const dreamRpgTurn = (body: Record<string, unknown>) => invokeGated<RpgTurnResponse>('dream_rpg_turn', { body });
 export const dreamRpgCorrection = (body: Record<string, unknown>) => invokeGated<RpgTurnResponse>('dream_rpg_correction', { body });
 
-export async function dreamEnter(options: DreamEnterOptions & { cast?: import('./worldCast').CastChoice } = {}): Promise<DreamEnterResponse> {
-  if (options.dream_mode === 'rpg' && options.script_id && options.rpg_party) {
+export function previewDream(body:Record<string,unknown>) {
+  return invokeGated<{session_spec:NonNullable<DreamState['session_spec']>}>('dream_scene_action',
+    {fork:true,body:{...body,preview:true}});
+}
+
+export function retryDreamOpening(dream_id:string) {
+  return invokeGated('dream_scene_action',{fork:true,body:{dream_id,retry_opening:true}});
+}
+
+export function reviseDream(body: Record<string,unknown>) {
+  return invokeGated('dream_scene_action', {fork:false,revise:true,body});
+}
+
+export async function dreamEnter(options: DreamEnterOptions & { session_choices?:Record<string,unknown>; cast?: import('./worldCast').CastChoice } = {}): Promise<DreamEnterResponse> {
+  if (options.session_choices && Object.keys(options.session_choices).length)
+    return invokeGated<DreamEnterResponse>('dream_scene_action', {fork:true,body:options});
+  if (options.dream_mode === 'rpg'  && options.script_id && options.rpg_party) {
     return invokeGated<DreamEnterResponse>('dream_scene_action', { fork: true,
       body: { dream_mode: 'rpg', script_id: options.script_id, rpg_party: options.rpg_party } });
   }
@@ -99,7 +114,7 @@ export async function dreamEnter(options: DreamEnterOptions & { cast?: import('.
   });
 }
 
-export async function dreamChat(message: string, version?: {dream_id:string;expected_revision:number}): Promise<DreamChatResponse> {
+export async function dreamChat(message: string, version?: {dream_id:string;expected_revision:number;msg_id?:string}): Promise<DreamChatResponse> {
   if (version) return invokeGated<DreamChatResponse>('dream_scene_action',{fork:false,body:{message,...version}});
   return invokeGated<DreamChatResponse>('dream_chat', { message });
 }
@@ -149,8 +164,9 @@ export async function dreamGetArchive(dreamId: string, charId?: string): Promise
   return detail;
 }
 
-export async function dreamUpdateSettings(update: DreamSettingsUpdateRequest): Promise<DreamSettingsResponse> {
+export async function dreamUpdateSettings(update: DreamSettingsUpdateRequest, target?: DreamSettings): Promise<DreamSettingsResponse> {
   return withDreamSettingsTimeout(invokeGated<DreamSettingsResponse>('dream_update_settings', {
+    charId: target?.char_id, etag: target?.etag,
     enableDreamLorebook: update.enable_dream_lorebook ?? null,
     memoryAccess: update.memory_access ?? null,
     boundaryLevel: update.boundary_level ?? null,

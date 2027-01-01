@@ -49,6 +49,10 @@ export interface RpgCard {
 export interface RpgParty { version: 1; player: RpgCard; character: RpgCard }
 
 export interface DreamState {
+  opening_status?: 'pending'|'retry';
+  suggestion?: {key:string; text?:string; pending:boolean; route:string; char_id:string; revision?:number};
+  session_fields?: Array<{ key: string; label: string; modes: string[]; flag: boolean; live: boolean; options?: Record<string,string> }>;
+  session_spec?: {revision:number; effective:Record<string,string|boolean>};
   long_home_id?: string;
   handoff?: unknown;
   rpg_rules?: RpgRules;
@@ -122,6 +126,7 @@ export interface DreamState {
 }
 
 export interface DreamEnterResponse {
+  opening?: {speaker_id:string;turn_id:string;content:string};
   scene_card?: import('./sceneCard').SceneCard;
   ok: boolean;
   dream_id?: string;
@@ -235,6 +240,7 @@ export const DEFAULT_DREAM_SETTINGS: DreamSettings = {
 };
 
 export interface DreamSettings {
+  char_id?:string; etag?:string; running_char_id?:string;
   enable_dream_lorebook: boolean;
   memory_access: MemoryAccess;
   boundary_level: BoundaryLevel;
@@ -258,6 +264,7 @@ export interface DreamSettingsUpdateRequest {
 }
 
 export interface DreamSettingsResponse {
+  char_id?:string; etag?:string;
   ok: boolean;
   settings: DreamSettings;
 }

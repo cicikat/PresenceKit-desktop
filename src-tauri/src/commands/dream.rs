@@ -201,10 +201,15 @@ pub async fn dream_enter(
 }
 
 #[tauri::command]
-pub async fn dream_scene_action(app: tauri::AppHandle, fork: bool, body: serde_json::Value) -> Result<serde_json::Value, String> {
+pub async fn dream_scene_action(app: tauri::AppHandle, fork: bool, revise: Option<bool>, body: serde_json::Value) -> Result<serde_json::Value, String> {
     let cfg = load_client_config(&app);
-    let path = if fork { "/dream/enter" } else { "/dream/chat" };
-    let resp = authorized_request(&cfg, llm_http_client()?.post(backend_url(&cfg, path)))
+    let http = llm_http_client()?;
+    let req = if revise.unwrap_or(false) {
+        http.patch(backend_url(&cfg, "/dream/session"))
+    } else {
+        http.post(backend_url(&cfg, if fork { "/dream/enter" } else { "/dream/chat" }))
+    };
+    let resp = authorized_request(&cfg, req)
         .json(&body).send().await.map_err(|e| e.to_string())?;
     require_success(resp).await?.json().await.map_err(|e| e.to_string())
 }
@@ -286,6 +291,8 @@ pub async fn dream_get_settings(app: tauri::AppHandle) -> Result<serde_json::Val
 #[tauri::command]
 pub async fn dream_update_settings(
     app: tauri::AppHandle,
+    char_id: Option<String>,
+    etag: Option<String>,
     enable_dream_lorebook: Option<bool>,
     memory_access: Option<String>,
     boundary_level: Option<String>,
@@ -305,8 +312,11 @@ pub async fn dream_update_settings(
     if let Some(v) = lucid_mode      { body.insert("lucid_mode".into(), v.into()); }
     if let Some(v) = jailbreak_presets { body.insert("jailbreak_presets".into(), serde_json::json!(v)); }
     if let Some(v) = display         { body.insert("display".into(), v); }
+    if let Some(id) = char_id { body.insert("char_id".into(), id.into()); }
     let body_json = serde_json::Value::Object(body);
-    let resp = authorized_request(&cfg, client.patch(&url))
+    let mut request = authorized_request(&cfg, client.patch(&url));
+    if let Some(tag) = etag { request = request.header("If-Match", tag); }
+    let resp = request
         .json(&body_json)
         .send()
         .await

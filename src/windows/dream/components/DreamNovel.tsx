@@ -6,8 +6,8 @@ import { locate, passages, sendKey, type Bookmark } from '../dreamReader';
 import { DreamOriginal } from './DreamOriginal';
 import './dreamNovel.css';
 
-export function DreamNovel({session, messages, bookmark, input, setInput, disabled, send, streaming, name, roster}: {
-  session:string; messages:DreamMessage[]; bookmark:MutableRefObject<Bookmark|null>;
+export function DreamNovel({suggestion,session, messages, bookmark, input, setInput, disabled, send, streaming, name, roster}: {
+  suggestion?:string; session:string; messages:DreamMessage[]; bookmark:MutableRefObject<Bookmark|null>;
   input:string; setInput:(v:string)=>void; disabled:boolean; send:(text:string)=>void; streaming:boolean;
   name:string; roster:Record<string,{label:string}>;
 }) {
@@ -66,9 +66,9 @@ export function DreamNovel({session, messages, bookmark, input, setInput, disabl
         setCursor(null);
         if(body.current) body.current.scrollTop=body.current.scrollHeight;
       }}>{t('v5.dream.stage.latest')}</button>
-      <textarea rows={2} value={input} disabled={disabled} placeholder={t('v5.dream.stage.inputPlaceholder')}
+      <textarea rows={2} value={input} disabled={disabled} placeholder={suggestion || t('v5.dream.stage.inputPlaceholder')}
         onChange={e=>setInput(e.target.value)} onKeyDown={e=>{
-          if(sendKey(e.nativeEvent)){e.preventDefault();submit();}
+          if(sendKey(e.nativeEvent)){e.preventDefault(); if(!input && suggestion) setInput(suggestion); else submit();}
         }}/>
       <button type="button" disabled={disabled || !input.trim()} onClick={submit}>{t('v5.dream.stage.send')}</button>
     </div>

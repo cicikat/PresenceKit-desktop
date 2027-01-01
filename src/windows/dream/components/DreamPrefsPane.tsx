@@ -8,7 +8,6 @@ import {
   type DreamMirrorCoreState,
   type DreamEntryMode,
   type DreamSettings,
-  type DreamStats,
   type MemoryAccess,
   type BoundaryLevel,
   type LucidMode,
@@ -16,7 +15,7 @@ import {
   type DreamScenarioOption,
 } from '../../../shared/api/dream-types';
 import {
-  dreamGetSettings, dreamUpdateSettings, dreamGetStats,
+  dreamGetSettings, dreamUpdateSettings,
   dreamGroupGetSettings, dreamGroupUpdateSettings, dreamListPresets, dreamListWorlds,
 } from '../../../shared/api/dream';
 import { getPromptAssets } from '../../../shared/api/backend';
@@ -38,29 +37,23 @@ import { DreamBackgroundCropper } from '../../../shared/images/DreamBackgroundCr
 import { useI18n } from '../../../shared/i18n';
 import { dreamHomeMessages } from '../../../shared/i18n/dreamHomeMessages';
 import { type DreamPresentationMode } from '../dreamPresentation';
-import { MEMORY_ACCESS_LABELS, BOUNDARY_LEVEL_LABELS, LUCID_MODE_LABELS, SaveState, SettingRow, SelectPref, DynamicSelectPref, StatusItem } from './dreamPrefsShared';
-import { scenarioValue, formatDreamMode, getScenarioState, getMirrorState, MirrorStateGroup, ScenarioStateGroup, BackgroundImportCard } from './dreamStatusGroups';
+import { type SaveState, SettingRow, SelectPref } from './dreamPrefsShared';
 import { DREAM_COLOR_GROUPS, DreamColorTab } from './DreamColorTab';
 import { DreamWorldAssetsSection } from './DreamWorldAssetsSection';
 import { DreamBehaviorSection } from './DreamBehaviorSection';
 import { DreamContextSection } from './DreamContextSection';
-import { DreamStatusSection } from './DreamStatusSection';
 import { JailbreakMultiPicker } from './JailbreakMultiPicker';
-
-type DreamPrefsTab = 'status' | 'context' | 'system' | 'world' | 'color';
-
+type DreamPrefsTab = 'context' | 'system' | 'world' | 'color';
 const DREAM_PREF_TABS: Array<[DreamPrefsTab, string]> = [
-  ['status', '当前状态'],
   ['context', '梦境上下文'],
   ['system', '系统设置'],
   ['world', '世界'],
   ['color', '色彩'],
 ];
-
 function normalizeDreamSettings(raw: DreamSettings): DreamSettings {
   const settings = raw as DreamSettings & { jailbreak_preset?: string };
   let jailbreak_presets = settings.jailbreak_presets;
-  if (!Array.isArray(jailbreak_presets) || jailbreak_presets.length === 0) {
+  if (!Array.isArray(jailbreak_presets)) {
     const legacy = settings.jailbreak_preset;
     jailbreak_presets = legacy ? [legacy] : DEFAULT_DREAM_SETTINGS.jailbreak_presets;
   }
@@ -74,7 +67,6 @@ function normalizeDreamSettings(raw: DreamSettings): DreamSettings {
     },
   };
 }
-
 import type { DreamCatalog } from './DreamCatalog';
 interface DreamPrefsPaneProps {
   worldTab?: boolean;
@@ -93,9 +85,7 @@ interface DreamPrefsPaneProps {
   onAppearanceChange: (patch: Partial<DreamAppearance>) => void;
   onClose: () => void;
 }
-
 // ── Dream color editor ───────────────────────────────────────────────────────
-
 export function DreamPrefsPane({
   worldTab,
   catalog,
@@ -116,9 +106,8 @@ export function DreamPrefsPane({
   const [settings, setSettings] = useState<DreamSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [dreamStats, setDreamStats] = useState<DreamStats | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('idle');
-  const [tab, setTab] = useState<DreamPrefsTab>('status');
+  const [tab, setTab] = useState<DreamPrefsTab>(mode === 'group' ? 'system' : 'context');
   useEffect(() => { if (open && worldTab) setTab('world'); }, [open,worldTab]);
   const [fonts, setFonts] = useState<DreamFontOption[]>([]);
   const [fontLoadError, setFontLoadError] = useState<string | null>(null);
@@ -134,41 +123,39 @@ export function DreamPrefsPane({
   const novel = dreamHomeMessages[useI18n().language].novel;
   const presentationMode = currentPresentation === 'live2d' || currentPresentation === 'novel' ? currentPresentation : 'text';
   const choosePresentationMode = (next: DreamPresentationMode) => onPresentation(next);
-
   const isDreamActive = dreamState?.status === 'DREAM_ACTIVE' || dreamState?.status === 'DREAM_EXIT_REQUESTED';
-
-
-
+  const editor = useRef<DreamSettings | null>(null);
+  const generation = useRef(0);
+  const pending = useRef<Partial<DreamSettings>>({});
+  const running = useRef<Promise<void> | null>(null);
+  const [saveError,setSaveError] = useState('');
   const loadSettings = useCallback(async () => {
+    const token = ++generation.current;
     setSettingsLoading(true);
     setLoadError(null);
     try {
-      const loaded = mode === 'group' && groupId
-        ? await dreamGroupGetSettings(groupId)
-        : await dreamGetSettings();
-      setSettings(normalizeDreamSettings(loaded));
+      await running.current;
+      if (token !== generation.current) return;
+      const loaded = normalizeDreamSettings(mode === 'group' && groupId
+        ? await dreamGroupGetSettings(groupId) : await dreamGetSettings());
+      if (token !== generation.current) return;
+      const same = loaded.char_id === editor.current?.char_id && mode !== 'group';
+      if (!same) { pending.current = {}; setSaveError(''); setSaveState('idle'); }
+      editor.current = loaded;
+      setSettings({...loaded,...pending.current});
     } catch (error) {
-      setSettings(current => current ?? normalizeDreamSettings(DEFAULT_DREAM_SETTINGS));
-      setLoadError(String(error));
+      if (token === generation.current) setLoadError(String(error));
     } finally {
-      setSettingsLoading(false);
+      if (token === generation.current) setSettingsLoading(false);
     }
   }, [groupId, mode]);
-
   useEffect(() => {
-    if (!open || settings || settingsLoading) return;
-    void loadSettings();
-  }, [loadSettings, open, settings, settingsLoading]);
-
-  useEffect(() => {
-    if (!open) return;
-    dreamGetStats().then(setDreamStats).catch(() => {});
-  }, [open]);
-
+    if (open) void loadSettings();
+    return () => { generation.current++; };
+  }, [loadSettings, open]);
   useEffect(() => avatarStore.subscribe(config => {
     setBackgrounds(config.dreamBackgrounds);
   }), []);
-
   useEffect(() => {
     if (!open || tab !== 'system') return;
     setFontLoadError(null);
@@ -176,7 +163,6 @@ export function DreamPrefsPane({
       .then(setFonts)
       .catch(error => setFontLoadError(String(error)));
   }, [open, tab]);
-
   useEffect(() => {
     if (!open || tab !== 'world') return;
     if (mode === 'group') {
@@ -193,34 +179,50 @@ export function DreamPrefsPane({
       setAvailableWorldCards(data.world_cards ?? []);
     }).catch(() => {});
   }, [mode, open, tab]);
-
-  useEffect(() => {
-    if (!open || mode === 'group') return;
-    getPromptAssets()
-      .then(data => setAvailableWorldCards(data.world_cards ?? []))
-      .catch(() => {});
-  }, [mode, open]);
-
   const patch = useCallback(async (update: Partial<DreamSettings>) => {
-    if (!settings) return;
-    const next = { ...settings, ...update };
-    setSettings(next);
+    if (!editor.current || settingsLoading || loadError) return;
+    pending.current = {...pending.current,...update};
+    setSettings({...editor.current,...pending.current});
+    if (running.current) return running.current;
     setSaveState('saving');
-    try {
-      const resp = mode === 'group' && groupId
-        ? await dreamGroupUpdateSettings(groupId, update)
-        : await dreamUpdateSettings(update);
-      const savedSettings = normalizeDreamSettings(resp.settings);
-      setSettings(savedSettings);
-      window.dispatchEvent(new CustomEvent<DreamSettings>('dream-settings-updated', { detail: savedSettings }));
+    setSaveError('');
+    const drain = async () => {
+      while (Object.keys(pending.current).length && editor.current) {
+        const delta = pending.current;
+        pending.current = {};
+        const target: DreamSettings = editor.current;
+        try {
+          const resp = mode === 'group' && groupId
+            ? await dreamGroupUpdateSettings(groupId,delta)
+            : await dreamUpdateSettings(delta,target);
+          const saved:DreamSettings = normalizeDreamSettings({...target,...resp.settings,
+            etag:resp.etag ?? target.etag,char_id:resp.char_id ?? target.char_id});
+          editor.current = saved;
+          setSettings({...saved,...pending.current});
+          window.dispatchEvent(new CustomEvent<DreamSettings>('dream-settings-updated',{detail:saved}));
+        } catch (err) {
+          pending.current = {...delta,...pending.current};
+          const code = String(err).match(/412|428|422|500/)?.[0];
+          if (code === '412' && mode !== 'group') {
+            try {
+              const fresh = await dreamGetSettings();
+              if (fresh.char_id === target.char_id) {
+                editor.current = fresh;
+                setSettings({...fresh,...pending.current});
+              }
+            } catch { /* the pending edit remains retryable */ }
+          }
+          setSaveError(code === '412' ? t('dream.prefs.conflict') : code === '428' ? t('dream.prefs.target')
+            : code === '422' ? t('dream.prefs.invalid') : code === '500' ? t('dream.prefs.disk') : t('dream.prefs.network'));
+          setSaveState('error');
+          return;
+        }
+      }
       setSaveState('saved');
-      setTimeout(() => setSaveState('idle'), 1500);
-    } catch {
-      setSettings(settings);
-      setSaveState('error');
-      setTimeout(() => setSaveState('idle'), 2000);
-    }
-  }, [groupId, mode, settings]);
+    };
+    running.current = drain().finally(()=>{running.current = null;});
+    return running.current;
+  }, [groupId, mode, settingsLoading, loadError, t]);
 
   const chooseBackgroundFile = (tone: DreamBackgroundTone) => {
     backgroundFileToneRef.current = tone;
@@ -292,7 +294,6 @@ export function DreamPrefsPane({
         <header className="dream-modal__header">
           <Icon name="settings" size={17} />
           <div className="dream-modal__title">偏好</div>
-          <div className="dream-modal__kicker">DREAM SETTINGS</div>
           <div className="dream-modal__header-spacer" />
           {saveState === 'saving' && (
             <span className="dream-modal__save-state">保存中…</span>
@@ -301,7 +302,9 @@ export function DreamPrefsPane({
             <span className="dream-modal__save-state dream-modal__save-state--saved">已保存</span>
           )}
           {saveState === 'error' && (
-            <span className="dream-modal__save-state dream-modal__save-state--error">保存失败</span>
+            <span className="dream-modal__save-state dream-modal__save-state--error">{saveError}
+              <button onClick={()=>void patch({})}>{t('dream.prefs.retry')}</button>
+              <button onClick={()=>{pending.current={}; setSaveState('idle'); void loadSettings();}}>{t('dream.prefs.reload')}</button></span>
           )}
           <button
             type="button"
@@ -327,21 +330,12 @@ export function DreamPrefsPane({
         </nav>
 
         <div className="dream-modal__body">
-          {isDreamActive && (tab === 'world' || tab === 'context') && (
-            <div className="dream-modal__notice">
-              梦境进行中 — 以下修改将在<strong>下次入梦</strong>时生效。
-            </div>
-          )}
 
           {loadError && (
             <div className="dream-modal__error">
               加载失败，当前显示默认设置：{loadError}
               <button type="button" onClick={() => void loadSettings()}>重试读取</button>
             </div>
-          )}
-
-          {tab === 'status' && (
-            <DreamStatusSection availableWorldCards={availableWorldCards} dreamState={dreamState} dreamStats={dreamStats} settings={settings} tab={tab} />
           )}
 
           {mode === 'single' && tab === 'context' && settings && (
@@ -353,7 +347,7 @@ export function DreamPrefsPane({
           )}
 
           {tab === 'system' && (
-            <SettingRow label={t('v5.dream.presentationMode')} deferred={false}>
+            <SettingRow label={t('v5.dream.presentationMode')}>
               <SelectPref value={presentationMode} options={["text", "novel", "live2d"]} onChange={choosePresentationMode} labels={{
                 novel, live2d: t('v5.dream.mode.live2d'), text: t('v5.dream.mode.text'),
               }} />

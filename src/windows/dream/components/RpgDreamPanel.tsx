@@ -15,7 +15,7 @@ type Turn = { dream_id: string; request_id: string; lane: 'character' | 'kp'; me
 // Keep only the unacknowledged turn in memory across panel remounts.
 let pending: Turn | undefined;
 
-export function RpgDreamPanel({ session, disabled = false, onSettled }: { session?: string; disabled?: boolean; onSettled?: () => void }) {
+export function RpgDreamPanel({ suggestion, suggestionRevision, openingPending, session, disabled = false, onSettled }: { suggestion?:string; suggestionRevision?:number; openingPending?:boolean; session?: string; disabled?: boolean; onSettled?: () => void }) {
   const { t, language } = useI18n();
   const [active, setActive] = useState<ViewAction | null>(null);
   const [waiting, setWaiting] = useState(false);
@@ -41,6 +41,7 @@ export function RpgDreamPanel({ session, disabled = false, onSettled }: { sessio
   const [correction, setCorrection] = useState(false);
   const channel:DraftKey = correction ? 'correction' : lane;
   const input = drafts[channel];
+  const candidate = !correction && !busy && state?.scene_revision === suggestionRevision ? suggestion : undefined;
   const setInput = (value:string) => setDrafts(old=>({...old,[channel]:value}));
   const [conflict,setConflict] = useState<DraftKey>();
   const needsConfirm = conflict === channel;
@@ -71,7 +72,7 @@ export function RpgDreamPanel({ session, disabled = false, onSettled }: { sessio
       setError(m.unavailable);
     }
   }, [t,m,session]);
-  useEffect(() => { void reload(); return ()=>{ read.current++; viewRequest.current=null; }; }, [reload]);
+  useEffect(() => { void reload(); return ()=>{ read.current++; viewRequest.current=null; }; }, [reload,openingPending]);
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
@@ -209,8 +210,8 @@ export function RpgDreamPanel({ session, disabled = false, onSettled }: { sessio
       </button>
       <strong className="dream-rpg__recipient">{correction?m.clarify:lane==='kp'?m.kp:m.recipient}</strong>
       <input value={input} onChange={e=>setInput(e.target.value)}
-        onKeyDown={e=>{if(sendKey(e.nativeEvent)){e.preventDefault();void submit();}}}
-        readOnly={recovering} disabled={locked} placeholder={m.submit}/>
+        onKeyDown={e=>{if(sendKey(e.nativeEvent)){e.preventDefault();if(!input && candidate) setInput(candidate); else void submit();}}}
+        readOnly={recovering} disabled={locked} placeholder={candidate || m.submit}/>
       <button type="button" onClick={()=>void submit()} disabled={locked||!input.trim()}>
         {busy?m.sending:recovering?m.check:needsConfirm?m.resend:error&&input.trim()?m.retry:m.send}
       </button>

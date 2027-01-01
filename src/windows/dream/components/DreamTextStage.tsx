@@ -8,7 +8,8 @@ import type { DreamMessage } from '../../../shared/api/dream-types';
 import { DreamChatPanel } from './DreamChatPanel';
 import { RpgDreamPanel } from './RpgDreamPanel';
 
-export function DreamTextStage({ session, isRpg, onRpgRefresh, messages, loading, streamingActive, inputDisabled, herDataUrl, mode, roster, speakerName, onSend, endedMessage, draft, onDraft, position }: {
+export function DreamTextStage({ suggestion, suggestionRevision, openingPending, session, isRpg, onRpgRefresh, messages, loading, streamingActive, inputDisabled, herDataUrl, mode, roster, speakerName, onSend, endedMessage, draft, onDraft, position }: {
+  suggestion?:string; suggestionRevision?:number; openingPending?:boolean;
   session?: string;
   isRpg: boolean;
   onRpgRefresh?: () => void;
@@ -26,10 +27,10 @@ export function DreamTextStage({ session, isRpg, onRpgRefresh, messages, loading
   onDraft: (draft: string) => void;
   position: { current: number | null };
 }) {
-  if (isRpg) return <RpgDreamPanel session={session} disabled={inputDisabled} onSettled={onRpgRefresh} />;
+  if (isRpg) return <RpgDreamPanel suggestion={suggestion} suggestionRevision={suggestionRevision} openingPending={openingPending} session={session} disabled={inputDisabled} onSettled={onRpgRefresh} />;
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 760, margin: '0 auto' }}>
-      <DreamChatPanel
+      <DreamChatPanel suggestion={suggestion}
         draft={draft} onDraft={onDraft} position={position}
         messages={messages}
         loading={loading}

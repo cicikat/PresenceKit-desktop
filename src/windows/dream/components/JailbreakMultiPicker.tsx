@@ -37,7 +37,7 @@ export function JailbreakMultiPicker({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-      {selected.map(id => (
+      {selected.map((id,index) => (
         <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{
             fontFamily: 'var(--font-mono)',
@@ -51,6 +51,13 @@ export function JailbreakMultiPicker({
           }}>
             {labelOf(id)}
           </span>
+          {[-1,1].map(direction => <button key={direction} type="button" style={btnBase}
+            disabled={disabled || !selected[index+direction]} onClick={()=>{
+              const next = [...selected];
+              next[index] = selected[index+direction];
+              next[index+direction] = id;
+              onChange(next);
+            }}>{direction < 0 ? '↑' : '↓'}</button>)}
           <button
             type="button"
             disabled={disabled}

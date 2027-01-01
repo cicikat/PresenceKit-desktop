@@ -9,10 +9,9 @@ export function DreamContextSection(props: any) {
       <div className="dream-prefs__group">
         <div className="dream-prefs__group-head">
           <div className="dream-prefs__group-title">梦境上下文</div>
-          <div className="dream-prefs__group-hint">控制进入梦境时允许读取的信息和感知深度</div>
         </div>
         <div className="dream-prefs__grid">
-          <SettingRow label="记忆读取" deferred={isDreamActive}>
+          <SettingRow label="记忆读取">
             <SelectPref<MemoryAccess>
               value={settings.memory_access}
               options={['card_only', 'relationship_summary', 'full_snapshot']}
@@ -21,7 +20,7 @@ export function DreamContextSection(props: any) {
             />
           </SettingRow>
 
-          <SettingRow label="感知边界" deferred={isDreamActive}>
+          <SettingRow label="感知边界">
             <SelectPref<BoundaryLevel>
               value={settings.boundary_level}
               options={['vague', 'body_perceptible', 'numbers_visible', 'threshold_break']}
@@ -35,10 +34,9 @@ export function DreamContextSection(props: any) {
       <div className="dream-prefs__group">
         <div className="dream-prefs__group-head">
           <div className="dream-prefs__group-title">附加设定</div>
-          <div className="dream-prefs__group-hint">控制梦中双方的清醒方式，并补充独立 lorebook 内容</div>
         </div>
         <div className="dream-prefs__grid">
-          <SettingRow label="清明模式" deferred={isDreamActive}>
+          <SettingRow label="清明模式">
             <SelectPref<LucidMode>
               value={settings.lucid_mode}
               options={['lucid_shared', 'non_lucid']}
@@ -47,7 +45,7 @@ export function DreamContextSection(props: any) {
             />
           </SettingRow>
 
-          <SettingRow label="梦境 Lorebook" deferred={isDreamActive}>
+          <SettingRow label="梦境 Lorebook">
             <button
               type="button"
               onClick={() => patch({ enable_dream_lorebook: !settings.enable_dream_lorebook })}
